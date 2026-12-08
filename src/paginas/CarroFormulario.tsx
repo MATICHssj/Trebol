@@ -56,6 +56,9 @@ export function CarroFormulario() {
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState<string | null>(null);
   const [fotos, setFotos] = useState<File[]>([]);
+  // Catálogo para clientes (solo con permiso)
+  const [cat, setCat] = useState({ published: true, sale_price: '', promo_text: '', promo_until: '', public_description: '' });
+  const [catOriginal, setCatOriginal] = useState('');
   const entradaFotos = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -69,6 +72,15 @@ export function CarroFormulario() {
           price: s(c.price), status: c.status, condition: c.condition, notes: s(c.notes), agency_id: s(c.agency_id), home_agency_id: s(c.home_agency_id),
         });
         setEnTransito(!!c.transito);
+        const datosCat = {
+          published: !!c.published,
+          sale_price: c.sale_price === null ? '' : String(c.sale_price),
+          promo_text: c.promo_text ?? '',
+          promo_until: c.promo_until ?? '',
+          public_description: c.public_description ?? '',
+        };
+        setCat(datosCat);
+        setCatOriginal(JSON.stringify(datosCat));
       })
       .catch((e) => setError(e.message))
       .finally(() => setCargando(false));
@@ -89,6 +101,11 @@ export function CarroFormulario() {
 
   async function guardar(e: FormEvent) {
     e.preventDefault();
+    const num = (s: string) => Number(s.replace(/[\s,$]/g, ''));
+    if (puede('catalogo.gestionar') && cat.sale_price.trim() && f.price.trim() && num(cat.sale_price) >= num(f.price)) {
+      setError('El precio de oferta debe ser menor al precio normal.');
+      return;
+    }
     setError(null);
     setGuardando('Guardando…');
     try {
@@ -96,8 +113,10 @@ export function CarroFormulario() {
       let carroId = id;
       if (editando) {
         await api(`/carros/${id}`, { method: 'PUT', body: cuerpo });
+        if (puede('catalogo.gestionar') && JSON.stringify(cat) !== catOriginal) await api(`/carros/${id}/catalogo`, { method: 'PUT', body: cat });
       } else {
         carroId = (await api<{ id: string }>('/carros', { body: cuerpo })).id;
+        if (puede('catalogo.gestionar')) await api(`/carros/${carroId}/catalogo`, { method: 'PUT', body: cat });
         for (let i = 0; i < fotos.length; i++) {
           setGuardando(`Subiendo foto ${i + 1} de ${fotos.length}…`);
           const blob = await reducirImagen(fotos[i]);
@@ -274,6 +293,31 @@ export function CarroFormulario() {
             }}
           />
         </section>
+      )}
+
+      {puede('catalogo.gestionar') && (
+        <Seccion titulo="Para clientes (catálogo)" nota="Lo que ve un cliente en el catálogo y al escanear el QR. No pongas datos internos.">
+          <label className="flex items-center gap-3 text-sm sm:col-span-2">
+            <input type="checkbox" className="size-5 accent-marca-700" checked={cat.published} onChange={(e) => setCat({ ...cat, published: e.target.checked })} />
+            Publicar en el catálogo (solo se muestra mientras esté «Disponible»)
+          </label>
+          <Campo etiqueta="Precio de oferta" ayuda="Vacío = sin oferta">
+            <input className="entrada" inputMode="numeric" value={cat.sale_price} onChange={(e) => setCat({ ...cat, sale_price: e.target.value })} />
+          </Campo>
+          <Campo etiqueta="Válido hasta" ayuda="Vacío = sin fecha de fin">
+            <input className="entrada" type="date" value={cat.promo_until} onChange={(e) => setCat({ ...cat, promo_until: e.target.value })} />
+          </Campo>
+          <div className="sm:col-span-2">
+            <Campo etiqueta="Texto de promoción">
+              <input className="entrada" maxLength={120} value={cat.promo_text} onChange={(e) => setCat({ ...cat, promo_text: e.target.value })} placeholder="Ej. Bono de $20,000" />
+            </Campo>
+          </div>
+          <div className="sm:col-span-2">
+            <Campo etiqueta="Descripción para clientes">
+              <textarea className="entrada min-h-20" maxLength={2000} value={cat.public_description} onChange={(e) => setCat({ ...cat, public_description: e.target.value })} placeholder="Equipamiento, estado, por qué vale la pena…" />
+            </Campo>
+          </div>
+        </Seccion>
       )}
 
       {error && <MensajeError texto={error} />}

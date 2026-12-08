@@ -6,7 +6,7 @@ import { Encabezado } from '../componentes/ui';
 
 /** Extrae el id del carro de un QR de Trébol (…/c/ID o …/carros/ID). */
 function idDesdeQR(texto: string): string | null {
-  const m = texto.match(/\/(?:c|carros)\/([a-z0-9]{6,32})(?:[/?#]|$)/i);
+  const m = texto.match(/\/(?:c|carros|catalogo)\/([a-z0-9]{7,32})(?:[/?#]|$)/i);
   return m ? m[1] : null;
 }
 
@@ -125,7 +125,7 @@ export function Escanear() {
 
   function buscar(e: FormEvent) {
     e.preventDefault();
-    if (texto.trim()) navegar(`/buscar?q=${encodeURIComponent(texto.trim())}&estado=todos`);
+    if (texto.trim()) navegar(`/?q=${encodeURIComponent(texto.trim())}&estado=todos`);
   }
 
   return (

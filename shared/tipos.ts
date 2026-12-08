@@ -90,6 +90,12 @@ export interface Carro {
   agency_kind: TipoUbicacion | null;
   agency_lat: number | null;
   agency_lng: number | null;
+  /** Catálogo para clientes */
+  published: number;
+  sale_price: number | null;
+  promo_text: string | null;
+  promo_until: string | null;
+  public_description: string | null;
   /** De qué agencia es el carro (su inventario), aunque esté en otro lugar. */
   home_agency_id: string | null;
   home_agency_name: string | null;
@@ -178,4 +184,38 @@ export interface Resumen {
   actividad: (Evento & { car_id: string; car_label: string })[];
   reportes: (Reporte & { car_id: string; car_label: string; car_agency_name: string | null; car_en_transito: boolean })[];
   usuarios_pendientes: number;
+}
+
+/** Lo que ve un cliente en el catálogo: sin placas, VIN, notas ni historial. */
+export interface CarroPublico {
+  id: string;
+  condition: Condicion;
+  brand: string;
+  model: string;
+  version: string | null;
+  year: number | null;
+  color: string | null;
+  mileage: number | null;
+  transmission: string | null;
+  price: number | null;
+  /** Precio de oferta vigente (si hay) */
+  sale_price: number | null;
+  promo_text: string | null;
+  promo_until: string | null;
+  stock_number: string | null;
+  cover_photo_id: string | null;
+  public_description?: string | null;
+  fotos?: string[];
+  en_camino: boolean;
+  agencia: { id: string; name: string; address: string | null; phone: string | null; lat: number | null; lng: number | null } | null;
+}
+
+export interface Promocion {
+  id: string;
+  title: string;
+  body: string | null;
+  condition: Condicion | null;
+  until: string | null;
+  active: number;
+  created_at: string;
 }

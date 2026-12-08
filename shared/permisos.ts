@@ -10,6 +10,7 @@ export const PERMISOS = [
     detalle: 'Sin este permiso, solo quien está en la agencia que recibe puede confirmar que el carro llegó',
   },
   { clave: 'reportes.resolver', nombre: 'Resolver reportes de ubicación', detalle: 'Corregir dónde está un carro cuando alguien avisa que lo vio en otro lugar' },
+  { clave: 'catalogo.gestionar', nombre: 'Catálogo para clientes', detalle: 'Publicar u ocultar carros, poner precios de oferta y promociones' },
   { clave: 'exportar', nombre: 'Exportar a Excel', detalle: 'Descargar el inventario como hoja de cálculo' },
   { clave: 'agencias.gestionar', nombre: 'Gestionar agencias', detalle: 'Crear y editar agencias' },
   { clave: 'usuarios.gestionar', nombre: 'Gestionar usuarios', detalle: 'Aprobar cuentas y dar o quitar permisos (administrador)' },

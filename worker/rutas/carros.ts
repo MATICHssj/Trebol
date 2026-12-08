@@ -4,7 +4,7 @@ import { normalizar } from '../../shared/texto';
 import { CONDICIONES, ESTADOS_CARRO, type Carro, type Condicion, type EstadoCarro } from '../../shared/tipos';
 import { exigir, requiereSesion } from '../auth';
 import type { App } from '../tipos';
-import { ahora, entero, error, fmtNumero, fmtPrecio, haceTexto, nuevoId, texto } from '../util';
+import { ahora, entero, error, fechaOpcional, fmtNumero, fmtPrecio, haceTexto, nuevoId, texto } from '../util';
 
 export const carros = new Hono<App>();
 export const fotosPublicas = new Hono<App>();
@@ -22,6 +22,7 @@ export const SELECT_CARRO = `
   SELECT c.id, c.stock_number, c.vin, c.plates, c.brand, c.model, c.version, c.year, c.color,
          c.mileage, c.transmission, c.price, c.status, c.condition, c.notes, c.agency_id, a.name AS agency_name,
          c.home_agency_id, ha.name AS home_agency_name,
+         c.published, c.sale_price, c.promo_text, c.promo_until, c.public_description,
          a.kind AS agency_kind, a.lat AS agency_lat, a.lng AS agency_lng,
          c.cover_photo_id, c.created_at, c.updated_at, c.created_by,
          (SELECT COUNT(*) FROM reports r WHERE r.car_id = c.id AND r.status = 'abierto') AS reportes_abiertos,
@@ -841,6 +842,42 @@ movimientos.get('/', async (c) => {
   return c.json(
     results.map(({ brand, model, year, ...m }) => ({ ...m, car_label: etiqueta({ brand, model, year }) })),
   );
+});
+
+// ---------------------------------------------------------------------------
+// Catálogo para clientes: publicar, precio de oferta y promoción
+
+carros.put('/:id/catalogo', async (c) => {
+  exigir(c, 'catalogo.gestionar');
+  const id = c.req.param('id');
+  const antes = await buscarCarro(c.env.DB, id);
+  const b = await c.req.json<Record<string, unknown>>();
+  const published = b.published === undefined ? antes.published : b.published === true || b.published === 1 ? 1 : 0;
+  const salePrice = b.sale_price === undefined ? antes.sale_price : entero(b.sale_price, 'El precio de oferta', 0, 100_000_000);
+  if (salePrice !== null && antes.price !== null && salePrice >= antes.price) {
+    error(400, `El precio de oferta debe ser menor al precio normal (${fmtPrecio(antes.price)}).`);
+  }
+  const promoText = b.promo_text === undefined ? antes.promo_text : texto(b.promo_text, 120);
+  const promoUntil = b.promo_until === undefined ? antes.promo_until : fechaOpcional(b.promo_until, 'Vigencia');
+  const desc = b.public_description === undefined ? antes.public_description : texto(b.public_description, 2000);
+
+  const cambios: string[] = [];
+  if (published !== antes.published) cambios.push(published ? 'lo publicó en el catálogo' : 'lo ocultó del catálogo');
+  if (salePrice !== antes.sale_price) {
+    cambios.push(salePrice === null ? 'quitó el precio de oferta' : `puso precio de oferta ${fmtPrecio(salePrice)} (normal ${fmtPrecio(antes.price)})`);
+  }
+  if (promoText !== antes.promo_text) cambios.push(promoText ? `promoción «${promoText}»` : 'quitó la promoción');
+  if (promoUntil !== antes.promo_until) cambios.push(promoUntil ? `vigente hasta el ${promoUntil}` : 'sin fecha de vencimiento');
+  if (desc !== antes.public_description) cambios.push('descripción para clientes');
+  if (!cambios.length) return c.json({ ok: true, sinCambios: true });
+
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      'UPDATE cars SET published = ?, sale_price = ?, promo_text = ?, promo_until = ?, public_description = ?, updated_at = ? WHERE id = ?',
+    ).bind(published, salePrice, promoText, promoUntil, desc, ahora(), id),
+    evento(c.env.DB, id, c.var.user.id, 'catalogo', `Catálogo: ${cambios.join(', ')}.`),
+  ]);
+  return c.json({ ok: true });
 });
 
 // ---------------------------------------------------------------------------

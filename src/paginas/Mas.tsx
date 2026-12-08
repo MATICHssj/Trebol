@@ -1,4 +1,4 @@
-import { ChevronRight, Download, FileSpreadsheet, LayoutDashboard, LoaderCircle, LogOut, Map as IconoMapa, Plus, ScanLine, User, Users } from 'lucide-react';
+import { BadgePercent, ChevronRight, Download, FileSpreadsheet, LayoutDashboard, QrCode, Store, LoaderCircle, LogOut, Map as IconoMapa, Plus, ScanLine, User, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Encabezado, MensajeError } from '../componentes/ui';
@@ -67,6 +67,17 @@ export function Mas() {
             Usuarios y permisos
           </Fila>
         )}
+        <Fila a="/catalogo" icono={<Store className="size-[18px]" />}>
+          Catálogo para clientes
+        </Fila>
+        {puede('catalogo.gestionar') && (
+          <Fila a="/promociones" icono={<BadgePercent className="size-[18px]" />}>
+            Promociones
+          </Fila>
+        )}
+        <Fila a="/cartel-catalogo" icono={<QrCode className="size-[18px]" />}>
+          Cartel con QR del catálogo
+        </Fila>
         <Fila a="/resumen" icono={<LayoutDashboard className="size-[18px]" />}>
           Resumen general
         </Fila>

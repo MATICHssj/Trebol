@@ -154,10 +154,10 @@ function ApartadoAgencia({ id, tipo }: { id: string; tipo: '' | Condicion }) {
   const queVe = tipo === 'nuevo' ? 'nuevos' : tipo === 'seminuevo' ? 'seminuevos' : 'carros';
 
   const cifras = [
-    { n: k.aqui, t: `En piso`, c: 'text-white', a: `/buscar?agencia=${a.id}${qt}` },
-    { n: k.disponibles, t: 'Disponibles', c: 'text-trebol-300', a: `/buscar?agencia=${a.id}&estado=disponible${qt}` },
-    { n: k.apartados, t: 'Apartados', c: 'text-amber-300', a: `/buscar?agencia=${a.id}&estado=apartado${qt}` },
-    { n: k.fuera, t: 'Nuestros fuera', c: 'text-orange-300', a: `/buscar?de=${a.id}&ubicacion=fuera&estado=todos${qt}` },
+    { n: k.aqui, t: `En piso`, c: 'text-white', a: `/?agencia=${a.id}${qt}` },
+    { n: k.disponibles, t: 'Disponibles', c: 'text-trebol-300', a: `/?agencia=${a.id}&estado=disponible${qt}` },
+    { n: k.apartados, t: 'Apartados', c: 'text-amber-300', a: `/?agencia=${a.id}&estado=apartado${qt}` },
+    { n: k.fuera, t: 'Nuestros fuera', c: 'text-orange-300', a: `/?de=${a.id}&ubicacion=fuera&estado=todos${qt}` },
     { n: k.llegando, t: 'Llegando', c: 'text-violet-300', a: `#llegando` },
   ];
 
@@ -251,7 +251,7 @@ function ApartadoAgencia({ id, tipo }: { id: string; tipo: '' | Condicion }) {
           n={d.fuera.length}
           color="text-orange-900"
           mas={
-            <Link to={`/buscar?de=${a.id}&ubicacion=fuera&estado=todos${qt}`} className="text-sm font-semibold text-marca-700 hover:underline">
+            <Link to={`/?de=${a.id}&ubicacion=fuera&estado=todos${qt}`} className="text-sm font-semibold text-marca-700 hover:underline">
               Ver todos
             </Link>
           }
@@ -299,7 +299,7 @@ function ApartadoAgencia({ id, tipo }: { id: string; tipo: '' | Condicion }) {
               icono={<InsigniaCondicion condicion={g.t} />}
               n={g.lista.length}
               mas={
-                <Link to={`/buscar?agencia=${a.id}&tipo=${g.t}`} className="text-sm font-semibold text-marca-700 hover:underline">
+                <Link to={`/?agencia=${a.id}&tipo=${g.t}`} className="text-sm font-semibold text-marca-700 hover:underline">
                   Buscar aquí
                 </Link>
               }

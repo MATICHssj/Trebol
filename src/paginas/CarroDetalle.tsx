@@ -1,5 +1,8 @@
 import {
   ArrowRight,
+  BadgePercent,
+  Eye,
+  Store,
   Camera,
   CarFront,
   Check,
@@ -146,6 +149,7 @@ export function CarroDetalle() {
             )}
           </section>
           {puede('carros.editar') && <CambioEstado carro={c} alCambiar={refrescar} />}
+          <ParaClientes carro={c} alCambiar={refrescar} />
         </div>
 
         <div className="space-y-4">
@@ -541,6 +545,137 @@ function Galeria({ carro: c, alCambiar, abrir }: { carro: TCarro; alCambiar: () 
       )}
       <input ref={entrada} type="file" accept="image/*" multiple hidden onChange={(e) => subir(e.target.files)} />
     </section>
+  );
+}
+
+/** Cómo lo ve un cliente: publicado u oculto, precio de oferta y promoción. */
+function ParaClientes({ carro: c, alCambiar }: { carro: TCarro; alCambiar: () => void }) {
+  const { puede } = useSesion();
+  const [editando, setEditando] = useState(false);
+  const gestiona = puede('catalogo.gestionar');
+  const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
+  const vencida = !!c.promo_until && c.promo_until < hoy;
+  const oferta = c.sale_price !== null && c.price !== null && c.sale_price < c.price && !vencida;
+  const visible = !!c.published && c.status === 'disponible';
+  const motivo = !c.published
+    ? 'Está oculto del catálogo.'
+    : c.status !== 'disponible'
+      ? `No se muestra porque está «${c.status === 'apartado' ? 'Apartado' : c.status === 'vendido' ? 'Vendido' : 'En taller'}».`
+      : c.agency_kind === 'taller'
+        ? 'No se muestra mientras está en un taller.'
+        : null;
+  return (
+    <section className="tarjeta p-4">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 font-semibold text-slate-900">
+          <Store className="size-4 text-marca-700" /> Para clientes
+        </h2>
+        <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${visible && !motivo ? 'bg-trebol-100 text-trebol-800' : 'bg-slate-200 text-slate-600'}`}>
+          {visible && !motivo ? 'Visible en el catálogo' : 'No visible'}
+        </span>
+      </div>
+      {motivo && <p className="mb-2 text-sm text-slate-600">{motivo}</p>}
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+        <div>
+          <dt className="text-xs text-slate-500">Precio para el cliente</dt>
+          <dd className="font-semibold text-slate-900">
+            {oferta ? (
+              <>
+                <span className="mr-1.5 text-slate-400 line-through">{precio(c.price)}</span>
+                <span className="text-trebol-700">{precio(c.sale_price)}</span>
+              </>
+            ) : (
+              (precio(c.price) ?? 'Sin precio')
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-slate-500">Promoción</dt>
+          <dd className={c.promo_text && !vencida ? 'font-semibold text-trebol-800' : 'text-slate-400'}>
+            {c.promo_text ? (vencida ? `${c.promo_text} (vencida)` : c.promo_text) : '—'}
+            {c.promo_until && !vencida && <span className="block text-xs font-normal text-slate-500">hasta el {c.promo_until}</span>}
+          </dd>
+        </div>
+      </dl>
+      {c.public_description && <p className="mt-2 text-sm text-slate-600">“{c.public_description}”</p>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Link to={`/catalogo/${c.id}`} className="btn-secundario px-3 py-1.5 text-xs">
+          <Eye className="size-4" /> Ver como cliente
+        </Link>
+        {gestiona && (
+          <button className="btn-primario px-3 py-1.5 text-xs" onClick={() => setEditando(true)}>
+            <BadgePercent className="size-4" /> Precio de oferta y promoción
+          </button>
+        )}
+      </div>
+      {editando && (
+        <ModalCatalogo
+          carro={c}
+          cerrar={() => setEditando(false)}
+          hecho={() => {
+            setEditando(false);
+            alCambiar();
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+export function ModalCatalogo({ carro: c, cerrar, hecho }: { carro: TCarro; cerrar: () => void; hecho: () => void }) {
+  const [f, setF] = useState({
+    published: !!c.published,
+    sale_price: c.sale_price === null ? '' : String(c.sale_price),
+    promo_text: c.promo_text ?? '',
+    promo_until: c.promo_until ?? '',
+    public_description: c.public_description ?? '',
+  });
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const oferta = Number(f.sale_price.replace(/[\s,$]/g, ''));
+  async function guardar(e: FormEvent) {
+    e.preventDefault();
+    setGuardando(true);
+    setError(null);
+    try {
+      await api(`/carros/${c.id}/catalogo`, { method: 'PUT', body: f });
+      hecho();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setGuardando(false);
+    }
+  }
+  return (
+    <Modal titulo="Catálogo para clientes" abierto cerrar={cerrar}>
+      <form onSubmit={guardar} className="space-y-4">
+        <label className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm">
+          <input type="checkbox" className="mt-0.5 size-5 accent-marca-700" checked={f.published} onChange={(e) => setF({ ...f, published: e.target.checked })} />
+          <span>
+            <b>Publicar en el catálogo</b>
+            <span className="block text-xs text-slate-500">Solo se muestra a clientes mientras está «Disponible» y en una agencia.</span>
+          </span>
+        </label>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Campo etiqueta="Precio de oferta" ayuda={`Precio normal: ${precio(c.price) ?? 'sin precio'}${oferta && c.price ? ` · descuento de ${precio(c.price - oferta)}` : ''}`}>
+            <input className="entrada" inputMode="numeric" value={f.sale_price} onChange={(e) => setF({ ...f, sale_price: e.target.value })} placeholder="Vacío = sin oferta" />
+          </Campo>
+          <Campo etiqueta="Válido hasta" ayuda="Vacío = sin fecha de fin">
+            <input className="entrada" type="date" value={f.promo_until} onChange={(e) => setF({ ...f, promo_until: e.target.value })} />
+          </Campo>
+        </div>
+        <Campo etiqueta="Texto de promoción" ayuda="Se ve como una etiqueta verde en el catálogo.">
+          <input className="entrada" maxLength={120} value={f.promo_text} onChange={(e) => setF({ ...f, promo_text: e.target.value })} placeholder="Ej. Bono de $20,000 · Tasa preferencial" />
+        </Campo>
+        <Campo etiqueta="Descripción para clientes" ayuda="No pongas aquí datos internos: esto lo ve cualquier persona.">
+          <textarea className="entrada min-h-24" maxLength={2000} value={f.public_description} onChange={(e) => setF({ ...f, public_description: e.target.value })} placeholder="Equipamiento, estado, por qué vale la pena…" />
+        </Campo>
+        {error && <MensajeError texto={error} />}
+        <button className="btn-primario w-full py-3" disabled={guardando}>
+          {guardando && <LoaderCircle className="size-4 animate-spin" />} Guardar
+        </button>
+      </form>
+    </Modal>
   );
 }
 

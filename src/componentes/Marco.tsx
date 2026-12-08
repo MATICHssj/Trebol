@@ -1,4 +1,4 @@
-import { Download, House, LayoutDashboard, LogOut, Map as IconoMapa, Menu, Plus, Route, ScanLine, Search, User, Users } from 'lucide-react';
+import { BadgePercent, CarFront, Download, House, LayoutDashboard, LogOut, Store, Map as IconoMapa, Menu, Plus, Route, ScanLine, Search, User, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { DEMO, servidorDemo } from '../modo';
@@ -100,11 +100,11 @@ export function Marco() {
           <Logo claro />
         </div>
         <nav className="relative flex flex-col gap-1">
-          <EnlaceLateral a="/" icono={<House className="size-[18px]" />}>
-            Inicio
+          <EnlaceLateral a="/" icono={<CarFront className="size-[18px]" />}>
+            Inventario
           </EnlaceLateral>
-          <EnlaceLateral a="/buscar" icono={<Search className="size-[18px]" />}>
-            Buscar carros
+          <EnlaceLateral a="/agencia" icono={<House className="size-[18px]" />}>
+            Mi agencia
           </EnlaceLateral>
           {puede('carros.agregar') && (
             <EnlaceLateral a="/carros/nuevo" icono={<Plus className="size-[18px]" />}>
@@ -124,6 +124,14 @@ export function Marco() {
             Resumen general
           </EnlaceLateral>
           <div className="my-3 border-t border-white/15" />
+          <EnlaceLateral a="/catalogo" icono={<Store className="size-[18px]" />}>
+            Catálogo para clientes
+          </EnlaceLateral>
+          {puede('catalogo.gestionar') && (
+            <EnlaceLateral a="/promociones" icono={<BadgePercent className="size-[18px]" />}>
+              Promociones
+            </EnlaceLateral>
+          )}
           {puede('usuarios.gestionar') && (
             <EnlaceLateral a="/usuarios" icono={<Users className="size-[18px]" />} extra={<Insignia n={pendientes} />}>
               Usuarios y permisos
@@ -163,11 +171,11 @@ export function Marco() {
 
         {/* Pestañas inferiores (celular) */}
         <nav className="no-imprimir pb-seguro fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white/95 backdrop-blur md:hidden">
-          <Pestana a="/" icono={<House className="size-5" />}>
-            Inicio
+          <Pestana a="/" icono={<CarFront className="size-5" />}>
+            Inventario
           </Pestana>
-          <Pestana a="/buscar" icono={<Search className="size-5" />}>
-            Buscar
+          <Pestana a="/agencia" icono={<House className="size-5" />}>
+            Mi agencia
           </Pestana>
           <Pestana a="/ubicaciones" icono={<IconoMapa className="size-5" />}>
             Mapa

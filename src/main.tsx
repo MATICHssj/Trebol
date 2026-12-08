@@ -1,6 +1,6 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, MemoryRouter, Navigate, Route, Routes, useParams } from 'react-router';
+import { BrowserRouter, MemoryRouter, Navigate, Route, Routes, useParams, useSearchParams } from 'react-router';
 import { Marco } from './componentes/Marco';
 import { Cargando } from './componentes/ui';
 import './index.css';
@@ -16,6 +16,8 @@ import { Movimientos } from './paginas/Movimientos';
 import { UbicacionFormulario } from './paginas/UbicacionFormulario';
 import { Ubicaciones } from './paginas/Ubicaciones';
 import { Resumen } from './paginas/Resumen';
+import { Promociones } from './paginas/Promociones';
+import { Catalogo, FichaPublica } from './publico/Publico';
 import { Usuarios } from './paginas/Usuarios';
 import { DEMO, ponerServidorDemo } from './modo';
 import { ProveedorApartado } from './espacio';
@@ -23,6 +25,14 @@ import { ProveedorSesion, useSesion } from './sesion';
 
 const Escanear = lazy(() => import('./paginas/Escanear').then((m) => ({ default: m.Escanear })));
 const Etiqueta = lazy(() => import('./paginas/Etiqueta').then((m) => ({ default: m.Etiqueta })));
+const CartelCatalogo = lazy(() => import('./paginas/Etiqueta').then((m) => ({ default: m.CartelCatalogo })));
+
+/** Después de iniciar sesión desde una ficha pública, vuelve a donde iba. */
+function DespuesDeEntrar() {
+  const [p] = useSearchParams();
+  const ir = p.get('ir');
+  return <Navigate to={ir && ir.startsWith('/') ? ir : '/'} replace />;
+}
 
 /** Enlace corto que llevan los códigos QR: /c/:id */
 function RedireccionQR() {
@@ -38,6 +48,10 @@ function Aplicacion() {
     return (
       <Routes>
         <Route path="/registro" element={<Registro />} />
+        {/* Catálogo para clientes: no necesita cuenta. El QR de un carro abre su ficha pública. */}
+        <Route path="/catalogo" element={<Catalogo />} />
+        <Route path="/catalogo/:id" element={<FichaPublica />} />
+        <Route path="/c/:id" element={<FichaPublica />} />
         <Route path="*" element={<Entrar />} />
       </Routes>
     );
@@ -48,9 +62,13 @@ function Aplicacion() {
     <Routes>
       <Route path="/c/:id" element={<RedireccionQR />} />
       <Route path="/registro" element={<Navigate to="/" replace />} />
+      <Route path="/entrar" element={<DespuesDeEntrar />} />
+      <Route path="/catalogo" element={<Catalogo />} />
+      <Route path="/catalogo/:id" element={<FichaPublica />} />
       <Route element={<Marco />}>
-        <Route index element={<Inicio />} />
+        <Route index element={<Buscar />} />
         <Route path="buscar" element={<Buscar />} />
+        <Route path="agencia" element={<Inicio />} />
         <Route path="carros/nuevo" element={<CarroFormulario />} />
         <Route path="carros/:id" element={<CarroDetalle />} />
         <Route path="carros/:id/editar" element={<CarroFormulario />} />
@@ -66,6 +84,8 @@ function Aplicacion() {
         <Route path="cuenta" element={<Cuenta />} />
         <Route path="instalar" element={<Instalar />} />
         <Route path="mas" element={<Mas />} />
+        <Route path="promociones" element={<Promociones />} />
+        <Route path="cartel-catalogo" element={<Suspense fallback={<Cargando />}><CartelCatalogo /></Suspense>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

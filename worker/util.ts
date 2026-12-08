@@ -68,3 +68,16 @@ export function haceTexto(iso: string): string {
   const d = Math.round(h / 24);
   return `hace ${d} ${d === 1 ? 'día' : 'días'}`;
 }
+
+/** Fecha de hoy en la Ciudad de México, AAAA-MM-DD. */
+export function hoyMexico(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
+}
+
+/** Valida una fecha AAAA-MM-DD opcional. */
+export function fechaOpcional(v: unknown, nombre: string): string | null {
+  if (v === undefined || v === null || v === '') return null;
+  const s = String(v).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || Number.isNaN(Date.parse(s))) error(400, `${nombre}: escribe la fecha como AAAA-MM-DD`);
+  return s;
+}

@@ -2,7 +2,11 @@
 
 App para saber **dónde está cada carro**, **quién lo movió** y **en qué estado está**, en un grupo de agencias de seminuevos.
 
-- **Apartados**: al entrar, cada persona ve el apartado de su agencia: lo que hay en piso (separado en nuevos y seminuevos), lo que viene llegando, sus carros que están fuera (en taller, en otra agencia o en camino), los de otras agencias que tiene y lo que salió. Puede cambiar a otra agencia o al apartado **General** del grupo, y filtrar todo a **Nuevos** o **Seminuevos**.
+- **Inventario sencillo** (pantalla de entrada): lista agrupada por modelo con buscador, pestañas Todos/Nuevos/Seminuevos con conteos, agencia y, solo si se necesitan, más filtros.
+- **Catálogo para clientes** (`/catalogo`, sin cuenta): autos disponibles con fotos, precio, precio de oferta, promociones y en qué agencia verlos (Cómo llegar, llamar, WhatsApp). No muestra placas, VIN, notas ni historial. Cada auto tiene su ficha pública.
+- **Un solo QR por carro**: a un cliente le abre la ficha pública; al personal con sesión, la ficha interna. Etiqueta para el parabrisas (con precio y promoción), etiqueta interna para el llavero y cartel con el QR del catálogo para la sala de exhibición.
+- **Ofertas y promociones**: con el permiso «Catálogo para clientes» se publica u oculta cada auto, se pone precio de oferta con vigencia y texto de promoción, y se administran las promociones generales del catálogo.
+- **Apartados** («Mi agencia»): al entrar, cada persona ve el apartado de su agencia: lo que hay en piso (separado en nuevos y seminuevos), lo que viene llegando, sus carros que están fuera (en taller, en otra agencia o en camino), los de otras agencias que tiene y lo que salió. Puede cambiar a otra agencia o al apartado **General** del grupo, y filtrar todo a **Nuevos** o **Seminuevos**.
 - **De quién es vs. dónde está**: cada carro tiene su agencia responsable aparte del lugar donde está. Un traslado puede ser **traspaso** (al llegar pasa a la otra agencia) o solo de visita.
 - **Mapa de agencias y talleres**: cada lugar del grupo (agencias, talleres, bodegas u otros) en el mapa, con cuántos carros tiene, cuántos van llegando y botones de «Cómo llegar» (Google Maps y Waze).
 - **Registrar lugares desde Maps**: se pega el enlace de Google Maps (también los cortos `maps.app.goo.gl`), se busca la dirección, se usa la ubicación actual o se toca el mapa.

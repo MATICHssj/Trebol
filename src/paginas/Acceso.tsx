@@ -115,6 +115,9 @@ export function Entrar() {
           {enviando && <LoaderCircle className="size-4 animate-spin" />} Entrar
         </button>
       </form>
+      <Link to="/catalogo" className="btn-secundario mt-4 w-full">
+        Ver catálogo para clientes
+      </Link>
       <p className="mt-5 text-center text-sm text-slate-600">
         ¿No tienes cuenta?{' '}
         <Link to="/registro" className="font-semibold text-marca-700 hover:underline">

@@ -1,5 +1,6 @@
-import { CarFront, CircleAlert, Plus, ScanLine, Search, X } from 'lucide-react';
-import { useSearchParams, Link } from 'react-router';
+import { CarFront, ChevronRight, CircleAlert, MapPin, Plus, ScanLine, Search, SlidersHorizontal, Truck, Wrench, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import type { Carro } from '../../shared/tipos';
 import { api } from '../api';
 import { OpcionesUbicacion } from '../componentes/Ubicaciones';
@@ -16,6 +17,20 @@ const FILTROS_ESTADO = [
   { valor: 'vendido', nombre: 'Vendidos' },
   { valor: 'todos', nombre: 'Todos' },
 ];
+
+/** Precio, tachado si tiene precio de oferta. */
+export function PrecioCarro({ carro, grande }: { carro: Pick<Carro, 'price' | 'sale_price'>; grande?: boolean }) {
+  if (carro.price === null) return <span className="text-sm text-slate-400">Sin precio</span>;
+  const oferta = carro.sale_price !== null && carro.sale_price < carro.price;
+  return (
+    <span className="flex shrink-0 flex-col items-end leading-tight">
+      {oferta && <span className="text-xs text-slate-400 line-through">{precio(carro.price)}</span>}
+      <span className={`font-bold tabular-nums ${oferta ? 'text-trebol-700' : 'text-slate-900'} ${grande ? 'text-lg' : 'text-sm'}`}>
+        {precio(oferta ? carro.sale_price : carro.price)}
+      </span>
+    </span>
+  );
+}
 
 export function TarjetaCarro({ carro }: { carro: Carro }) {
   const detalles = [carro.version, carro.color, carro.mileage !== null ? `${numero(carro.mileage)} km` : null, carro.plates].filter(Boolean);
@@ -52,15 +67,56 @@ export function TarjetaCarro({ carro }: { carro: Carro }) {
         )}
         <div className="mt-auto flex items-end justify-between gap-2 pt-1">
           <Ubicacion carro={carro} />
-          {carro.price !== null && <span className="shrink-0 text-sm font-bold text-slate-900">{precio(carro.price)}</span>}
+          <PrecioCarro carro={carro} />
         </div>
       </div>
     </Link>
   );
 }
 
+/** Renglón sencillo del inventario. */
+function Renglon({ c }: { c: Carro }) {
+  const lugar = c.transito ? (
+    <span className="inline-flex items-center gap-1 text-violet-700">
+      <Truck className="size-3.5" /> Hacia {c.transito.to_agency_name}
+    </span>
+  ) : c.agency_kind === 'taller' ? (
+    <span className="inline-flex items-center gap-1 text-orange-700">
+      <Wrench className="size-3.5" /> {c.agency_name}
+    </span>
+  ) : (
+    <span className="inline-flex items-center gap-1">
+      <MapPin className="size-3.5 text-marca-600" /> {c.agency_name ?? '—'}
+    </span>
+  );
+  return (
+    <li>
+      <Link to={`/carros/${c.id}`} className="flex items-center gap-3 px-3 py-2.5 hover:bg-slate-50">
+        <FotoCarro fotoId={c.cover_photo_id} color={c.color} className="h-12 w-16 shrink-0 rounded-lg" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 text-[15px] text-slate-900">
+            <span className="truncate font-semibold">
+              {[c.version, c.year].filter(Boolean).join(' ') || c.model}
+            </span>
+            <span className="truncate text-slate-500">· {c.color ?? 'sin color'}</span>
+          </div>
+          <div className="flex min-w-0 items-center gap-2 text-[13px] text-slate-600">
+            <span className="truncate">{lugar}</span>
+            {c.reportes_abiertos > 0 && <CircleAlert className="size-3.5 shrink-0 text-orange-600" aria-label="Ubicación en duda" />}
+          </div>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <PrecioCarro carro={c} />
+          <InsigniaEstado estado={c.status} />
+        </div>
+        <ChevronRight className="hidden size-4 shrink-0 text-slate-300 sm:block" />
+      </Link>
+    </li>
+  );
+}
+
 export function Buscar() {
-  const { puede } = useSesion();
+  const { puede, yo } = useSesion();
   const agencias = useAgencias();
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
@@ -70,6 +126,7 @@ export function Buscar() {
   const de = params.get('de') ?? '';
   const ubicacionExtra = params.get('ubicacion') ?? '';
   const qDiferida = useDebounce(q, 250);
+  const [verFiltros, setVerFiltros] = useState(estado !== 'activos' || agencia === 'transito' || agencia === 'revisar');
 
   const poner = (k: string, v: string) => {
     const p = new URLSearchParams(params);
@@ -78,29 +135,47 @@ export function Buscar() {
     setParams(p, { replace: true });
   };
 
+  // Se piden todos los tipos para poder contar nuevos y seminuevos; el tipo se filtra aquí.
   const { datos, error, cargando, recargar } = useDatos(
     () => {
       const p = new URLSearchParams({ q: qDiferida, estado });
-      if (tipo) p.set('tipo', tipo);
       if (de) p.set('de', de);
       if (ubicacionExtra) p.set('ubicacion', ubicacionExtra);
       if (agencia === 'transito' || agencia === 'revisar') p.set('ubicacion', agencia);
       else if (agencia) p.set('agencia', agencia);
       return api<Carro[]>(`/carros?${p}`);
     },
-    [qDiferida, agencia, estado, tipo, de, ubicacionExtra],
+    [qDiferida, agencia, estado, de, ubicacionExtra],
     30_000,
   );
 
+  const todos = datos ?? [];
+  const lista = tipo ? todos.filter((c) => c.condition === tipo) : todos;
+  const conteo = { '': todos.length, nuevo: todos.filter((c) => c.condition === 'nuevo').length, seminuevo: todos.filter((c) => c.condition === 'seminuevo').length };
+  const disponibles = lista.filter((c) => c.status === 'disponible').length;
+
+  // Agrupado por marca y modelo, en orden alfabético
+  const grupos = useMemo(() => {
+    const m = new Map<string, Carro[]>();
+    for (const c of [...lista].sort((a, b) => `${a.brand} ${a.model}`.localeCompare(`${b.brand} ${b.model}`, 'es') || (b.year ?? 0) - (a.year ?? 0))) {
+      const k = `${c.brand} ${c.model}`;
+      m.set(k, [...(m.get(k) ?? []), c]);
+    }
+    return [...m.entries()];
+  }, [lista]);
+
   const hayFiltros = q || agencia || tipo || de || ubicacionExtra || estado !== 'activos';
   const nombreDe = agencias.find((a) => a.id === de)?.name;
+  const filtrosActivos = (estado !== 'activos' ? 1 : 0) + (agencia === 'transito' || agencia === 'revisar' ? 1 : 0);
 
   return (
     <div>
-      <div className="mb-4 flex items-end justify-between gap-3">
+      <div className="mb-3 flex items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">¿Qué carro buscas?</h1>
-          <p className="text-sm text-slate-500">Marca, modelo, color, placas, VIN o número de inventario.</p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Inventario</h1>
+          <p className="text-sm text-slate-500">
+            {cargando && !datos ? 'Cargando…' : `${lista.length} ${lista.length === 1 ? 'carro' : 'carros'} · ${disponibles} disponibles`}
+          </p>
         </div>
         {puede('carros.agregar') && (
           <Link to="/carros/nuevo" className="btn-primario hidden md:inline-flex">
@@ -109,14 +184,14 @@ export function Buscar() {
         )}
       </div>
 
-      <div className="sticky top-14 z-20 -mx-4 bg-fondo/95 px-4 pt-1 pb-3 backdrop-blur md:static md:mx-0 md:bg-transparent md:px-0">
+      <div className="sticky top-14 z-20 -mx-4 space-y-2.5 bg-fondo/95 px-4 pt-1 pb-3 backdrop-blur md:static md:mx-0 md:bg-transparent md:px-0">
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-slate-400" />
           <input
             type="search"
             inputMode="search"
             className="entrada h-12 pr-20 pl-11 text-base shadow-sm"
-            placeholder="Ej. versa rojo, ABC-123, 2021…"
+            placeholder="Busca: onix rojo, ABC-123, 2021…"
             value={q}
             onChange={(e) => poner('q', e.target.value)}
             aria-label="Buscar carros"
@@ -132,46 +207,94 @@ export function Buscar() {
             </Link>
           </div>
         </div>
-        <div className="mt-2.5 flex flex-wrap gap-2 md:flex-nowrap">
+
+        <div className="grid grid-cols-3 rounded-2xl bg-slate-200/70 p-1" role="tablist" aria-label="Nuevos o seminuevos">
+          {(
+            [
+              ['', 'Todos'],
+              ['nuevo', 'Nuevos'],
+              ['seminuevo', 'Seminuevos'],
+            ] as const
+          ).map(([v, n]) => (
+            <button
+              key={v}
+              role="tab"
+              aria-selected={tipo === v}
+              onClick={() => poner('tipo', v)}
+              className={`h-10 rounded-xl text-[15px] font-semibold transition ${tipo === v ? 'bg-white text-marca-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+            >
+              {n} <span className="text-xs font-bold text-slate-400 tabular-nums">{datos ? conteo[v] : ''}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="flex gap-2">
           <select
-            className="entrada h-9 min-w-0 flex-1 py-0 pr-8 text-sm md:w-auto md:flex-none"
-            value={agencia}
+            className="entrada h-10 min-w-0 flex-1 py-0 pr-8 text-sm"
+            value={agencia === 'transito' || agencia === 'revisar' ? '' : agencia}
             onChange={(e) => poner('agencia', e.target.value)}
-            aria-label="Filtrar por ubicación"
+            aria-label="Agencia"
           >
-            <option value="">Todos los lugares</option>
-            <option value="transito">En camino</option>
-            <option value="revisar">Ubicación en duda</option>
+            <option value="">Todas las agencias</option>
             <OpcionesUbicacion lista={agencias} />
           </select>
-          <select
-            className="entrada h-9 min-w-0 flex-1 py-0 pr-8 text-sm md:w-auto md:flex-none"
-            value={tipo}
-            onChange={(e) => poner('tipo', e.target.value)}
-            aria-label="Nuevos o seminuevos"
+          {yo?.agency_id && agencia !== yo.agency_id && (
+            <button className="btn-secundario h-10 shrink-0 px-3 py-0" onClick={() => poner('agencia', yo.agency_id!)}>
+              Mi agencia
+            </button>
+          )}
+          <button
+            className={`btn h-10 shrink-0 px-3 py-0 ring-1 ring-inset ${verFiltros || filtrosActivos ? 'bg-marca-50 text-marca-800 ring-marca-200' : 'bg-white text-slate-700 ring-slate-300'}`}
+            onClick={() => setVerFiltros(!verFiltros)}
+            aria-expanded={verFiltros}
+            aria-label="Filtros"
           >
-            <option value="">Nuevos y seminuevos</option>
-            <option value="nuevo">Solo nuevos</option>
-            <option value="seminuevo">Solo seminuevos</option>
-          </select>
-          <div className="-mr-4 flex basis-full gap-1.5 overflow-x-auto pr-4 [scrollbar-width:none] md:mr-0 md:basis-auto">
-            {FILTROS_ESTADO.map((f) => (
-              <button
-                key={f.valor}
-                onClick={() => poner('estado', f.valor === 'activos' ? '' : f.valor)}
-                className={`h-9 shrink-0 rounded-full px-3 text-sm font-medium ring-1 ring-inset transition ${
-                  estado === f.valor ? 'bg-marca-800 text-white ring-marca-800' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'
-                }`}
-              >
-                {f.nombre}
-              </button>
-            ))}
-          </div>
+            <SlidersHorizontal className="size-4" /> <span className="hidden sm:inline">Filtros</span>
+            {filtrosActivos > 0 && <span className="rounded-full bg-marca-700 px-1.5 text-[11px] text-white">{filtrosActivos}</span>}
+          </button>
         </div>
-      </div>
 
-      {de && (
-        <div className="mb-3 flex flex-wrap items-center gap-2">
+        {verFiltros && (
+          <div className="tarjeta space-y-2.5 p-3">
+            <div>
+              <div className="mb-1.5 text-xs font-semibold text-slate-500">Estado</div>
+              <div className="flex flex-wrap gap-1.5">
+                {FILTROS_ESTADO.map((f) => (
+                  <button
+                    key={f.valor}
+                    onClick={() => poner('estado', f.valor === 'activos' ? '' : f.valor)}
+                    className={`h-9 rounded-full px-3 text-sm font-medium ring-1 ring-inset transition ${
+                      estado === f.valor ? 'bg-marca-800 text-white ring-marca-800' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    {f.nombre}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="mb-1.5 text-xs font-semibold text-slate-500">Solo mostrar</div>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  ['transito', 'En camino'],
+                  ['revisar', 'Ubicación en duda'],
+                ].map(([v, n]) => (
+                  <button
+                    key={v}
+                    onClick={() => poner('agencia', agencia === v ? '' : v)}
+                    className={`h-9 rounded-full px-3 text-sm font-medium ring-1 ring-inset transition ${
+                      agencia === v ? 'bg-marca-800 text-white ring-marca-800' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {de && (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-marca-100 py-1 pr-1 pl-3 text-sm font-medium text-marca-900">
             Carros de {nombreDe ?? 'la agencia'}
             {ubicacionExtra === 'fuera' ? ' que están fuera' : ''}
@@ -188,12 +311,13 @@ export function Buscar() {
               <X className="size-3.5" />
             </button>
           </span>
-        </div>
-      )}
+        )}
+      </div>
+
       {error && <MensajeError texto={error} reintentar={() => recargar()} />}
       {cargando && !datos ? (
         <Cargando />
-      ) : datos && datos.length === 0 ? (
+      ) : lista.length === 0 ? (
         <Vacio
           icono={<CarFront className="size-7" />}
           titulo={hayFiltros ? 'No se encontraron carros' : 'Todavía no hay carros'}
@@ -206,18 +330,27 @@ export function Buscar() {
           )}
         </Vacio>
       ) : (
-        datos && (
-          <>
-            <p className="mb-2 text-xs font-medium text-slate-500">
-              {datos.length === 300 ? 'Más de 300 resultados; afina la búsqueda' : `${datos.length} ${datos.length === 1 ? 'carro' : 'carros'}`}
-            </p>
-            <div className="grid gap-2.5 lg:grid-cols-2">
-              {datos.map((c) => (
-                <TarjetaCarro key={c.id} carro={c} />
-              ))}
-            </div>
-          </>
-        )
+        <div className="space-y-4">
+          {grupos.map(([modelo, carros]) => (
+            <section key={modelo}>
+              <h2 className="mb-1.5 flex items-center gap-2 px-1 text-sm font-bold text-slate-800">
+                {modelo}
+                <span className="rounded-full bg-slate-200 px-2 text-xs font-bold text-slate-600 tabular-nums">{carros.length}</span>
+                <span className="flex gap-1">
+                  {[...new Set(carros.map((c) => c.condition))].map((k) => (
+                    <InsigniaCondicion key={k} condicion={k} />
+                  ))}
+                </span>
+              </h2>
+              <ul className="tarjeta divide-y divide-slate-100 overflow-hidden">
+                {carros.map((c) => (
+                  <Renglon key={c.id} c={c} />
+                ))}
+              </ul>
+            </section>
+          ))}
+          {todos.length === 300 && <p className="text-center text-xs text-slate-500">Se muestran los primeros 300. Usa el buscador para afinar.</p>}
+        </div>
       )}
 
       {puede('carros.agregar') && (

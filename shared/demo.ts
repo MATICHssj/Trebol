@@ -24,12 +24,12 @@ const AG = Object.fromEntries(AGENCIAS_DEMO.map((a) => [a.clave, a])) as Record<
 
 const TODOS = [
   'carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.mover', 'carros.confirmar_todas',
-  'reportes.resolver', 'exportar', 'agencias.gestionar', 'usuarios.gestionar',
+  'reportes.resolver', 'catalogo.gestionar', 'exportar', 'agencias.gestionar', 'usuarios.gestionar',
 ];
 
 export const USUARIOS_DEMO = [
   { clave: 'admin', id: 'usadmin0', name: 'Administración', email: 'admin@demo.mx', puesto: 'Administrador (todos los permisos)', perms: TODOS, ag: 'uni', status: 'activo' },
-  { clave: 'laura', id: 'uslaura0', name: 'Laura Méndez', email: 'laura@demo.mx', puesto: 'Gerente de seminuevos, Universidad', perms: ['carros.agregar', 'carros.editar', 'carros.mover', 'reportes.resolver', 'exportar'], ag: 'uni', status: 'activo' },
+  { clave: 'laura', id: 'uslaura0', name: 'Laura Méndez', email: 'laura@demo.mx', puesto: 'Gerente de seminuevos, Universidad', perms: ['carros.agregar', 'carros.editar', 'carros.mover', 'reportes.resolver', 'catalogo.gestionar', 'exportar'], ag: 'uni', status: 'activo' },
   { clave: 'carlos', id: 'uscarlos', name: 'Carlos Ruiz', email: 'carlos@demo.mx', puesto: 'Asesor de ventas, Ermita', perms: ['carros.mover'], ag: 'erm', status: 'activo' },
   { clave: 'sofia', id: 'ussofia0', name: 'Sofía Herrera', email: 'sofia@demo.mx', puesto: 'Asesora de ventas, Texcoco', perms: ['carros.mover', 'carros.editar'], ag: 'tex', status: 'activo' },
   { clave: 'jorge', id: 'usjorge0', name: 'Jorge Salinas', email: 'jorge@demo.mx', puesto: 'Encargado de patio, Ixtapaluca', perms: ['carros.mover'], ag: 'ixt', status: 'activo' },
@@ -81,7 +81,7 @@ export async function sentenciasDemo({ ahora, password, hash }: OpcionesDemo): P
   const id = (pref: string) => `${pref}${(++n).toString(36).padStart(6, '0')}`;
 
   const sql: string[] = [];
-  for (const t of ['photos', 'reports', 'car_events', 'movements', 'cars', 'sessions', 'users', 'agencies']) sql.push(`DELETE FROM ${t};`);
+  for (const t of ['photos', 'reports', 'car_events', 'movements', 'promos', 'cars', 'sessions', 'users', 'agencies']) sql.push(`DELETE FROM ${t};`);
 
   for (const a of AGENCIAS_DEMO) {
     sql.push(
@@ -218,6 +218,35 @@ export async function sentenciasDemo({ ahora, password, hash }: OpcionesDemo): P
   for (const e of eventos) {
     sql.push(`INSERT INTO car_events (id, car_id, user_id, type, message, created_at) VALUES (${[id('e'), e.car, e.user, e.type, e.message, e.at].map(q).join(', ')});`);
   }
+  // Catálogo: ofertas, promociones y descripciones para clientes (de ejemplo)
+  const enDias = (d: number) => new Date(ahora + d * 86_400_000).toISOString().slice(0, 10);
+  const catalogo: [string, string | undefined, number | null, string | null, number | null, string | null][] = [
+    // [modelo, condición, precio de oferta, promoción, días de vigencia, descripción]
+    ['Groove', 'nuevo', 359900, 'Bono de $20,000', 24, 'SUV compacta con pantalla táctil, cámara de reversa y conectividad con tu celular.'],
+    ['Onix', 'nuevo', null, 'Tasa preferencial en financiamiento', 24, 'Sedán eficiente y equipado, ideal para la ciudad.'],
+    ['Captiva', 'nuevo', 529900, 'Bono de $20,000', 24, 'SUV de 7 pasajeros con gran espacio de carga.'],
+    ['Aveo', 'seminuevo', 189900, 'Precio especial', null, 'Un solo dueño, servicios al corriente.'],
+    ['Corolla', 'seminuevo', null, null, null, 'Muy buen estado, llantas nuevas.'],
+    ['Versa', 'seminuevo', 229900, 'Rebajado', 10, null],
+  ];
+  for (const [modelo, cond, oferta, promo, dias, desc] of catalogo) {
+    const c = porModelo(modelo, cond);
+    sql.push(
+      `UPDATE cars SET sale_price = ${q(oferta)}, promo_text = ${q(promo)}, promo_until = ${q(dias === null ? null : enDias(dias))}, public_description = ${q(desc)} WHERE id = ${q(c.id)};`,
+    );
+  }
+  // El Jetta (apartado) y el Beat (en preparación) no se publican todavía
+  sql.push(`UPDATE cars SET published = 0 WHERE id IN (${q(porModelo('Beat').id)});`);
+  const promos: [string, string, string | null, number | null][] = [
+    ['Bonos de hasta $20,000 en SUVs nuevas', 'Pregunta por Groove y Captiva en cualquiera de nuestras agencias.', 'nuevo', 24],
+    ['Seminuevos con enganche desde 10%', 'Llévate tu seminuevo con planes a tu medida. Sujeto a aprobación de crédito.', 'seminuevo', 30],
+  ];
+  promos.forEach(([title, body, cond, dias], i) =>
+    sql.push(
+      `INSERT INTO promos (id, title, body, condition, until, active, created_by, created_at) VALUES (${[`pr${i + 1}`, title, body, cond, dias === null ? null : enDias(dias), 1, US.admin.id, hace(24 * (3 + i))].map(q).join(', ')});`,
+    ),
+  );
+
   for (const a of avisos) {
     sql.push(
       `INSERT INTO reports (id, car_id, agency_id, notes, status, created_by, created_at) VALUES (${[id('r'), a.car.id, a.ag ? AG[a.ag].id : null, a.notas, 'abierto', US[a.por].id, hace(a.horas)].map(q).join(', ')});`,

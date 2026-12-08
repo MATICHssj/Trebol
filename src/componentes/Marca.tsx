@@ -26,13 +26,13 @@ export function IconoTrebol({ className = 'size-10', fondo = '#174ea6', hojas = 
   );
 }
 
-export function Logo({ chico, claro }: { chico?: boolean; claro?: boolean }) {
+export function Logo({ chico, claro, lema = 'Inventario de nuevos y seminuevos' }: { chico?: boolean; claro?: boolean; lema?: string }) {
   return (
     <div className="flex items-center gap-2.5">
       <IconoTrebol className={chico ? 'size-8' : 'size-10'} fondo={claro ? '#ffffff' : '#174ea6'} hojas={claro ? '#22a052' : '#ffffff'} />
       <div className="leading-tight">
         <div className={`font-extrabold tracking-tight ${claro ? 'text-white' : 'text-marca-900'} ${chico ? 'text-base' : 'text-lg'}`}>Grupo Trébol</div>
-        <div className={`text-[11px] font-medium ${claro ? 'text-white/70' : 'text-slate-500'}`}>Inventario de nuevos y seminuevos</div>
+        <div className={`text-[11px] font-medium ${claro ? 'text-white/70' : 'text-slate-500'}`}>{lema}</div>
       </div>
     </div>
   );
