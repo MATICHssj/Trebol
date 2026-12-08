@@ -1,0 +1,49 @@
+# Compila el APK de Android de la demo (funciona sin internet: la app y su base de datos van dentro).
+# El APK queda como archivo descargable de la ejecución («Artifacts»).
+name: APK de la demo
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['src/**', 'shared/**', 'worker/**', 'migrations/**', 'android/**', 'public/**', 'index.html', 'package*.json', 'vite.config.ts', 'capacitor.config.json', '.github/workflows/apk-demo.yml']
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Construir la demo
+        run: npm run build:demo
+
+      - name: Copiar la demo al proyecto de Android
+        run: npx cap sync android
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Compilar el APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Renombrar
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk trebol-demo.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trebol-demo-apk
+          path: trebol-demo.apk
+          retention-days: 30

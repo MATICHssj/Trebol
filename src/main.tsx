@@ -1,6 +1,6 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, MemoryRouter, Navigate, Route, Routes, useParams, useSearchParams } from 'react-router';
+import { BrowserRouter, HashRouter, MemoryRouter, Navigate, Route, Routes, useParams, useSearchParams } from 'react-router';
 import { Marco } from './componentes/Marco';
 import { Cargando } from './componentes/ui';
 import './index.css';
@@ -98,7 +98,9 @@ function Aplicacion() {
 }
 
 const raiz = createRoot(document.getElementById('root')!);
-const Enrutador = DEMO ? MemoryRouter : BrowserRouter;
+// En el APK (Capacitor) se usa el historial real para que funcione el botón «atrás» del teléfono.
+const nativo = !!(window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.();
+const Enrutador = nativo ? HashRouter : DEMO ? MemoryRouter : BrowserRouter;
 
 function montar() {
   raiz.render(

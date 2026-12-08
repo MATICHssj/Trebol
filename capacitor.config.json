@@ -1,0 +1,8 @@
+{
+  "appId": "app.trebol.inventario.demo",
+  "appName": "Trébol Demo",
+  "webDir": "dist-demo",
+  "android": {
+    "backgroundColor": "#12408a"
+  }
+}

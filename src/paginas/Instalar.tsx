@@ -55,7 +55,7 @@ export function Instalar() {
 
       {DEMO && (
         <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          Esto es una demostración dentro de Claude. Cuando la app esté publicada en su propia dirección, desde esta página se instala en
+          Esto es una demostración. Cuando la app esté publicada en su propia dirección, desde esta página se instala en
           el celular (también como APK de Android) y en la computadora.
         </p>
       )}
