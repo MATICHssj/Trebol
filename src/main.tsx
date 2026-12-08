@@ -1,6 +1,6 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router';
+import { BrowserRouter, MemoryRouter, Navigate, Route, Routes, useParams } from 'react-router';
 import { Marco } from './componentes/Marco';
 import { Cargando } from './componentes/ui';
 import './index.css';
@@ -12,8 +12,10 @@ import { Cuenta } from './paginas/Cuenta';
 import { Entrar, Registro } from './paginas/Acceso';
 import { Instalar } from './paginas/Instalar';
 import { Mas } from './paginas/Mas';
+import { Movimientos } from './paginas/Movimientos';
 import { Resumen } from './paginas/Resumen';
 import { Usuarios } from './paginas/Usuarios';
+import { DEMO, ponerServidorDemo } from './modo';
 import { ProveedorSesion, useSesion } from './sesion';
 
 const Escanear = lazy(() => import('./paginas/Escanear').then((m) => ({ default: m.Escanear })));
@@ -49,6 +51,7 @@ function Aplicacion() {
         <Route path="carros/:id/editar" element={<CarroFormulario />} />
         <Route path="carros/:id/etiqueta" element={<Suspense fallback={<Cargando />}><Etiqueta /></Suspense>} />
         <Route path="escanear" element={<Suspense fallback={<Cargando />}><Escanear /></Suspense>} />
+        <Route path="movimientos" element={<Movimientos />} />
         <Route path="resumen" element={<Resumen />} />
         <Route path="usuarios" element={<Usuarios />} />
         <Route path="agencias" element={<Agencias />} />
@@ -61,12 +64,35 @@ function Aplicacion() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <BrowserRouter>
-      <ProveedorSesion>
-        <Aplicacion />
-      </ProveedorSesion>
-    </BrowserRouter>
-  </StrictMode>,
-);
+const raiz = createRoot(document.getElementById('root')!);
+const Enrutador = DEMO ? MemoryRouter : BrowserRouter;
+
+function montar() {
+  raiz.render(
+    <StrictMode>
+      <Enrutador>
+        <ProveedorSesion>
+          <Aplicacion />
+        </ProveedorSesion>
+      </Enrutador>
+    </StrictMode>,
+  );
+}
+
+// La condición se escribe literal para que el build normal no incluya el servidor de la demo.
+if (import.meta.env.MODE === 'demo') {
+  // En la demostración el servidor y la base de datos corren dentro del navegador.
+  raiz.render(<Cargando texto="Preparando la demostración…" />);
+  import('./demo/servidor')
+    .then((m) => m.iniciarServidorDemo())
+    .then((s) => {
+      ponerServidorDemo(s);
+      montar();
+    })
+    .catch((e) => {
+      console.error(e);
+      raiz.render(<p style={{ padding: 24, fontFamily: 'sans-serif' }}>No se pudo iniciar la demostración en este navegador.</p>);
+    });
+} else {
+  montar();
+}

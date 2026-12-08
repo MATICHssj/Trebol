@@ -1,7 +1,7 @@
 import { Camera, LoaderCircle, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { ESTADOS_CARRO, TRANSMISIONES, type CarroDetalle } from '../../shared/tipos';
+import { CONDICIONES, ESTADOS_CARRO, TRANSMISIONES, type CarroDetalle } from '../../shared/tipos';
 import { api } from '../api';
 import { Campo, Cargando, Encabezado, MensajeError } from '../componentes/ui';
 import { useAgencias } from '../datos';
@@ -12,16 +12,20 @@ const MARCAS = [
   'Audi', 'BMW', 'BYD', 'Chevrolet', 'Chirey', 'Dodge', 'Fiat', 'Ford', 'GMC', 'Honda', 'Hyundai', 'JAC', 'Jeep', 'Kia', 'Mazda',
   'Mercedes-Benz', 'MG', 'Mitsubishi', 'Nissan', 'Peugeot', 'RAM', 'Renault', 'SEAT', 'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo',
 ];
+const MODELOS_CHEVROLET = [
+  'Aveo', 'Aveo Sedán', 'Aveo Hatchback', 'Onix', 'Groove', 'Tracker', 'Captiva', 'Equinox', 'Equinox EV', 'Blazer', 'Blazer EV',
+  'Traverse', 'Tahoe', 'Suburban', 'Silverado', 'Cheyenne', 'S10 Max', 'Colorado', 'Montana', 'Tornado Van', 'Trax', 'Cavalier', 'Beat', 'Spark',
+];
 const COLORES = ['Blanco', 'Negro', 'Gris', 'Plata', 'Rojo', 'Azul', 'Verde', 'Beige', 'Café', 'Vino', 'Naranja', 'Amarillo', 'Dorado'];
 
 type Form = Record<
-  'stock_number' | 'vin' | 'plates' | 'brand' | 'model' | 'version' | 'year' | 'color' | 'mileage' | 'transmission' | 'price' | 'status' | 'notes' | 'agency_id',
+  'stock_number' | 'vin' | 'plates' | 'brand' | 'model' | 'version' | 'year' | 'color' | 'mileage' | 'transmission' | 'price' | 'status' | 'condition' | 'notes' | 'agency_id',
   string
 >;
 
 const VACIO: Form = {
-  stock_number: '', vin: '', plates: '', brand: '', model: '', version: '', year: '', color: '', mileage: '',
-  transmission: '', price: '', status: 'disponible', notes: '', agency_id: '',
+  stock_number: '', vin: '', plates: '', brand: 'Chevrolet', model: '', version: '', year: '', color: '', mileage: '',
+  transmission: '', price: '', status: 'disponible', condition: 'nuevo', notes: '', agency_id: '',
 };
 
 function Seccion({ titulo, children, nota }: { titulo: string; children: ReactNode; nota?: string }) {
@@ -56,7 +60,7 @@ export function CarroFormulario() {
         setF({
           stock_number: s(c.stock_number), vin: s(c.vin), plates: s(c.plates), brand: s(c.brand), model: s(c.model),
           version: s(c.version), year: s(c.year), color: s(c.color), mileage: s(c.mileage), transmission: s(c.transmission),
-          price: s(c.price), status: c.status, notes: s(c.notes), agency_id: s(c.agency_id),
+          price: s(c.price), status: c.status, condition: c.condition, notes: s(c.notes), agency_id: s(c.agency_id),
         });
         setEnTransito(!!c.transito);
       })
@@ -109,6 +113,25 @@ export function CarroFormulario() {
         atras
       />
 
+      <section className="tarjeta p-4 sm:p-5">
+        <span className="etiqueta">Tipo</span>
+        <div className="grid grid-cols-2 gap-2">
+          {CONDICIONES.map((x) => (
+            <button
+              key={x.valor}
+              type="button"
+              onClick={() => setF((y) => ({ ...y, condition: x.valor }))}
+              className={`h-12 rounded-xl text-[15px] font-semibold ring-1 ring-inset transition ${
+                f.condition === x.valor ? 'bg-marca-800 text-white ring-marca-800' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'
+              }`}
+              aria-pressed={f.condition === x.valor}
+            >
+              {x.nombre}
+            </button>
+          ))}
+        </div>
+      </section>
+
       <Seccion titulo="Ubicación">
         <Campo
           etiqueta={editando ? 'Agencia donde está' : '¿En qué agencia está? *'}
@@ -144,13 +167,13 @@ export function CarroFormulario() {
 
       <Seccion titulo="Descripción">
         <Campo etiqueta="Marca *">
-          <input className="entrada" required list="marcas" value={f.brand} onChange={cambiar('brand')} placeholder="Ej. Nissan" />
+          <input className="entrada" required list="marcas" value={f.brand} onChange={cambiar('brand')} placeholder="Ej. Chevrolet" />
         </Campo>
         <Campo etiqueta="Modelo *">
-          <input className="entrada" required value={f.model} onChange={cambiar('model')} placeholder="Ej. Versa" />
+          <input className="entrada" required list={f.brand.trim().toLowerCase() === 'chevrolet' ? 'modelos-chevrolet' : undefined} value={f.model} onChange={cambiar('model')} placeholder="Ej. Tracker" />
         </Campo>
         <Campo etiqueta="Versión">
-          <input className="entrada" value={f.version} onChange={cambiar('version')} placeholder="Ej. Advance CVT" />
+          <input className="entrada" value={f.version} onChange={cambiar('version')} placeholder="Ej. Premier" />
         </Campo>
         <Campo etiqueta="Año">
           <input className="entrada" inputMode="numeric" value={f.year} onChange={cambiar('year')} placeholder="Ej. 2021" maxLength={4} />
@@ -174,7 +197,7 @@ export function CarroFormulario() {
         </Campo>
       </Seccion>
 
-      <Seccion titulo="Identificación" nota="Ayuda a encontrarlo rápido en el buscador.">
+      <Seccion titulo="Identificación" nota={f.condition === 'nuevo' ? 'Los nuevos normalmente aún no tienen placas: con el VIN o el número de inventario basta.' : 'Ayuda a encontrarlo rápido en el buscador.'}>
         <Campo etiqueta="No. de inventario">
           <input className="entrada" value={f.stock_number} onChange={cambiar('stock_number')} placeholder="Ej. SN-0142" />
         </Campo>
@@ -250,6 +273,11 @@ export function CarroFormulario() {
 
       <datalist id="marcas">
         {MARCAS.map((m) => (
+          <option key={m} value={m} />
+        ))}
+      </datalist>
+      <datalist id="modelos-chevrolet">
+        {MODELOS_CHEVROLET.map((m) => (
           <option key={m} value={m} />
         ))}
       </datalist>

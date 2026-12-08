@@ -1,6 +1,7 @@
 import writeExcelFile, { mapObjectsToDataRows, type Column } from 'write-excel-file/browser';
 import type { Carro } from '../shared/tipos';
 import { api } from './api';
+import { guardarArchivo } from './descargar';
 import { nombreEstado } from './util';
 
 interface FilaMovimiento {
@@ -28,6 +29,7 @@ const fechaExcel = (iso: string | null) => (iso ? new Date(iso) : null);
 
 const columnasInventario = [
   { header: encabezado('Ubicación'), width: 22, value: (c: Carro) => (c.transito ? `En camino a ${c.transito.to_agency_name}` : (c.agency_name ?? '')) },
+  { header: encabezado('Tipo'), width: 11, value: (c: Carro) => (c.condition === 'nuevo' ? 'Nuevo' : 'Seminuevo') },
   { header: encabezado('Estado'), width: 12, value: (c: Carro) => nombreEstado(c.status) },
   { header: encabezado('Marca'), width: 14, value: (c: Carro) => c.brand },
   { header: encabezado('Modelo'), width: 16, value: (c: Carro) => c.model },
@@ -79,12 +81,7 @@ export async function exportarExcel() {
     },
   ]).toBlob();
 
-  const hoy = new Date().toISOString().slice(0, 10);
-  const enlace = document.createElement('a');
-  enlace.href = URL.createObjectURL(blob);
-  enlace.download = `inventario-trebol-${hoy}.xlsx`;
-  document.body.appendChild(enlace);
-  enlace.click();
-  enlace.remove();
-  setTimeout(() => URL.revokeObjectURL(enlace.href), 10_000);
+  const d = new Date();
+  const hoy = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  await guardarArchivo(`inventario-trebol-${hoy}.xlsx`, blob);
 }

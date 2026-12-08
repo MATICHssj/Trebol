@@ -1,6 +1,7 @@
 import { CircleCheck, Download, Monitor, Smartphone } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Encabezado } from '../componentes/ui';
+import { DEMO } from '../modo';
 
 interface EventoInstalar extends Event {
   prompt: () => Promise<void>;
@@ -34,7 +35,7 @@ export function Instalar() {
       setEvento(eventoGuardado);
     };
     window.addEventListener('beforeinstallprompt', fn);
-    fetch('/descargas/trebol.apk', { method: 'HEAD' })
+    if (!DEMO) fetch('/descargas/trebol.apk', { method: 'HEAD' })
       .then((r) => setHayApk(r.ok && !(r.headers.get('content-type') ?? '').includes('text/html')))
       .catch(() => {});
     return () => window.removeEventListener('beforeinstallprompt', fn);
@@ -52,6 +53,12 @@ export function Instalar() {
     <div className="mx-auto max-w-2xl space-y-4">
       <Encabezado titulo="Instalar la app" subtitulo="Tenla con su propio ícono en el celular o en la computadora." />
 
+      {DEMO && (
+        <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          Esto es una demostración dentro de Claude. Cuando la app esté publicada en su propia dirección, desde esta página se instala en
+          el celular (también como APK de Android) y en la computadora.
+        </p>
+      )}
       {instalada ? (
         <div className="flex items-center gap-3 rounded-2xl border border-marca-200 bg-marca-50 p-4 text-sm text-marca-900">
           <CircleCheck className="size-5 shrink-0" /> Ya estás usando la app instalada.

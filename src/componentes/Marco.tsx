@@ -1,12 +1,29 @@
-import { Building2, Download, LayoutDashboard, LogOut, Menu, Plus, ScanLine, Search, User, Users } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router';
+import { Building2, Download, LayoutDashboard, LogOut, Menu, Plus, Route, ScanLine, Search, User, Users } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { DEMO, servidorDemo } from '../modo';
+import { useConfirmar } from './ui';
 import { useSesion } from '../sesion';
+
+function Trebol({ className }: { className: string }) {
+  return (
+    <svg viewBox="0 0 64 64" className={className} aria-hidden>
+      <rect width="64" height="64" rx="14" fill="#0f5132" />
+      <g fill="#7ddc9f">
+        <circle cx="25" cy="22" r="9" />
+        <circle cx="39" cy="22" r="9" />
+        <circle cx="25" cy="36" r="9" />
+        <circle cx="39" cy="36" r="9" />
+      </g>
+      <path d="M32 40 C33 47 36 52 41 55" stroke="#7ddc9f" strokeWidth="4" fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 export function Logo({ chico }: { chico?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
-      <img src="/favicon.svg" alt="" className={chico ? 'size-8 rounded-lg' : 'size-10 rounded-xl'} />
+      <Trebol className={chico ? 'size-8' : 'size-10'} />
       <div className="leading-tight">
         <div className={`font-extrabold tracking-tight text-marca-900 ${chico ? 'text-base' : 'text-lg'}`}>Trébol</div>
         <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500">Inventario de carros</div>
@@ -44,17 +61,49 @@ function Pestana({ a, icono, children, punto }: { a: string; icono: ReactNode; c
       to={a}
       end={a === '/'}
       className={({ isActive }) =>
-        `relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${isActive ? 'text-marca-800' : 'text-slate-500'}`
+        `relative flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${isActive ? 'text-marca-800' : 'text-slate-500'}`
       }
     >
       {({ isActive }) => (
         <>
-          <span className={`grid h-8 w-14 place-items-center rounded-full transition ${isActive ? 'bg-marca-100' : ''}`}>{icono}</span>
+          <span className={`grid h-8 w-12 place-items-center rounded-full transition ${isActive ? 'bg-marca-100' : ''}`}>{icono}</span>
           {children}
           {punto && <span className="absolute top-1.5 right-[calc(50%-20px)] size-2.5 rounded-full bg-red-600 ring-2 ring-white" />}
         </>
       )}
     </NavLink>
+  );
+}
+
+/** Barra de la demostración: quién eres, cambiar de persona y reiniciar los datos. */
+function BarraDemo() {
+  const { yo, salir } = useSesion();
+  const navegar = useNavigate();
+  const { preguntar, dialogo } = useConfirmar();
+  const [reiniciando, setReiniciando] = useState(false);
+  async function reiniciar() {
+    if (!(await preguntar('Reiniciar la demostración', 'Se borran los cambios que hiciste y vuelven los datos de ejemplo.', 'Reiniciar', true))) return;
+    setReiniciando(true);
+    await servidorDemo()?.reiniciar();
+    await salir();
+    navegar('/');
+  }
+  return (
+    <div className="no-imprimir flex flex-wrap items-center gap-x-3 gap-y-1 bg-marca-900 px-4 py-2 text-[13px] text-white md:px-8">
+      {dialogo}
+      <span className="font-semibold">Demostración</span>
+      <span className="text-white/75">
+        Entraste como <b className="text-white">{yo?.name}</b>
+      </span>
+      <span className="ml-auto flex gap-3">
+        <button onClick={() => salir().then(() => navegar('/'))} className="font-semibold underline-offset-2 hover:underline">
+          Cambiar de persona
+        </button>
+        <button onClick={reiniciar} disabled={reiniciando} className="text-white/75 underline-offset-2 hover:text-white hover:underline">
+          {reiniciando ? 'Reiniciando…' : 'Reiniciar datos'}
+        </button>
+      </span>
+    </div>
   );
 }
 
@@ -82,6 +131,9 @@ export function Marco() {
           )}
           <EnlaceLateral a="/escanear" icono={<ScanLine className="size-[18px]" />}>
             Escanear QR
+          </EnlaceLateral>
+          <EnlaceLateral a="/movimientos" icono={<Route className="size-[18px]" />}>
+            Movimientos
           </EnlaceLateral>
           <EnlaceLateral a="/resumen" icono={<LayoutDashboard className="size-[18px]" />}>
             Resumen
@@ -112,12 +164,13 @@ export function Marco() {
       </aside>
 
       <div className="min-w-0 flex-1">
+        {DEMO && <BarraDemo />}
         {/* Encabezado (celular) */}
         {!enImpresion && (
           <header className="no-imprimir pt-seguro sticky top-0 z-30 border-b border-slate-200/70 bg-fondo/90 backdrop-blur md:hidden">
             <div className="flex h-14 items-center justify-between px-4">
               <Logo chico />
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">Prueba</span>
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">{DEMO ? 'Demo' : 'Prueba'}</span>
             </div>
           </header>
         )}
@@ -133,6 +186,9 @@ export function Marco() {
           </Pestana>
           <Pestana a="/escanear" icono={<ScanLine className="size-5" />}>
             Escanear
+          </Pestana>
+          <Pestana a="/movimientos" icono={<Route className="size-5" />}>
+            Movimientos
           </Pestana>
           <Pestana a="/resumen" icono={<LayoutDashboard className="size-5" />}>
             Resumen

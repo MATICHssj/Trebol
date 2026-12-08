@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { agencias } from './rutas/agencias';
-import { carros, fotosPublicas } from './rutas/carros';
+import { carros, fotosPublicas, movimientos, reportes } from './rutas/carros';
 import { cuentas } from './rutas/cuentas';
 import { resumen } from './rutas/resumen';
 import { usuarios } from './rutas/usuarios';
@@ -19,6 +19,8 @@ app.route('/fotos', fotosPublicas);
 app.route('/usuarios', usuarios);
 app.route('/agencias', agencias);
 app.route('/carros', carros);
+app.route('/reportes', reportes);
+app.route('/movimientos', movimientos);
 app.route('/', resumen);
 
 app.notFound((c) => c.json({ error: 'Ruta no encontrada' }, 404));

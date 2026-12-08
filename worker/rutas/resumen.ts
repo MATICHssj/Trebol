@@ -9,7 +9,7 @@ resumen.use('/exportar', requiereSesion);
 
 resumen.get('/resumen', async (c) => {
   const db = c.env.DB;
-  const [estados, transito, agencias, transitos, actividad, pendientes] = await db.batch<Record<string, unknown>>([
+  const [estados, transito, agencias, transitos, actividad, pendientes, avisos] = await db.batch<Record<string, unknown>>([
     db.prepare('SELECT status, COUNT(*) AS n FROM cars WHERE deleted_at IS NULL GROUP BY status'),
     db.prepare('SELECT COUNT(*) AS n FROM cars WHERE deleted_at IS NULL AND transit_id IS NOT NULL'),
     db.prepare(
@@ -36,6 +36,16 @@ resumen.get('/resumen', async (c) => {
         ORDER BY e.created_at DESC LIMIT 20`,
     ),
     db.prepare("SELECT COUNT(*) AS n FROM users WHERE status = 'pendiente'"),
+    db.prepare(
+      `SELECT r.id, r.car_id, r.agency_id, ra.name AS agency_name, r.notes, r.status, r.created_by, cu.name AS created_by_name,
+              r.created_at, c.brand, c.model, c.year, ca.name AS car_agency_name, (c.transit_id IS NOT NULL) AS car_en_transito
+         FROM reports r
+         JOIN cars c ON c.id = r.car_id AND c.deleted_at IS NULL
+         LEFT JOIN agencies ra ON ra.id = r.agency_id
+         LEFT JOIN agencies ca ON ca.id = c.agency_id
+         LEFT JOIN users cu ON cu.id = r.created_by
+        WHERE r.status = 'abierto' ORDER BY r.created_at DESC LIMIT 30`,
+    ),
   ]);
 
   const por_estado = { disponible: 0, apartado: 0, vendido: 0, taller: 0 } as Record<string, number>;
@@ -69,6 +79,11 @@ resumen.get('/resumen', async (c) => {
       user_name: e.user_name,
       car_id: e.car_id,
       car_label: `${e.brand} ${e.model} ${e.year ?? ''}`.trim(),
+    })),
+    reportes: avisos.results.map(({ brand, model, year, car_en_transito, ...r }) => ({
+      ...r,
+      car_label: `${brand} ${model} ${year ?? ''}`.trim(),
+      car_en_transito: !!car_en_transito,
     })),
     usuarios_pendientes: c.var.user.permissions.includes('usuarios.gestionar') ? (pendientes.results[0]?.n ?? 0) : 0,
   });

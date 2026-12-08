@@ -1,12 +1,24 @@
-const CLAVE_TOKEN = 'trebol.token';
+import { DEMO, servidorDemo } from './modo';
+
+const CLAVE_TOKEN = DEMO ? 'trebol.demo.token' : 'trebol.token';
+let tokenEnMemoria: string | null = null;
 
 export function leerToken(): string | null {
-  return localStorage.getItem(CLAVE_TOKEN);
+  try {
+    return localStorage.getItem(CLAVE_TOKEN) ?? tokenEnMemoria;
+  } catch {
+    return tokenEnMemoria;
+  }
 }
 
 export function guardarToken(token: string | null) {
-  if (token) localStorage.setItem(CLAVE_TOKEN, token);
-  else localStorage.removeItem(CLAVE_TOKEN);
+  tokenEnMemoria = token;
+  try {
+    if (token) localStorage.setItem(CLAVE_TOKEN, token);
+    else localStorage.removeItem(CLAVE_TOKEN);
+  } catch {
+    /* sin almacenamiento: la sesión dura mientras la página esté abierta */
+  }
 }
 
 export class ErrorApi extends Error {
@@ -40,7 +52,9 @@ export async function api<T = unknown>(
   }
   let r: Response;
   try {
-    r = await fetch(`/api${ruta}`, { method: opciones.method ?? (body ? 'POST' : 'GET'), headers, body });
+    const init = { method: opciones.method ?? (body ? 'POST' : 'GET'), headers, body };
+    const demo = servidorDemo();
+    r = demo ? await demo.fetch(new Request(`https://demo.local/api${ruta}`, init)) : await fetch(`/api${ruta}`, init);
   } catch {
     throw new ErrorApi('Sin conexión. Revisa tu internet e intenta de nuevo.', 0);
   }
@@ -56,5 +70,5 @@ export async function api<T = unknown>(
 }
 
 export function urlFoto(id: string): string {
-  return `/api/fotos/${id}`;
+  return DEMO ? (servidorDemo()?.urlFoto(id) ?? '') : `/api/fotos/${id}`;
 }

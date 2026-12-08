@@ -1,10 +1,18 @@
 import { cloudflare } from '@cloudflare/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type UserConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig({
+// `vite build --mode demo`: versión de demostración (artefacto). El servidor y la base de datos
+// corren dentro del navegador; sin Cloudflare ni service worker, con rutas relativas.
+const demo: UserConfig = {
+  base: './',
+  plugins: [react(), tailwindcss()],
+  build: { outDir: 'dist-demo', emptyOutDir: true, chunkSizeWarningLimit: 4000 },
+};
+
+export default defineConfig(({ mode }) => (mode === 'demo' ? demo : {
   plugins: [
     react(),
     tailwindcss(),
@@ -37,4 +45,4 @@ export default defineConfig({
       },
     }),
   ],
-});
+}));

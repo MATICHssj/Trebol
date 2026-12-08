@@ -1,10 +1,11 @@
-import { ArrowRight, Clock, FileSpreadsheet, LoaderCircle, Truck, UserCheck } from 'lucide-react';
+import { ArrowRight, CircleAlert, Clock, FileSpreadsheet, LoaderCircle, Truck, UserCheck } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Resumen as TResumen } from '../../shared/tipos';
 import { api } from '../api';
 import { Cargando, Encabezado, MensajeError } from '../componentes/ui';
 import { useSesion } from '../sesion';
+import { HORAS_DEMORA } from '../../shared/reglas';
 import { hace, horasDesde, useDatos } from '../util';
 
 function Cifra({ valor, nombre, color, a }: { valor: number; nombre: string; color: string; a: string }) {
@@ -89,6 +90,38 @@ export function Resumen() {
         <Cifra valor={r.por_estado.vendido ?? 0} nombre="Vendidos" color="text-slate-500" a="/?estado=vendido" />
       </div>
 
+      {r.reportes.length > 0 && (
+        <section className="overflow-hidden rounded-2xl border border-orange-200 bg-orange-50">
+          <div className="flex items-center gap-2 px-4 pt-3 pb-2 text-sm font-semibold text-orange-900">
+            <CircleAlert className="size-4" /> Ubicaciones en duda ({r.reportes.length})
+            <span className="font-normal text-orange-800/80">· alguien avisó que el carro no está donde dice la app</span>
+          </div>
+          <ul className="divide-y divide-orange-200/70 border-t border-orange-200 bg-white/60">
+            {r.reportes.map((a) => (
+              <li key={a.id}>
+                <Link to={`/carros/${a.car_id}`} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-white">
+                  <div className="min-w-0 flex-1">
+                    <span className="font-medium text-slate-900">{a.car_label}</span>
+                    <span className="text-slate-600">
+                      {' '}
+                      · la app dice {a.car_en_transito ? 'que va en camino' : (a.car_agency_name ?? '—')};{' '}
+                      {a.agency_name ? (
+                        <>
+                          {a.created_by_name ?? 'alguien'} lo vio en <b className="text-orange-900">{a.agency_name}</b>
+                        </>
+                      ) : (
+                        <>{a.created_by_name ?? 'alguien'} no lo encuentra</>
+                      )}
+                    </span>
+                  </div>
+                  <span className="shrink-0 text-xs text-slate-500">{hace(a.created_at)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <div className="grid gap-4 lg:grid-cols-2">
         <Seccion titulo="Por agencia">
           <div className="overflow-x-auto">
@@ -129,7 +162,7 @@ export function Resumen() {
           ) : (
             <ul className="divide-y divide-slate-100">
               {r.transitos.map((t) => {
-                const tarde = horasDesde(t.started_at) > 24;
+                const tarde = horasDesde(t.started_at) > HORAS_DEMORA;
                 return (
                   <li key={t.id}>
                     <Link to={`/carros/${t.car_id}`} className="block px-4 py-3 hover:bg-slate-50">

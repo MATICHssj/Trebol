@@ -8,3 +8,4 @@ seed/credenciales.txt
 android/app/build
 android/.gradle
 .DS_Store
+dist-demo

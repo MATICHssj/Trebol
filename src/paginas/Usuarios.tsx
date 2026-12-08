@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { PERMISOS, PERMISOS_BASICOS, TODOS_LOS_PERMISOS, type Permiso } from '../../shared/permisos';
 import type { EstadoUsuario, Usuario } from '../../shared/tipos';
 import { api } from '../api';
-import { Campo, Cargando, Encabezado, MensajeError, Modal, Vacio } from '../componentes/ui';
+import { Campo, Cargando, Encabezado, MensajeError, Modal, useConfirmar, Vacio } from '../componentes/ui';
 import { useAgencias } from '../datos';
 import { useSesion } from '../sesion';
 import { hace, useDatos } from '../util';
@@ -81,14 +81,22 @@ export function Usuarios() {
 
 function TarjetaPendiente({ usuario: u, aprobar, alCambiar }: { usuario: Usuario; aprobar: () => void; alCambiar: () => void }) {
   const [rechazando, setRechazando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { preguntar, dialogo } = useConfirmar();
   async function rechazar() {
-    if (!confirm(`¿Rechazar la solicitud de ${u.name}?`)) return;
+    if (!(await preguntar('Rechazar solicitud', `${u.name} no podrá entrar a la app.`, 'Rechazar', true))) return;
     setRechazando(true);
-    await api(`/usuarios/${u.id}`, { method: 'PUT', body: { status: 'rechazado' } }).catch((e) => alert(e.message));
-    alCambiar();
+    try {
+      await api(`/usuarios/${u.id}`, { method: 'PUT', body: { status: 'rechazado' } });
+      alCambiar();
+    } catch (e) {
+      setError((e as Error).message);
+      setRechazando(false);
+    }
   }
   return (
-    <div className="tarjeta flex flex-col gap-3 border-amber-200 bg-amber-50/40 p-4 sm:flex-row sm:items-center">
+    <div className="tarjeta flex flex-col gap-3 border-amber-200 bg-amber-50/40 p-4 sm:flex-row sm:flex-wrap sm:items-center">
+      {dialogo}
       <div className="min-w-0 flex-1">
         <div className="font-semibold text-slate-900">{u.name}</div>
         <div className="truncate text-sm text-slate-600">
@@ -107,6 +115,11 @@ function TarjetaPendiente({ usuario: u, aprobar, alCambiar }: { usuario: Usuario
           <Check className="size-4" /> Aprobar
         </button>
       </div>
+      {error && (
+        <div className="basis-full">
+          <MensajeError texto={error} />
+        </div>
+      )}
     </div>
   );
 }

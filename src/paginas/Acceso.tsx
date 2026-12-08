@@ -4,6 +4,8 @@ import { Link, useLocation } from 'react-router';
 import { api } from '../api';
 import { Logo } from '../componentes/Marco';
 import { Campo, MensajeError } from '../componentes/ui';
+import { USUARIOS_DEMO } from '../../shared/demo';
+import { DEMO, PASSWORD_DEMO } from '../modo';
 import { useSesion } from '../sesion';
 
 function Pantalla({ children }: { children: ReactNode }) {
@@ -13,7 +15,9 @@ function Pantalla({ children }: { children: ReactNode }) {
         <Logo />
       </div>
       <div className="tarjeta w-full max-w-sm p-6 shadow-lg shadow-marca-900/5">{children}</div>
-      <p className="mt-6 max-w-xs text-center text-xs text-slate-500">Versión de prueba con datos de ejemplo.</p>
+      <p className="mt-6 max-w-xs text-center text-xs text-slate-500">
+        {DEMO ? 'Demostración: los datos son de ejemplo y se guardan solo en este navegador.' : 'Versión de prueba con datos de ejemplo.'}
+      </p>
     </div>
   );
 }
@@ -41,8 +45,50 @@ export function Entrar() {
 
   const veniaDeQR = ubicacion.pathname.startsWith('/c/');
 
+  async function entrarComo(correo: string) {
+    setEnviando(true);
+    setError(null);
+    try {
+      await entrar(correo, PASSWORD_DEMO);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setEnviando(false);
+    }
+  }
+
   return (
     <Pantalla>
+      {DEMO && (
+        <div className="mb-6">
+          <h1 className="text-xl font-bold text-slate-900">¿Quién eres hoy?</h1>
+          <p className="mt-1 mb-4 text-sm text-slate-500">
+            Entra como cualquiera de estas personas para ver qué puede hacer cada una. Después puedes cambiar desde el menú.
+          </p>
+          <div className="space-y-2">
+            {USUARIOS_DEMO.filter((u) => u.status === 'activo').map((u) => (
+              <button
+                key={u.email}
+                onClick={() => entrarComo(u.email)}
+                disabled={enviando}
+                className="flex w-full items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 text-left transition hover:border-marca-300 hover:bg-marca-50"
+              >
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-marca-100 text-xs font-bold text-marca-800">
+                  {u.name.split(' ').map((p) => p[0]).slice(0, 2).join('')}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-slate-900">{u.name}</span>
+                  <span className="block truncate text-xs text-slate-500">{u.puesto}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+          <p className="mt-4 text-xs text-slate-500">
+            También puedes crear una cuenta nueva y aprobarla entrando como Administración. Contraseña de todas: <b>{PASSWORD_DEMO}</b>
+          </p>
+          <div className="my-5 border-t border-slate-200" />
+        </div>
+      )}
       <h1 className="text-xl font-bold text-slate-900">Iniciar sesión</h1>
       <p className="mt-1 mb-5 text-sm text-slate-500">
         {veniaDeQR ? 'Entra para ver el carro que escaneaste.' : 'Busca dónde está cada carro y registra sus movimientos.'}

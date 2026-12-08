@@ -1,12 +1,15 @@
 import { Hono } from 'hono';
-import { ESTADOS_CARRO, type Carro, type EstadoCarro } from '../../shared/tipos';
+import { motivoNoCancelar, motivoNoConfirmar } from '../../shared/reglas';
 import { normalizar } from '../../shared/texto';
+import { CONDICIONES, ESTADOS_CARRO, type Carro, type Condicion, type EstadoCarro } from '../../shared/tipos';
 import { exigir, requiereSesion } from '../auth';
 import type { App } from '../tipos';
-import { ahora, entero, error, fmtNumero, fmtPrecio, nuevoId, texto } from '../util';
+import { ahora, entero, error, fmtNumero, fmtPrecio, haceTexto, nuevoId, texto } from '../util';
 
 export const carros = new Hono<App>();
 export const fotosPublicas = new Hono<App>();
+export const reportes = new Hono<App>();
+export const movimientos = new Hono<App>();
 
 const MAX_FOTO = 1_800_000; // bytes; D1 permite valores de hasta ~2 MB
 const MAX_FOTOS_POR_CARRO = 12;
@@ -17,12 +20,13 @@ const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp'];
 
 export const SELECT_CARRO = `
   SELECT c.id, c.stock_number, c.vin, c.plates, c.brand, c.model, c.version, c.year, c.color,
-         c.mileage, c.transmission, c.price, c.status, c.notes, c.agency_id, a.name AS agency_name,
+         c.mileage, c.transmission, c.price, c.status, c.condition, c.notes, c.agency_id, a.name AS agency_name,
          c.cover_photo_id, c.created_at, c.updated_at, c.created_by,
+         (SELECT COUNT(*) FROM reports r WHERE r.car_id = c.id AND r.status = 'abierto') AS reportes_abiertos,
          m.id AS t_id, m.to_agency_id AS t_to_agency_id, ta.name AS t_to_agency_name,
          fa.name AS t_from_agency_name, m.driver_id AS t_driver_id,
          COALESCE(du.name, m.driver_name) AS t_driver_name, m.started_at AS t_started_at,
-         su.name AS t_started_by_name, m.notes AS t_notes
+         m.started_by AS t_started_by_id, su.name AS t_started_by_name, m.notes AS t_notes
     FROM cars c
     LEFT JOIN agencies a  ON a.id = c.agency_id
     LEFT JOIN movements m ON m.id = c.transit_id
@@ -40,6 +44,7 @@ type FilaCarro = Omit<Carro, 'transito'> & {
   t_driver_id: string | null;
   t_driver_name: string | null;
   t_started_at: string;
+  t_started_by_id: string | null;
   t_started_by_name: string | null;
   t_notes: string | null;
 };
@@ -53,6 +58,7 @@ export function aCarro(f: FilaCarro): Carro {
     t_driver_id,
     t_driver_name,
     t_started_at,
+    t_started_by_id,
     t_started_by_name,
     t_notes,
     created_by: _cb,
@@ -69,6 +75,7 @@ export function aCarro(f: FilaCarro): Carro {
           driver_id: t_driver_id,
           driver_name: t_driver_name,
           started_at: t_started_at,
+          started_by_id: t_started_by_id,
           started_by_name: t_started_by_name,
           notes: t_notes,
         }
@@ -81,18 +88,7 @@ export function etiqueta(c: { brand: string; model: string; year: number | null 
 }
 
 function textoBusqueda(c: Record<string, unknown>): string {
-  const partes = [
-    c.brand,
-    c.model,
-    c.version,
-    c.year,
-    c.color,
-    c.plates,
-    c.vin,
-    c.stock_number,
-    c.transmission,
-    c.notes,
-  ]
+  const partes = [c.brand, c.model, c.version, c.year, c.color, c.plates, c.vin, c.stock_number, c.transmission, c.condition, c.notes]
     .filter((x) => x !== null && x !== undefined && x !== '')
     .join(' ');
   const n = normalizar(partes);
@@ -118,12 +114,63 @@ function evento(db: D1Database, carId: string, userId: string, type: string, mes
     .bind(nuevoId(), carId, userId, type, message, ahora());
 }
 
+/** Ejecuta un lote atómico y convierte los choques con las reglas de la base en mensajes claros. */
+async function lote(db: D1Database, sentencias: D1PreparedStatement[], explicar: (tipo: 'carro' | 'chofer' | 'cerrado' | 'reporte') => Promise<never>) {
+  try {
+    return await db.batch(sentencias);
+  } catch (e) {
+    const m = String((e as Error)?.message ?? e);
+    if (m.includes('TRASLADO_CERRADO')) return explicar('cerrado');
+    if (/UNIQUE constraint failed: movements\.driver_id/i.test(m)) return explicar('chofer');
+    if (/UNIQUE constraint failed: movements\.car_id/i.test(m)) return explicar('carro');
+    if (/UNIQUE constraint failed: reports/i.test(m)) return explicar('reporte');
+    throw e;
+  }
+}
+
+/** Mensaje que explica quién cerró un traslado, para quien llegó tarde. */
+async function explicarCierre(db: D1Database, movId: string): Promise<never> {
+  const m = await db
+    .prepare(
+      `SELECT m.status, m.closed_at, u.name AS quien, ta.name AS destino
+         FROM movements m LEFT JOIN users u ON u.id = m.closed_by LEFT JOIN agencies ta ON ta.id = m.to_agency_id
+        WHERE m.id = ?`,
+    )
+    .bind(movId)
+    .first<{ status: string; closed_at: string | null; quien: string | null; destino: string }>();
+  if (!m || m.status === 'transito') error(409, 'El traslado cambió mientras lo registrabas. Revisa la información y vuelve a intentar.');
+  const que = m.status === 'entregado' ? `confirmó la llegada a ${m.destino}` : 'canceló el traslado';
+  error(409, `Alguien se adelantó: ${m.quien ?? 'otra persona'} ya ${que} ${m.closed_at ? haceTexto(m.closed_at) : ''}. Ya está actualizado.`);
+}
+
+/** Traslado abierto de una persona (si lo tiene). */
+async function trasladoDeChofer(db: D1Database, userId: string) {
+  return db
+    .prepare(
+      `SELECT c.brand, c.model, c.year, c.plates, ta.name AS destino, su.name AS registro, m.started_at
+         FROM movements m
+         JOIN cars c ON c.id = m.car_id
+         JOIN agencies ta ON ta.id = m.to_agency_id
+         LEFT JOIN users su ON su.id = m.started_by
+        WHERE m.driver_id = ? AND m.status = 'transito' LIMIT 1`,
+    )
+    .bind(userId)
+    .first<{ brand: string; model: string; year: number | null; plates: string | null; destino: string; registro: string | null; started_at: string }>();
+}
+
 const NOMBRE_ESTADO = Object.fromEntries(ESTADOS_CARRO.map((e) => [e.valor, e.nombre])) as Record<EstadoCarro, string>;
+const NOMBRE_CONDICION = Object.fromEntries(CONDICIONES.map((e) => [e.valor, e.nombre])) as Record<Condicion, string>;
 
 function estadoValido(v: unknown): EstadoCarro {
   const s = String(v ?? 'disponible');
   if (!(s in NOMBRE_ESTADO)) error(400, 'Estado inválido');
   return s as EstadoCarro;
+}
+
+function condicionValida(v: unknown): Condicion {
+  const s = String(v ?? 'seminuevo');
+  if (!(s in NOMBRE_CONDICION)) error(400, 'Tipo inválido (nuevo o seminuevo)');
+  return s as Condicion;
 }
 
 /** Lee y valida los campos editables de un carro. */
@@ -146,6 +193,7 @@ function camposCarro(b: Record<string, unknown>) {
     transmission: texto(b.transmission, 30),
     price: entero(b.price, 'El precio', 0, 100_000_000),
     status: estadoValido(b.status),
+    condition: condicionValida(b.condition),
     notes: texto(b.notes, 3000),
   };
 }
@@ -183,12 +231,15 @@ fotosPublicas.get('/:id', async (c) => {
 // Rutas con sesión
 
 carros.use('*', requiereSesion);
+reportes.use('*', requiereSesion);
+movimientos.use('*', requiereSesion);
 
 carros.get('/', async (c) => {
   const q = c.req.query('q') ?? '';
   const agencia = c.req.query('agencia');
   const estado = c.req.query('estado') ?? 'activos';
-  const ubicacion = c.req.query('ubicacion'); // 'transito'
+  const ubicacion = c.req.query('ubicacion'); // 'transito' | 'revisar'
+  const tipo = c.req.query('tipo'); // 'nuevo' | 'seminuevo'
 
   const where = ['c.deleted_at IS NULL'];
   const params: unknown[] = [];
@@ -207,6 +258,11 @@ carros.get('/', async (c) => {
     params.push(agencia);
   }
   if (ubicacion === 'transito') where.push('c.transit_id IS NOT NULL');
+  if (ubicacion === 'revisar') where.push("c.id IN (SELECT car_id FROM reports WHERE status = 'abierto')");
+  if (tipo) {
+    where.push('c.condition = ?');
+    params.push(condicionValida(tipo));
+  }
   if (estado === 'activos') where.push("c.status != 'vendido'");
   else if (estado !== 'todos') {
     where.push('c.status = ?');
@@ -225,12 +281,23 @@ carros.get('/', async (c) => {
 carros.get('/:id', async (c) => {
   const id = c.req.param('id');
   const f = await buscarCarro(c.env.DB, id);
-  const [fotos, historial, creador] = await Promise.all([
+  const [fotos, historial, avisos, creador] = await Promise.all([
     c.env.DB.prepare('SELECT id, created_at FROM photos WHERE car_id = ? ORDER BY created_at').bind(id).all(),
     c.env.DB.prepare(
       `SELECT e.id, e.type, e.message, e.created_at, u.name AS user_name
          FROM car_events e LEFT JOIN users u ON u.id = e.user_id
         WHERE e.car_id = ? ORDER BY e.created_at DESC LIMIT 200`,
+    )
+      .bind(id)
+      .all(),
+    c.env.DB.prepare(
+      `SELECT r.id, r.agency_id, a.name AS agency_name, r.notes, r.status, r.created_by, cu.name AS created_by_name,
+              r.created_at, ru.name AS resolved_by_name, r.resolved_at, r.resolution
+         FROM reports r
+         LEFT JOIN agencies a ON a.id = r.agency_id
+         LEFT JOIN users cu ON cu.id = r.created_by
+         LEFT JOIN users ru ON ru.id = r.resolved_by
+        WHERE r.car_id = ? ORDER BY (r.status = 'abierto') DESC, r.created_at DESC LIMIT 30`,
     )
       .bind(id)
       .all(),
@@ -242,6 +309,7 @@ carros.get('/:id', async (c) => {
     ...aCarro(f),
     fotos: fotos.results,
     historial: historial.results,
+    reportes: avisos.results,
     created_by_name: creador?.name ?? null,
   });
 });
@@ -254,13 +322,23 @@ carros.post('/', async (c) => {
   if (!agencyId) error(400, 'Elige en qué agencia está el carro');
   const agencia = await nombreAgencia(c.env.DB, agencyId);
 
+  // Aviso de duplicados: mismo VIN o mismas placas ya en el inventario.
+  if (campos.vin || campos.plates) {
+    const dup = await c.env.DB.prepare(
+      `SELECT brand, model, year FROM cars WHERE deleted_at IS NULL AND ((? IS NOT NULL AND vin = ?) OR (? IS NOT NULL AND plates = ?)) LIMIT 1`,
+    )
+      .bind(campos.vin, campos.vin, campos.plates, campos.plates)
+      .first<{ brand: string; model: string; year: number | null }>();
+    if (dup) error(409, `Ya existe un carro con ese VIN o esas placas: ${etiqueta(dup)}. Búscalo antes de darlo de alta otra vez.`);
+  }
+
   const id = nuevoId();
   const t = ahora();
   await c.env.DB.batch([
     c.env.DB.prepare(
       `INSERT INTO cars (id, stock_number, vin, plates, brand, model, version, year, color, mileage, transmission,
-                         price, status, notes, agency_id, search_text, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                         price, status, condition, notes, agency_id, search_text, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
       id,
       campos.stock_number,
@@ -275,6 +353,7 @@ carros.post('/', async (c) => {
       campos.transmission,
       campos.price,
       campos.status,
+      campos.condition,
       campos.notes,
       agencyId,
       textoBusqueda(campos),
@@ -282,7 +361,7 @@ carros.post('/', async (c) => {
       t,
       t,
     ),
-    evento(c.env.DB, id, c.var.user.id, 'creado', `Dio de alta el carro en ${agencia}.`),
+    evento(c.env.DB, id, c.var.user.id, 'creado', `Dio de alta el carro (${NOMBRE_CONDICION[campos.condition].toLowerCase()}) en ${agencia}.`),
   ]);
   return c.json({ id }, 201);
 });
@@ -302,6 +381,7 @@ carros.put('/:id', async (c) => {
       if (k === 'price') cambios.push(`precio ${fmtPrecio(viejo as number | null)} → ${fmtPrecio(v as number | null)}`);
       else if (k === 'mileage') cambios.push(`kilometraje ${fmtNumero(viejo as number | null)} → ${fmtNumero(v as number | null)} km`);
       else if (k === 'notes') cambios.push('notas');
+      else if (k === 'condition') cambios.push(`tipo ${NOMBRE_CONDICION[viejo as Condicion] ?? '—'} → ${NOMBRE_CONDICION[v as Condicion]}`);
       else cambios.push(`${ETIQUETAS[k]} "${viejo ?? '—'}" → "${v ?? '—'}"`);
     }
   }
@@ -324,7 +404,7 @@ carros.put('/:id', async (c) => {
     const nombre = await nombreAgencia(c.env.DB, nuevaAgencia);
     agencyId = nuevaAgencia;
     sentencias.push(
-      evento(c.env.DB, id, c.var.user.id, 'ubicacion', `Corrigió la ubicación: ${antes.agency_name ?? '—'} → ${nombre}.`),
+      evento(c.env.DB, id, c.var.user.id, 'ubicacion', `Corrigió la ubicación a mano: ${antes.agency_name ?? '—'} → ${nombre}.`),
     );
   }
 
@@ -333,7 +413,7 @@ carros.put('/:id', async (c) => {
   sentencias.unshift(
     c.env.DB.prepare(
       `UPDATE cars SET stock_number = ?, vin = ?, plates = ?, brand = ?, model = ?, version = ?, year = ?, color = ?,
-                       mileage = ?, transmission = ?, price = ?, status = ?, notes = ?, agency_id = ?,
+                       mileage = ?, transmission = ?, price = ?, status = ?, condition = ?, notes = ?, agency_id = ?,
                        search_text = ?, updated_at = ?
         WHERE id = ?`,
     ).bind(
@@ -349,6 +429,7 @@ carros.put('/:id', async (c) => {
       campos.transmission,
       campos.price,
       campos.status,
+      campos.condition,
       campos.notes,
       agencyId,
       textoBusqueda(campos),
@@ -364,15 +445,17 @@ carros.delete('/:id', async (c) => {
   exigir(c, 'carros.eliminar');
   const id = c.req.param('id');
   const antes = await buscarCarro(c.env.DB, id);
+  const t = ahora();
   const sentencias = [
-    c.env.DB.prepare('UPDATE cars SET deleted_at = ?, transit_id = NULL, updated_at = ? WHERE id = ?').bind(ahora(), ahora(), id),
+    c.env.DB.prepare('UPDATE cars SET deleted_at = ?, transit_id = NULL, updated_at = ? WHERE id = ?').bind(t, t, id),
+    c.env.DB.prepare("UPDATE reports SET status = 'descartado', resolved_by = ?, resolved_at = ?, resolution = 'Carro eliminado' WHERE car_id = ? AND status = 'abierto'").bind(c.var.user.id, t, id),
     evento(c.env.DB, id, c.var.user.id, 'eliminado', 'Eliminó el carro del inventario.'),
   ];
   if (antes.t_id) {
     sentencias.push(
-      c.env.DB.prepare("UPDATE movements SET status = 'cancelado', closed_by = ?, closed_at = ? WHERE id = ?").bind(
+      c.env.DB.prepare("UPDATE movements SET status = 'cancelado', closed_by = ?, closed_at = ?, close_notes = 'Carro eliminado' WHERE id = ?").bind(
         c.var.user.id,
-        ahora(),
+        t,
         antes.t_id,
       ),
     );
@@ -382,15 +465,26 @@ carros.delete('/:id', async (c) => {
 });
 
 // ---------------------------------------------------------------------------
-// Movimientos entre agencias
+// Traslados entre agencias
 
 carros.post('/:id/salida', async (c) => {
   exigir(c, 'carros.mover');
   const id = c.req.param('id');
   const carro = await buscarCarro(c.env.DB, id);
-  if (carro.t_id) error(409, `Este carro ya va en camino a ${carro.t_to_agency_name}.`);
+  if (carro.t_id) {
+    error(
+      409,
+      `Este carro ya va en camino a ${carro.t_to_agency_name}: lo lleva ${carro.t_driver_name ?? 'alguien'} (lo registró ${carro.t_started_by_name ?? 'otra persona'} ${haceTexto(carro.t_started_at)}).`,
+    );
+  }
 
   const b = await c.req.json<Record<string, unknown>>();
+  // Lo que la persona vio en su pantalla. Si cambió mientras llenaba el formulario, no adivinamos.
+  const vio = texto(b.desde, 40);
+  if (vio && vio !== carro.agency_id) {
+    error(409, `La ubicación cambió mientras registrabas: ahora la app dice que está en ${carro.agency_name ?? 'otra agencia'}. Revisa antes de continuar.`);
+  }
+
   const destino = texto(b.to_agency_id, 40);
   if (!destino) error(400, 'Elige a qué agencia va el carro');
   if (destino === carro.agency_id) error(400, 'El carro ya está en esa agencia');
@@ -401,82 +495,283 @@ carros.post('/:id/salida', async (c) => {
   if (!driverId && !driverName) driverId = c.var.user.id;
   let nombreChofer = driverName;
   if (driverId) {
-    const d = await c.env.DB.prepare('SELECT name FROM users WHERE id = ?').bind(driverId).first<{ name: string }>();
-    if (!d) error(400, 'La persona elegida no existe');
+    const d = await c.env.DB.prepare("SELECT name FROM users WHERE id = ? AND status = 'activo'").bind(driverId).first<{ name: string }>();
+    if (!d) error(400, 'La persona elegida no existe o no está activa');
     nombreChofer = d.name;
+    const ocupado = await trasladoDeChofer(c.env.DB, driverId);
+    if (ocupado) {
+      error(
+        409,
+        `${d.name} ya aparece llevando el ${etiqueta(ocupado)}${ocupado.plates ? ` (${ocupado.plates})` : ''} hacia ${ocupado.destino}, registrado por ${ocupado.registro ?? 'otra persona'} ${haceTexto(ocupado.started_at)}. Una persona no puede llevar dos carros a la vez: primero confirmen esa llegada o cancelen ese traslado.`,
+      );
+    }
   }
 
   const notas = texto(b.notes, 500);
   const movId = nuevoId();
   const t = ahora();
   const desde = carro.agency_name ? `de ${carro.agency_name} ` : '';
-  await c.env.DB.batch([
-    c.env.DB.prepare(
-      `INSERT INTO movements (id, car_id, from_agency_id, to_agency_id, driver_id, driver_name, status, notes, started_by, started_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'transito', ?, ?, ?)`,
-    ).bind(movId, id, carro.agency_id, destino, driverId, driverName, notas, c.var.user.id, t),
-    c.env.DB.prepare('UPDATE cars SET transit_id = ?, updated_at = ? WHERE id = ? AND transit_id IS NULL').bind(movId, t, id),
-    evento(
-      c.env.DB,
-      id,
-      c.var.user.id,
-      'salida',
-      `Registró la salida ${desde}hacia ${nombreDestino}. Lo lleva ${nombreChofer}.${notas ? ` Nota: ${notas}` : ''}`,
-    ),
-  ]);
+  await lote(
+    c.env.DB,
+    [
+      c.env.DB.prepare(
+        `INSERT INTO movements (id, car_id, from_agency_id, to_agency_id, driver_id, driver_name, status, notes, started_by, started_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'transito', ?, ?, ?)`,
+      ).bind(movId, id, carro.agency_id, destino, driverId, driverName, notas, c.var.user.id, t),
+      c.env.DB.prepare('UPDATE cars SET transit_id = ?, updated_at = ? WHERE id = ?').bind(movId, t, id),
+      evento(
+        c.env.DB,
+        id,
+        c.var.user.id,
+        'salida',
+        `Registró la salida ${desde}hacia ${nombreDestino}. Lo lleva ${nombreChofer}.${notas ? ` Nota: ${notas}` : ''}`,
+      ),
+    ],
+    async (tipo) => {
+      if (tipo === 'chofer') error(409, `${nombreChofer} ya aparece llevando otro carro en este momento. Una persona no puede llevar dos carros a la vez.`);
+      const ahoraCarro = await buscarCarro(c.env.DB, id);
+      error(
+        409,
+        `Alguien se adelantó: ${ahoraCarro.t_started_by_name ?? 'otra persona'} acaba de registrar la salida de este carro hacia ${ahoraCarro.t_to_agency_name ?? 'otra agencia'} (lo lleva ${ahoraCarro.t_driver_name ?? 'alguien'}).`,
+      );
+    },
+  );
   return c.json({ ok: true, movimiento: movId });
 });
 
+/** Valida que el traslado que la persona vio sigue abierto. */
+async function trasladoVigente(c: { env: { DB: D1Database } }, carro: FilaCarro, vio: string | null) {
+  if (vio && vio !== carro.t_id) await explicarCierre(c.env.DB, vio);
+  if (!carro.t_id) error(409, 'Este carro ya no va en tránsito. Ya está actualizado.');
+  return {
+    to_agency_id: carro.t_to_agency_id,
+    to_agency_name: carro.t_to_agency_name,
+    driver_id: carro.t_driver_id,
+    started_by_id: carro.t_started_by_id,
+  };
+}
+
 carros.post('/:id/llegada', async (c) => {
-  exigir(c, 'carros.mover');
   const id = c.req.param('id');
   const carro = await buscarCarro(c.env.DB, id);
-  if (!carro.t_id) error(409, 'Este carro no va en tránsito.');
   const b = await c.req.json<Record<string, unknown>>().catch(() => ({}) as Record<string, unknown>);
+  const t = await trasladoVigente(c, carro, texto(b.movimiento, 40));
+  const motivo = motivoNoConfirmar(c.var.user, t);
+  if (motivo) error(403, motivo);
+
   const notas = texto(b.notes, 500);
-  const t = ahora();
-  await c.env.DB.batch([
-    c.env.DB.prepare(
-      "UPDATE movements SET status = 'entregado', closed_by = ?, closed_at = ?, close_notes = ? WHERE id = ?",
-    ).bind(c.var.user.id, t, notas, carro.t_id),
-    c.env.DB.prepare('UPDATE cars SET agency_id = ?, transit_id = NULL, updated_at = ? WHERE id = ?').bind(
-      carro.t_to_agency_id,
-      t,
-      id,
-    ),
-    evento(
-      c.env.DB,
-      id,
-      c.var.user.id,
-      'llegada',
-      `Confirmó la llegada a ${carro.t_to_agency_name}.${notas ? ` Nota: ${notas}` : ''}`,
-    ),
-  ]);
+  const momento = ahora();
+  await lote(
+    c.env.DB,
+    [
+      c.env.DB.prepare(
+        "UPDATE movements SET status = 'entregado', closed_by = ?, closed_at = ?, close_notes = ? WHERE id = ?",
+      ).bind(c.var.user.id, momento, notas, carro.t_id),
+      c.env.DB.prepare('UPDATE cars SET agency_id = ?, transit_id = NULL, updated_at = ? WHERE id = ? AND transit_id = ?').bind(
+        carro.t_to_agency_id,
+        momento,
+        id,
+        carro.t_id,
+      ),
+      evento(
+        c.env.DB,
+        id,
+        c.var.user.id,
+        'llegada',
+        `Confirmó que llegó a ${carro.t_to_agency_name}. Lo trajo ${carro.t_driver_name ?? 'alguien'}.${notas ? ` Nota: ${notas}` : ''}`,
+      ),
+    ],
+    () => explicarCierre(c.env.DB, carro.t_id!),
+  );
   return c.json({ ok: true });
 });
 
 carros.post('/:id/cancelar-salida', async (c) => {
-  exigir(c, 'carros.mover');
   const id = c.req.param('id');
   const carro = await buscarCarro(c.env.DB, id);
-  if (!carro.t_id) error(409, 'Este carro no va en tránsito.');
+  const b = await c.req.json<Record<string, unknown>>().catch(() => ({}) as Record<string, unknown>);
+  const t = await trasladoVigente(c, carro, texto(b.movimiento, 40));
+  const motivo = motivoNoCancelar(c.var.user, t);
+  if (motivo) error(403, motivo);
+
+  const momento = ahora();
+  await lote(
+    c.env.DB,
+    [
+      c.env.DB.prepare("UPDATE movements SET status = 'cancelado', closed_by = ?, closed_at = ?, close_notes = ? WHERE id = ?").bind(
+        c.var.user.id,
+        momento,
+        texto(b.notes, 500),
+        carro.t_id,
+      ),
+      c.env.DB.prepare('UPDATE cars SET transit_id = NULL, updated_at = ? WHERE id = ? AND transit_id = ?').bind(momento, id, carro.t_id),
+      evento(
+        c.env.DB,
+        id,
+        c.var.user.id,
+        'cancelado',
+        `Canceló el traslado a ${carro.t_to_agency_name}. El carro sigue en ${carro.agency_name ?? 'su agencia'}.`,
+      ),
+    ],
+    () => explicarCierre(c.env.DB, carro.t_id!),
+  );
+  return c.json({ ok: true });
+});
+
+// ---------------------------------------------------------------------------
+// Reportes de ubicación: "lo vi en otro lugar" / "no está donde dice la app"
+
+carros.post('/:id/reportes', async (c) => {
+  const id = c.req.param('id');
+  const carro = await buscarCarro(c.env.DB, id);
+  const b = await c.req.json<Record<string, unknown>>();
+  const agencia = texto(b.agency_id, 40);
+  const notas = texto(b.notes, 500);
+  let nombre: string | null = null;
+  if (agencia) {
+    nombre = await nombreAgencia(c.env.DB, agencia);
+    if (!carro.t_id && agencia === carro.agency_id) error(400, `La app ya dice que está en ${nombre}.`);
+  } else if (!notas) {
+    error(400, 'Cuéntanos qué pasa: elige dónde lo viste o escribe una nota.');
+  }
+
   const t = ahora();
+  const u = c.var.user.id;
+  const mensaje = agencia
+    ? `Avisó que lo vio en ${nombre}, aunque la app decía ${carro.t_id ? `que iba a ${carro.t_to_agency_name}` : (carro.agency_name ?? 'otra cosa')}.`
+    : `Avisó que no lo encuentra en ${carro.t_id ? 'el traslado registrado' : (carro.agency_name ?? 'su agencia')}.`;
+  // Si la misma persona ya tenía un aviso abierto de este carro, se actualiza en lugar de duplicarse.
   await c.env.DB.batch([
-    c.env.DB.prepare("UPDATE movements SET status = 'cancelado', closed_by = ?, closed_at = ? WHERE id = ?").bind(
-      c.var.user.id,
-      t,
-      carro.t_id,
-    ),
-    c.env.DB.prepare('UPDATE cars SET transit_id = NULL, updated_at = ? WHERE id = ?').bind(t, id),
+    c.env.DB.prepare(
+      `UPDATE reports SET status = 'descartado', resolved_by = ?, resolved_at = ?, resolution = 'Reemplazado por un aviso más reciente'
+        WHERE car_id = ? AND created_by = ? AND status = 'abierto'`,
+    ).bind(u, t, id, u),
+    c.env.DB.prepare(
+      'INSERT INTO reports (id, car_id, agency_id, notes, status, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    ).bind(nuevoId(), id, agencia, notas, 'abierto', u, t),
+    evento(c.env.DB, id, u, 'reporte', `${mensaje}${notas ? ` Nota: ${notas}` : ''}`),
+  ]);
+  return c.json({ ok: true }, 201);
+});
+
+reportes.put('/:rid', async (c) => {
+  exigir(c, 'reportes.resolver');
+  const rid = c.req.param('rid');
+  const b = await c.req.json<Record<string, unknown>>();
+  const accion = String(b.accion ?? '');
+  if (accion !== 'confirmar' && accion !== 'descartar') error(400, 'Acción inválida');
+  const r = await c.env.DB.prepare(
+    `SELECT r.id, r.car_id, r.agency_id, r.status, a.name AS agency_name, u.name AS autor
+       FROM reports r LEFT JOIN agencies a ON a.id = r.agency_id LEFT JOIN users u ON u.id = r.created_by
+      WHERE r.id = ?`,
+  )
+    .bind(rid)
+    .first<{ id: string; car_id: string; agency_id: string | null; status: string; agency_name: string | null; autor: string | null }>();
+  if (!r) error(404, 'No existe ese aviso');
+  if (r.status !== 'abierto') error(409, 'Ese aviso ya fue resuelto por alguien más.');
+  const carro = await buscarCarro(c.env.DB, r.car_id);
+  const u = c.var.user.id;
+  const t = ahora();
+  const notas = texto(b.notes, 500);
+
+  if (accion === 'descartar') {
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        "UPDATE reports SET status = 'descartado', resolved_by = ?, resolved_at = ?, resolution = ? WHERE id = ? AND status = 'abierto'",
+      ).bind(u, t, notas, rid),
+      evento(c.env.DB, r.car_id, u, 'reporte', `Cerró el aviso de ${r.autor ?? 'alguien'}: la ubicación de la app es correcta.${notas ? ` Nota: ${notas}` : ''}`),
+    ]);
+    return c.json({ ok: true });
+  }
+
+  if (!r.agency_id) error(400, 'Este aviso no dice dónde está el carro. Corrige la ubicación editando el carro y luego ciérralo.');
+  const sentencias: D1PreparedStatement[] = [];
+  if (carro.t_id) {
+    const llego = carro.t_to_agency_id === r.agency_id;
+    sentencias.push(
+      c.env.DB.prepare('UPDATE movements SET status = ?, closed_by = ?, closed_at = ?, close_notes = ? WHERE id = ?').bind(
+        llego ? 'entregado' : 'cancelado',
+        u,
+        t,
+        `Cerrado con el aviso de ${r.autor ?? 'alguien'}`,
+        carro.t_id,
+      ),
+    );
+  }
+  sentencias.push(
+    c.env.DB.prepare('UPDATE cars SET agency_id = ?, transit_id = NULL, updated_at = ? WHERE id = ?').bind(r.agency_id, t, r.car_id),
+    c.env.DB.prepare(
+      `UPDATE reports SET status = CASE WHEN agency_id = ? THEN 'confirmado' ELSE 'descartado' END,
+              resolved_by = ?, resolved_at = ?, resolution = ?
+        WHERE car_id = ? AND status = 'abierto'`,
+    ).bind(r.agency_id, u, t, notas ?? `Se confirmó que está en ${r.agency_name}`, r.car_id),
     evento(
       c.env.DB,
-      id,
-      c.var.user.id,
-      'cancelado',
-      `Canceló el traslado a ${carro.t_to_agency_name}. El carro sigue en ${carro.agency_name ?? 'su agencia'}.`,
+      r.car_id,
+      u,
+      'ubicacion',
+      `Confirmó el aviso de ${r.autor ?? 'alguien'}: el carro está en ${r.agency_name}${
+        carro.t_id ? ` (se cerró el traslado a ${carro.t_to_agency_name})` : carro.agency_name ? ` (la app decía ${carro.agency_name})` : ''
+      }.${notas ? ` Nota: ${notas}` : ''}`,
     ),
-  ]);
+  );
+  await lote(c.env.DB, sentencias, () => error(409, 'El carro cambió mientras resolvías el aviso. Revisa y vuelve a intentar.'));
   return c.json({ ok: true });
+});
+
+// ---------------------------------------------------------------------------
+// Bitácora de movimientos: quién, de dónde, a dónde, quién lo llevó, quién lo recibió
+
+movimientos.get('/', async (c) => {
+  const estado = c.req.query('estado');
+  const agencia = c.req.query('agencia');
+  const persona = c.req.query('persona');
+  const dias = Number(c.req.query('dias') ?? 0);
+  const q = c.req.query('q') ?? '';
+
+  const where = ['c.deleted_at IS NULL'];
+  const params: unknown[] = [];
+  if (estado && ['transito', 'entregado', 'cancelado'].includes(estado)) {
+    where.push('m.status = ?');
+    params.push(estado);
+  }
+  if (agencia) {
+    where.push('(m.from_agency_id = ? OR m.to_agency_id = ?)');
+    params.push(agencia, agencia);
+  }
+  if (persona) {
+    where.push('(m.driver_id = ? OR m.started_by = ? OR m.closed_by = ?)');
+    params.push(persona, persona, persona);
+  }
+  if (dias > 0) {
+    where.push('m.started_at >= ?');
+    params.push(new Date(Date.now() - dias * 86_400_000).toISOString());
+  }
+  for (const t of normalizar(q).split(' ').map((x) => x.replace(/[-.]/g, '')).filter(Boolean).slice(0, 6)) {
+    where.push("c.search_text LIKE ? ESCAPE '\\'");
+    params.push(`%${t.replace(/[\\%_]/g, (m) => '\\' + m)}%`);
+  }
+
+  const { results } = await c.env.DB.prepare(
+    `SELECT m.id, m.car_id, c.brand, c.model, c.year, c.plates AS car_plates, c.stock_number AS car_stock, c.color AS car_color,
+            m.status, fa.name AS from_agency_name, ta.name AS to_agency_name,
+            COALESCE(du.name, m.driver_name) AS driver_name, su.name AS started_by_name, m.started_at,
+            cu.name AS closed_by_name, m.closed_at, m.notes, m.close_notes
+       FROM movements m
+       JOIN cars c ON c.id = m.car_id
+       LEFT JOIN agencies fa ON fa.id = m.from_agency_id
+       LEFT JOIN agencies ta ON ta.id = m.to_agency_id
+       LEFT JOIN users du ON du.id = m.driver_id
+       LEFT JOIN users su ON su.id = m.started_by
+       LEFT JOIN users cu ON cu.id = m.closed_by
+      WHERE ${where.join(' AND ')}
+      ORDER BY m.started_at DESC LIMIT 300`,
+  )
+    .bind(...params)
+    .all<Record<string, unknown> & { brand: string; model: string; year: number | null }>();
+  return c.json(
+    results.map(({ brand, model, year, ...m }) => ({ ...m, car_label: etiqueta({ brand, model, year }) })),
+  );
 });
 
 // ---------------------------------------------------------------------------

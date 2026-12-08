@@ -3,11 +3,14 @@ import {
   Camera,
   CarFront,
   Check,
+  CircleAlert,
   Clock,
   History,
   ImagePlus,
+  Info,
   LoaderCircle,
   MapPin,
+  MapPinned,
   Pencil,
   QrCode,
   Star,
@@ -17,9 +20,10 @@ import {
 } from 'lucide-react';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { ESTADOS_CARRO, type CarroDetalle as TCarro, type EstadoCarro } from '../../shared/tipos';
-import { api, urlFoto } from '../api';
-import { Campo, Cargando, Encabezado, FotoCarro, InsigniaEstado, MensajeError, Modal } from '../componentes/ui';
+import { HORAS_DEMORA, motivoNoCancelar, motivoNoConfirmar, type DatosTraslado } from '../../shared/reglas';
+import { ESTADOS_CARRO, type CarroDetalle as TCarro, type EstadoCarro, type Reporte } from '../../shared/tipos';
+import { api, ErrorApi, urlFoto } from '../api';
+import { Campo, Cargando, Encabezado, FotoCarro, InsigniaCondicion, InsigniaEstado, MensajeError, Modal, useConfirmar } from '../componentes/ui';
 import { useAgencias, useDirectorio } from '../datos';
 import { useSesion } from '../sesion';
 import { fecha, hace, horasDesde, numero, precio, reducirImagen, tituloCarro, useDatos } from '../util';
@@ -30,6 +34,7 @@ const ICONO_EVENTO: Record<string, ReactNode> = {
   llegada: <Check className="size-3.5" />,
   cancelado: <Undo2 className="size-3.5" />,
   ubicacion: <MapPin className="size-3.5" />,
+  reporte: <CircleAlert className="size-3.5" />,
   editado: <Pencil className="size-3.5" />,
   estado: <Star className="size-3.5" />,
   eliminado: <Trash2 className="size-3.5" />,
@@ -40,14 +45,23 @@ const COLOR_EVENTO: Record<string, string> = {
   llegada: 'bg-marca-100 text-marca-700',
   cancelado: 'bg-amber-100 text-amber-700',
   creado: 'bg-violet-100 text-violet-700',
+  reporte: 'bg-orange-100 text-orange-700',
+  ubicacion: 'bg-orange-100 text-orange-700',
 };
+
+type ModalAbierto = 'salida' | 'llegada' | 'cancelar' | 'eliminar' | 'aviso' | null;
+
+function datosTraslado(c: TCarro): DatosTraslado | null {
+  const t = c.transito;
+  return t ? { to_agency_id: t.to_agency_id, to_agency_name: t.to_agency_name, driver_id: t.driver_id, started_by_id: t.started_by_id } : null;
+}
 
 export function CarroDetalle() {
   const { id } = useParams();
   const navegar = useNavigate();
   const { puede } = useSesion();
-  const { datos: c, error, cargando, recargar } = useDatos(() => api<TCarro>(`/carros/${id}`), [id], 30_000);
-  const [modal, setModal] = useState<'salida' | 'llegada' | 'cancelar' | 'eliminar' | null>(null);
+  const { datos: c, error, cargando, recargar } = useDatos(() => api<TCarro>(`/carros/${id}`), [id], 20_000);
+  const [modal, setModal] = useState<ModalAbierto>(null);
   const [fotoGrande, setFotoGrande] = useState<string | null>(null);
 
   if (cargando && !c) return <Cargando />;
@@ -65,6 +79,7 @@ export function CarroDetalle() {
     setModal(null);
     recargar(true);
   };
+  const refrescar = () => recargar(true);
 
   const datosFicha: [string, ReactNode][] = [
     ['No. inventario', c.stock_number],
@@ -77,12 +92,18 @@ export function CarroDetalle() {
     ['Transmisión', c.transmission],
     ['Precio', precio(c.price)],
   ];
+  const avisosAbiertos = c.reportes.filter((r) => r.status === 'abierto');
 
   return (
     <div className="pb-6">
       <Encabezado
         titulo={tituloCarro(c)}
-        subtitulo={c.version}
+        subtitulo={
+          <span className="inline-flex items-center gap-2">
+            <InsigniaCondicion condicion={c.condition} />
+            {c.version}
+          </span>
+        }
         atras
         acciones={
           puede('carros.editar') && (
@@ -94,10 +115,11 @@ export function CarroDetalle() {
         }
       />
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-4">
-          <Galeria carro={c} alCambiar={() => recargar(true)} abrir={setFotoGrande} />
+          <Galeria carro={c} alCambiar={refrescar} abrir={setFotoGrande} />
           <TarjetaUbicacion carro={c} abrir={setModal} />
+          <Avisos carro={c} avisos={avisosAbiertos} alCambiar={refrescar} avisar={() => setModal('aviso')} />
           <section className="tarjeta p-4">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-semibold text-slate-900">Datos del carro</h2>
@@ -118,7 +140,7 @@ export function CarroDetalle() {
               </div>
             )}
           </section>
-          {puede('carros.editar') && <CambioEstado carro={c} alCambiar={() => recargar(true)} />}
+          {puede('carros.editar') && <CambioEstado carro={c} alCambiar={refrescar} />}
         </div>
 
         <div className="space-y-4">
@@ -151,7 +173,10 @@ export function CarroDetalle() {
 
           <section className="tarjeta divide-y divide-slate-100 overflow-hidden">
             <Link to={`/carros/${c.id}/etiqueta`} className="flex items-center gap-3 px-4 py-3 text-sm font-medium text-slate-800 hover:bg-slate-50">
-              <QrCode className="size-4 text-slate-500" /> Imprimir etiqueta con código QR
+              <QrCode className="size-4 text-slate-500" /> Etiqueta con código QR
+            </Link>
+            <Link to={`/movimientos?q=${encodeURIComponent(c.stock_number ?? c.plates ?? c.model)}`} className="flex items-center gap-3 px-4 py-3 text-sm font-medium text-slate-800 hover:bg-slate-50">
+              <Truck className="size-4 text-slate-500" /> Ver sus traslados en la bitácora
             </Link>
             {puede('carros.eliminar') && (
               <button onClick={() => setModal('eliminar')} className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-red-700 hover:bg-red-50">
@@ -165,25 +190,31 @@ export function CarroDetalle() {
         </div>
       </div>
 
-      <ModalSalida carro={c} abierto={modal === 'salida'} cerrar={cerrar} hecho={hecho} />
+      <ModalSalida carro={c} abierto={modal === 'salida'} cerrar={cerrar} hecho={hecho} refrescar={refrescar} />
+      <ModalAviso carro={c} abierto={modal === 'aviso'} cerrar={cerrar} hecho={hecho} />
       <ModalConfirmar
         abierto={modal === 'llegada'}
         cerrar={cerrar}
         hecho={hecho}
+        refrescar={refrescar}
         titulo="Confirmar llegada"
-        texto={`Confirma que el carro ya está en ${c.transito?.to_agency_name}.`}
+        texto={`Confirma que el carro ya está físicamente en ${c.transito?.to_agency_name}. Quedará registrado que tú lo recibiste.`}
         boton="Sí, ya llegó"
         ruta={`/carros/${c.id}/llegada`}
+        cuerpo={{ movimiento: c.transito?.id }}
         conNota
       />
       <ModalConfirmar
         abierto={modal === 'cancelar'}
         cerrar={cerrar}
         hecho={hecho}
+        refrescar={refrescar}
         titulo="Cancelar traslado"
-        texto={`El carro se quedará registrado en ${c.agency_name ?? 'su agencia de origen'}, como si nunca hubiera salido.`}
+        texto={`Úsalo si el carro nunca salió. Se quedará registrado en ${c.agency_name ?? 'su agencia de origen'} y el traslado queda en la bitácora como cancelado.`}
         boton="Cancelar traslado"
         ruta={`/carros/${c.id}/cancelar-salida`}
+        cuerpo={{ movimiento: c.transito?.id }}
+        conNota
         peligro
       />
       <ModalConfirmar
@@ -198,19 +229,22 @@ export function CarroDetalle() {
         peligro
       />
       {fotoGrande && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/90 p-4" onClick={() => setFotoGrande(null)}>
+        <button className="fixed inset-0 z-50 grid place-items-center bg-black/90 p-4" onClick={() => setFotoGrande(null)} aria-label="Cerrar foto">
           <img src={urlFoto(fotoGrande)} alt="" className="max-h-full max-w-full rounded-lg object-contain" />
-        </div>
+        </button>
       )}
     </div>
   );
 }
 
-function TarjetaUbicacion({ carro: c, abrir }: { carro: TCarro; abrir: (m: 'salida' | 'llegada' | 'cancelar') => void }) {
-  const { puede } = useSesion();
+function TarjetaUbicacion({ carro: c, abrir }: { carro: TCarro; abrir: (m: ModalAbierto) => void }) {
+  const { yo, puede } = useSesion();
   const t = c.transito;
-  if (t) {
-    const tarde = horasDesde(t.started_at) > 24;
+  const dt = datosTraslado(c);
+  if (t && dt && yo) {
+    const tarde = horasDesde(t.started_at) > HORAS_DEMORA;
+    const noConfirmar = motivoNoConfirmar(yo, dt);
+    const noCancelar = motivoNoCancelar(yo, dt);
     return (
       <section className="overflow-hidden rounded-2xl border border-sky-200 bg-sky-50">
         <div className="p-4">
@@ -222,24 +256,48 @@ function TarjetaUbicacion({ carro: c, abrir }: { carro: TCarro; abrir: (m: 'sali
             <ArrowRight className="size-5 text-sky-600" />
             <span>{t.to_agency_name}</span>
           </div>
-          <p className="mt-1 text-sm text-slate-700">
-            Lo lleva <b>{t.driver_name ?? 'alguien'}</b> · salió {hace(t.started_at)}
-          </p>
+          <dl className="mt-2 grid gap-1 text-sm text-slate-700 sm:grid-cols-2">
+            <div>
+              <dt className="inline text-slate-500">Lo lleva: </dt>
+              <dd className="inline font-semibold">{t.driver_name ?? 'alguien'}</dd>
+            </div>
+            <div>
+              <dt className="inline text-slate-500">Registró la salida: </dt>
+              <dd className="inline font-semibold">{t.started_by_name ?? '—'}</dd>
+            </div>
+            <div className="sm:col-span-2">
+              <dt className="inline text-slate-500">Salió: </dt>
+              <dd className="inline">
+                {hace(t.started_at)} · {fecha(t.started_at)}
+              </dd>
+            </div>
+          </dl>
           {t.notes && <p className="mt-1 text-sm text-slate-600">“{t.notes}”</p>}
           {tarde && (
             <p className="mt-2 rounded-lg bg-amber-100 px-2.5 py-1.5 text-xs font-medium text-amber-900">
-              Lleva más de un día en camino. Confirma si ya llegó.
+              Lleva más de {HORAS_DEMORA} horas en camino. Confirmen si ya llegó o avisen dónde está.
             </p>
           )}
         </div>
         {puede('carros.mover') && (
-          <div className="flex gap-2 border-t border-sky-200 bg-white/60 p-3">
-            <button className="btn-primario flex-1" onClick={() => abrir('llegada')}>
-              <Check className="size-4" /> Confirmar llegada
-            </button>
-            <button className="btn-secundario" onClick={() => abrir('cancelar')}>
-              <Undo2 className="size-4" /> <span className="hidden sm:inline">Cancelar</span>
-            </button>
+          <div className="space-y-2 border-t border-sky-200 bg-white/60 p-3">
+            <div className="flex gap-2">
+              {!noConfirmar && (
+                <button className="btn-primario flex-1" onClick={() => abrir('llegada')}>
+                  <Check className="size-4" /> Confirmar llegada
+                </button>
+              )}
+              {!noCancelar && (
+                <button className={noConfirmar ? 'btn-secundario flex-1' : 'btn-secundario'} onClick={() => abrir('cancelar')}>
+                  <Undo2 className="size-4" /> <span className={noConfirmar ? '' : 'hidden sm:inline'}>Cancelar traslado</span>
+                </button>
+              )}
+            </div>
+            {noConfirmar && (
+              <p className="flex items-start gap-2 text-xs text-slate-600">
+                <Info className="mt-0.5 size-3.5 shrink-0" /> {noConfirmar}
+              </p>
+            )}
           </div>
         )}
       </section>
@@ -267,8 +325,90 @@ function TarjetaUbicacion({ carro: c, abrir }: { carro: TCarro; abrir: (m: 'sali
   );
 }
 
+function Avisos({ avisos, alCambiar, avisar }: { carro: TCarro; avisos: Reporte[]; alCambiar: () => void; avisar: () => void }) {
+  const { puede, yo } = useSesion();
+  const [trabajando, setTrabajando] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function resolver(r: Reporte, accion: 'confirmar' | 'descartar') {
+    setTrabajando(r.id + accion);
+    setError(null);
+    try {
+      await api(`/reportes/${r.id}`, { method: 'PUT', body: { accion } });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setTrabajando(null);
+      alCambiar();
+    }
+  }
+
+  if (!avisos.length) {
+    return (
+      <button onClick={avisar} className="flex w-full items-center gap-2 rounded-xl px-1 text-left text-sm font-medium text-slate-600 hover:text-slate-900">
+        <MapPinned className="size-4 text-orange-600" /> ¿Lo viste en otro lugar? Avisa sin cambiar nada
+      </button>
+    );
+  }
+  return (
+    <section className="overflow-hidden rounded-2xl border border-orange-200 bg-orange-50">
+      <div className="p-4">
+        <h2 className="flex items-center gap-2 text-xs font-bold tracking-wider text-orange-800 uppercase">
+          <CircleAlert className="size-4" /> Ubicación en duda
+        </h2>
+        <p className="mt-1 text-sm text-slate-700">
+          Alguien avisó que el carro no está donde dice la app. Nadie cambió nada todavía: {puede('reportes.resolver') ? 'tú puedes' : 'un encargado debe'} revisarlo.
+        </p>
+        <ul className="mt-3 space-y-2">
+          {avisos.map((r) => (
+            <li key={r.id} className="rounded-xl bg-white p-3 ring-1 ring-orange-200">
+              <p className="text-sm text-slate-800">
+                <b>{r.created_by_name ?? 'Alguien'}</b>{' '}
+                {r.agency_name ? (
+                  <>
+                    lo vio en <b>{r.agency_name}</b>
+                  </>
+                ) : (
+                  <>no lo encuentra donde dice la app</>
+                )}{' '}
+                <span className="text-slate-500">· {hace(r.created_at)}</span>
+              </p>
+              {r.notes && <p className="mt-0.5 text-sm text-slate-600">“{r.notes}”</p>}
+              {puede('reportes.resolver') && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {r.agency_name && (
+                    <button className="btn-primario px-3 py-1.5 text-xs" disabled={!!trabajando} onClick={() => resolver(r, 'confirmar')}>
+                      {trabajando === r.id + 'confirmar' ? <LoaderCircle className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
+                      Sí, está en {r.agency_name}
+                    </button>
+                  )}
+                  <button className="btn-secundario px-3 py-1.5 text-xs" disabled={!!trabajando} onClick={() => resolver(r, 'descartar')}>
+                    {trabajando === r.id + 'descartar' && <LoaderCircle className="size-3.5 animate-spin" />}
+                    {r.agency_name ? 'No, la app está bien' : 'Ya apareció'}
+                  </button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+        {error && (
+          <div className="mt-2">
+            <MensajeError texto={error} />
+          </div>
+        )}
+      </div>
+      {!avisos.some((r) => r.created_by === yo?.id) && (
+        <button onClick={avisar} className="w-full border-t border-orange-200 bg-white/60 px-4 py-2.5 text-left text-sm font-medium text-orange-900 hover:bg-white">
+          Yo también lo vi en otro lugar…
+        </button>
+      )}
+    </section>
+  );
+}
+
 function Galeria({ carro: c, alCambiar, abrir }: { carro: TCarro; alCambiar: () => void; abrir: (id: string) => void }) {
   const { puede } = useSesion();
+  const { preguntar, dialogo } = useConfirmar();
   const entrada = useRef<HTMLInputElement>(null);
   const [subiendo, setSubiendo] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -299,7 +439,7 @@ function Galeria({ carro: c, alCambiar, abrir }: { carro: TCarro; alCambiar: () 
   }
 
   async function borrar(foto: string) {
-    if (!confirm('¿Borrar esta foto?')) return;
+    if (!(await preguntar('Borrar foto', '¿Seguro que quieres borrar esta foto?', 'Borrar', true))) return;
     await api(`/carros/${c.id}/fotos/${foto}`, { method: 'DELETE' }).catch((e) => setError(e.message));
     alCambiar();
   }
@@ -308,6 +448,7 @@ function Galeria({ carro: c, alCambiar, abrir }: { carro: TCarro; alCambiar: () 
 
   return (
     <section>
+      {dialogo}
       {ordenadas.length === 0 ? (
         <div className="relative overflow-hidden rounded-2xl">
           <FotoCarro fotoId={null} color={c.color} className="aspect-[16/9] w-full" />
@@ -333,11 +474,11 @@ function Galeria({ carro: c, alCambiar, abrir }: { carro: TCarro; alCambiar: () 
               {puede('carros.editar') && (
                 <div className="absolute top-2 right-2 flex gap-1.5">
                   {f.id !== c.cover_photo_id && (
-                    <button onClick={() => portada(f.id)} className="grid size-8 place-items-center rounded-full bg-black/55 text-white" aria-label="Usar como portada" title="Usar como portada">
+                    <button onClick={() => portada(f.id)} className="grid size-9 place-items-center rounded-full bg-black/55 text-white" aria-label="Usar como portada" title="Usar como portada">
                       <Star className="size-4" />
                     </button>
                   )}
-                  <button onClick={() => borrar(f.id)} className="grid size-8 place-items-center rounded-full bg-black/55 text-white" aria-label="Borrar foto" title="Borrar foto">
+                  <button onClick={() => borrar(f.id)} className="grid size-9 place-items-center rounded-full bg-black/55 text-white" aria-label="Borrar foto" title="Borrar foto">
                     <Trash2 className="size-4" />
                   </button>
                 </div>
@@ -396,7 +537,7 @@ function CambioEstado({ carro, alCambiar }: { carro: TCarro; alCambiar: () => vo
             key={e.valor}
             onClick={() => cambiar(e.valor)}
             disabled={!!guardando}
-            className={`flex h-10 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold ring-1 ring-inset transition ${
+            className={`flex h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold ring-1 ring-inset transition ${
               carro.status === e.valor ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'
             }`}
           >
@@ -414,7 +555,7 @@ function CambioEstado({ carro, alCambiar }: { carro: TCarro; alCambiar: () => vo
   );
 }
 
-function ModalSalida({ carro, abierto, cerrar, hecho }: { carro: TCarro; abierto: boolean; cerrar: () => void; hecho: () => void }) {
+function ModalSalida({ carro, abierto, cerrar, hecho, refrescar }: { carro: TCarro; abierto: boolean; cerrar: () => void; hecho: () => void; refrescar: () => void }) {
   const { yo } = useSesion();
   const agencias = useAgencias().filter((a) => a.id !== carro.agency_id);
   const personas = useDirectorio();
@@ -433,6 +574,7 @@ function ModalSalida({ carro, abierto, cerrar, hecho }: { carro: TCarro; abierto
       await api(`/carros/${carro.id}/salida`, {
         body: {
           to_agency_id: destino,
+          desde: carro.agency_id,
           driver_id: chofer === 'yo' ? yo?.id : chofer === 'otro' ? null : chofer,
           driver_name: chofer === 'otro' ? otro : null,
           notes: notas,
@@ -443,6 +585,7 @@ function ModalSalida({ carro, abierto, cerrar, hecho }: { carro: TCarro; abierto
       hecho();
     } catch (err) {
       setError((err as Error).message);
+      if (err instanceof ErrorApi && err.status === 409) refrescar();
     } finally {
       setEnviando(false);
     }
@@ -452,8 +595,8 @@ function ModalSalida({ carro, abierto, cerrar, hecho }: { carro: TCarro; abierto
     <Modal titulo="Registrar salida" abierto={abierto} cerrar={cerrar}>
       <form onSubmit={enviar} className="space-y-4">
         <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">
-          <b className="text-slate-900">{tituloCarro(carro)}</b> sale de <b className="text-slate-900">{carro.agency_name ?? '—'}</b>. Quedará como
-          «en camino» hasta que alguien confirme que llegó.
+          <b className="text-slate-900">{tituloCarro(carro)}</b> sale de <b className="text-slate-900">{carro.agency_name ?? '—'}</b>. Quedará «en camino»
+          hasta que alguien de la agencia que lo recibe confirme que llegó.
         </p>
         <Campo etiqueta="¿A qué agencia va?">
           <select className="entrada" required value={destino} onChange={(e) => setDestino(e.target.value)}>
@@ -467,7 +610,7 @@ function ModalSalida({ carro, abierto, cerrar, hecho }: { carro: TCarro; abierto
             ))}
           </select>
         </Campo>
-        <Campo etiqueta="¿Quién se lo lleva?">
+        <Campo etiqueta="¿Quién se lo lleva?" ayuda="Una persona solo puede llevar un carro a la vez. Si van varios en grúa, elige «Otra persona» y escribe «Grúa».">
           <select className="entrada" value={chofer} onChange={(e) => setChofer(e.target.value)}>
             <option value="yo">Yo ({yo?.name})</option>
             {personas
@@ -478,12 +621,12 @@ function ModalSalida({ carro, abierto, cerrar, hecho }: { carro: TCarro; abierto
                   {p.agency_name ? ` · ${p.agency_name}` : ''}
                 </option>
               ))}
-            <option value="otro">Otra persona (escribir nombre)</option>
+            <option value="otro">Otra persona o grúa (escribir)</option>
           </select>
         </Campo>
         {chofer === 'otro' && (
           <Campo etiqueta="Nombre de quien se lo lleva">
-            <input className="entrada" required value={otro} onChange={(e) => setOtro(e.target.value)} placeholder="Ej. Chofer de traslados" />
+            <input className="entrada" required value={otro} onChange={(e) => setOtro(e.target.value)} placeholder="Ej. Grúa de traslados" />
           </Campo>
         )}
         <Campo etiqueta="Nota (opcional)">
@@ -498,14 +641,72 @@ function ModalSalida({ carro, abierto, cerrar, hecho }: { carro: TCarro; abierto
   );
 }
 
+function ModalAviso({ carro, abierto, cerrar, hecho }: { carro: TCarro; abierto: boolean; cerrar: () => void; hecho: () => void }) {
+  const agencias = useAgencias().filter((a) => carro.transito || a.id !== carro.agency_id);
+  const [agencia, setAgencia] = useState('');
+  const [notas, setNotas] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault();
+    setEnviando(true);
+    setError(null);
+    try {
+      await api(`/carros/${carro.id}/reportes`, { body: { agency_id: agencia === 'no-esta' ? null : agencia, notes: notas } });
+      setAgencia('');
+      setNotas('');
+      hecho();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  const dice = carro.transito ? `va en camino a ${carro.transito.to_agency_name}` : `está en ${carro.agency_name ?? 'su agencia'}`;
+  return (
+    <Modal titulo="Avisar ubicación distinta" abierto={abierto} cerrar={cerrar}>
+      <form onSubmit={enviar} className="space-y-4">
+        <p className="rounded-xl bg-orange-50 p-3 text-sm text-slate-700">
+          La app dice que <b>{dice}</b>. Tu aviso <b>no cambia la ubicación</b>: le aparece a todos como «ubicación en duda» hasta que un encargado lo revise. Así nadie
+          sobrescribe lo que registró otra persona.
+        </p>
+        <Campo etiqueta="¿Dónde lo viste?">
+          <select className="entrada" required value={agencia} onChange={(e) => setAgencia(e.target.value)}>
+            <option value="" disabled>
+              Elegir…
+            </option>
+            {agencias.map((a) => (
+              <option key={a.id} value={a.id}>
+                En {a.name}
+              </option>
+            ))}
+            <option value="no-esta">No sé dónde está: no está donde dice la app</option>
+          </select>
+        </Campo>
+        <Campo etiqueta={agencia === 'no-esta' ? 'Cuéntanos qué pasó' : 'Nota (opcional)'}>
+          <input className="entrada" required={agencia === 'no-esta'} value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Ej. Está en el patio trasero" />
+        </Campo>
+        {error && <MensajeError texto={error} />}
+        <button className="btn w-full bg-orange-600 py-3 text-white hover:bg-orange-700" disabled={enviando || !agencia}>
+          {enviando && <LoaderCircle className="size-4 animate-spin" />} Enviar aviso
+        </button>
+      </form>
+    </Modal>
+  );
+}
+
 function ModalConfirmar(props: {
   abierto: boolean;
   cerrar: () => void;
   hecho: () => void;
+  refrescar?: () => void;
   titulo: string;
   texto: string;
   boton: string;
   ruta: string;
+  cuerpo?: Record<string, unknown>;
   metodo?: string;
   peligro?: boolean;
   conNota?: boolean;
@@ -517,11 +718,12 @@ function ModalConfirmar(props: {
     setEnviando(true);
     setError(null);
     try {
-      await api(props.ruta, { method: props.metodo ?? 'POST', body: props.conNota ? { notes: nota } : {} });
+      await api(props.ruta, { method: props.metodo ?? 'POST', body: { ...props.cuerpo, ...(props.conNota ? { notes: nota } : {}) } });
       setNota('');
       props.hecho();
     } catch (e) {
       setError((e as Error).message);
+      if (e instanceof ErrorApi && e.status === 409) props.refrescar?.();
     } finally {
       setEnviando(false);
     }
@@ -553,4 +755,3 @@ function ModalConfirmar(props: {
     </Modal>
   );
 }
-

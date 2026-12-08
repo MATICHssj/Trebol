@@ -1,5 +1,5 @@
 import jsQR from 'jsqr';
-import { Camera, CameraOff, Flashlight, Search } from 'lucide-react';
+import { Camera, CameraOff, Flashlight, ImageUp, Search } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { Encabezado } from '../componentes/ui';
@@ -8,6 +8,23 @@ import { Encabezado } from '../componentes/ui';
 function idDesdeQR(texto: string): string | null {
   const m = texto.match(/\/(?:c|carros)\/([a-z0-9]{6,32})(?:[/?#]|$)/i);
   return m ? m[1] : null;
+}
+
+/** Busca un código QR en una foto (para cuando no hay cámara en vivo). */
+async function leerQRdeFoto(archivo: File): Promise<string | null> {
+  const bmp = await createImageBitmap(archivo);
+  for (const tam of [1200, 800, 1600]) {
+    const escala = Math.min(1, tam / Math.max(bmp.width, bmp.height));
+    const lienzo = document.createElement('canvas');
+    lienzo.width = Math.round(bmp.width * escala);
+    lienzo.height = Math.round(bmp.height * escala);
+    const ctx = lienzo.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(bmp, 0, 0, lienzo.width, lienzo.height);
+    const img = ctx.getImageData(0, 0, lienzo.width, lienzo.height);
+    const codigo = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
+    if (codigo?.data) return codigo.data;
+  }
+  return null;
 }
 
 export function Escanear() {
@@ -93,6 +110,19 @@ export function Escanear() {
     setLinterna({ ...linterna, encendida });
   }
 
+  async function desdeFoto(archivo: File | undefined) {
+    if (!archivo) return;
+    setAviso(null);
+    try {
+      const datos = await leerQRdeFoto(archivo);
+      const id = datos ? idDesdeQR(datos) : null;
+      if (id) navegar(`/carros/${id}`);
+      else setAviso(datos ? 'Ese código QR no es de un carro de Trébol.' : 'No se encontró un código QR en la foto. Intenta con una foto más cercana y nítida.');
+    } catch {
+      setAviso('No se pudo leer la foto.');
+    }
+  }
+
   function buscar(e: FormEvent) {
     e.preventDefault();
     if (texto.trim()) navegar(`/?q=${encodeURIComponent(texto.trim())}&estado=todos`);
@@ -129,6 +159,11 @@ export function Escanear() {
         )}
       </div>
       {aviso && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{aviso}</p>}
+
+      <label className="btn-secundario mt-3 w-full cursor-pointer">
+        <ImageUp className="size-4" /> {estado === 'activo' ? 'O leer el QR desde una foto' : 'Leer el QR desde una foto'}
+        <input type="file" accept="image/*" className="sr-only" onChange={(e) => desdeFoto(e.target.files?.[0])} />
+      </label>
 
       <form onSubmit={buscar} className="mt-6">
         <label className="etiqueta">¿No tiene etiqueta? Búscalo por placas, VIN o número de inventario</label>

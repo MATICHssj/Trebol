@@ -3,7 +3,10 @@
 App para saber **dónde está cada carro**, **quién lo movió** y **en qué estado está**, en un grupo de agencias de seminuevos.
 
 - **Buscador**: por marca, modelo, color, año, placas, VIN, número de inventario o notas. Filtros por agencia, «en camino» y estado.
-- **Movimientos**: «Registrar salida» deja el carro *en camino* (de dónde a dónde y quién lo lleva) hasta que alguien **confirma la llegada**. También se puede cancelar el traslado.
+- **Nuevos y seminuevos**: cada carro dice si es nuevo o seminuevo, y se filtra por eso.
+- **Traslados**: «Registrar salida» deja el carro *en camino* (de dónde a dónde, quién lo lleva y quién lo registró) hasta que alguien de la agencia que lo recibe **confirma la llegada**.
+- **Bitácora de movimientos**: todos los traslados con filtros por agencia, persona, estado y fechas: quién lo llevó, quién registró la salida, quién lo recibió y cuánto tardó.
+- **Avisos de ubicación**: si alguien ve un carro en otro lugar, avisa sin cambiar nada; el carro queda como «ubicación en duda» hasta que un encargado confirma o descarta el aviso.
 - **Códigos QR**: cada carro tiene una etiqueta imprimible. Al escanearla (desde la app o con la cámara del celular) se abre su ficha.
 - **Historial por carro**: alta, salidas, llegadas, cambios de estado, precio y datos, con quién y cuándo.
 - **Cuentas con registro y aprobación**: cualquiera se registra; un administrador aprueba y marca los permisos de cada persona.
@@ -12,6 +15,23 @@ App para saber **dónde está cada carro**, **quién lo movió** y **en qué est
 - **Exportar a Excel**: inventario completo y bitácora de movimientos (.xlsx).
 - **Fotos opcionales**: se reducen en el celular antes de subirlas.
 - **Instalable**: como app en Android, iPhone y computadora (PWA), y como APK de Android.
+
+## Reglas para que el inventario no se contradiga
+
+Cuando varias personas registran cosas del mismo carro, la app no adivina ni deja que una sobrescriba a otra:
+
+| Situación | Qué hace la app |
+| --- | --- |
+| Dos personas registran la salida del mismo carro al mismo tiempo | Solo puede haber **un traslado abierto por carro** (regla en la base de datos). La segunda ve quién se adelantó. |
+| Alguien registra que X se lleva un carro, pero X ya aparece llevando otro | **Una persona no puede llevar dos carros a la vez.** Se rechaza y se dice cuál lleva y quién lo registró. Para varios en grúa se usa un nombre libre («Grúa»). |
+| Quien lleva el carro quiere confirmar su propia llegada | **Doble verificación**: la llegada la confirma quien lo recibe en la agencia destino (o alguien con permiso «Confirmar llegadas en cualquier agencia»). |
+| Dos personas confirman (o cancelan) el mismo traslado | Un traslado cerrado **ya no se puede modificar** (regla en la base de datos). La segunda ve quién lo cerró. |
+| Alguien registra con la pantalla desactualizada | Se compara con lo que esa persona vio; si cambió, se le avisa en lugar de guardar. |
+| Cancelar un traslado | Solo quien lo registró, quien lo lleva o un administrador. |
+| Alguien ve el carro en otro lugar del que dice la app | No cambia la ubicación: crea un **aviso** visible para todos hasta que alguien con permiso lo confirma o lo descarta. |
+| Dar de alta un carro con un VIN o placas que ya existen | Se rechaza para evitar duplicados. |
+
+Todo queda en el historial del carro y en la bitácora.
 
 ## Cómo está hecha
 
@@ -30,11 +50,15 @@ Todo corre en el plan gratuito de Cloudflare.
 ```bash
 npm install
 npm run db:migrate:local      # crea las tablas en la base local
-npm run db:seed:local         # datos de ejemplo; las contraseñas quedan en seed/credenciales.txt
+npm run db:seed:local         # datos de ejemplo; la contraseña queda en seed/credenciales.txt
 npm run dev                   # http://localhost:5173
 ```
 
 La primera cuenta que se registra en una base vacía queda como administrador.
+
+## Demostración (artefacto)
+
+`npm run build:demo` genera en `dist-demo/` una versión que no necesita servidor: la misma API (`worker/`) corre dentro del navegador sobre SQLite (sql.js), con los datos de ejemplo de `shared/demo.ts`. Los cambios se guardan solo en ese navegador y se pueden reiniciar. Tiene acceso rápido por persona para probar los permisos.
 
 ## Publicar en Cloudflare
 

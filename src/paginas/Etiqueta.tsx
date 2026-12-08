@@ -1,6 +1,8 @@
-import { Printer } from 'lucide-react';
+import { Download, Printer } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
+import { descargasDisponibles, guardarArchivo } from '../descargar';
+import { DEMO } from '../modo';
 import { useParams } from 'react-router';
 import type { CarroDetalle } from '../../shared/tipos';
 import { api } from '../api';
@@ -8,13 +10,20 @@ import { Cargando, Encabezado, MensajeError } from '../componentes/ui';
 import { tituloCarro, useDatos } from '../util';
 
 export function enlaceQR(id: string) {
-  return `${window.location.origin}/c/${id}`;
+  // En la demostración no hay dirección propia: el QR lleva una de ejemplo que el escáner reconoce igual.
+  return DEMO ? `https://trebol.app/c/${id}` : `${window.location.origin}/c/${id}`;
 }
 
 export function Etiqueta() {
   const { id } = useParams();
   const { datos: c, error } = useDatos(() => api<CarroDetalle>(`/carros/${id}`), [id]);
   const [svg, setSvg] = useState('');
+  const [puedeGuardar, setPuedeGuardar] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (DEMO) descargasDisponibles().then(setPuedeGuardar);
+  }, []);
 
   useEffect(() => {
     if (!id) return;
@@ -31,10 +40,24 @@ export function Etiqueta() {
         subtitulo="Imprímela y pégala en el llavero o en el parabrisas. Al escanearla se abre la ficha del carro."
         atras
       />
-      <div className="no-imprimir mb-4 flex gap-2">
-        <button className="btn-primario" onClick={() => window.print()}>
-          <Printer className="size-4" /> Imprimir
-        </button>
+      <div className="no-imprimir mb-4 flex flex-wrap items-center gap-2">
+        {!DEMO && (
+          <button className="btn-primario" onClick={() => window.print()}>
+            <Printer className="size-4" /> Imprimir
+          </button>
+        )}
+        {DEMO && puedeGuardar && (
+          <button
+            className="btn-primario"
+            onClick={() =>
+              guardarArchivo(`etiqueta-${c.stock_number ?? c.id}.svg`, new Blob([svg], { type: 'image/svg+xml' })).catch((e) => setAviso(e.message))
+            }
+          >
+            <Download className="size-4" /> Guardar código QR
+          </button>
+        )}
+        {DEMO && <p className="text-sm text-slate-500">En la app publicada este botón imprime la etiqueta.</p>}
+        {aviso && <p className="text-sm text-red-700">{aviso}</p>}
       </div>
 
       <div className="flex justify-center print:block">

@@ -1,5 +1,5 @@
 import { ArrowLeft, CircleAlert, LoaderCircle, MapPin, Truck, X } from 'lucide-react';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import type { Carro, EstadoCarro } from '../../shared/tipos';
 import { urlFoto } from '../api';
@@ -159,5 +159,43 @@ export function Campo({ etiqueta, children, ayuda }: { etiqueta: string; childre
       {children}
       {ayuda && <span className="mt-1 block text-xs text-slate-500">{ayuda}</span>}
     </label>
+  );
+}
+
+/** Diálogo de confirmación propio (los avisos del navegador no funcionan en todos lados). */
+export function useConfirmar() {
+  const [p, setP] = useState<{ titulo: string; texto: string; boton: string; peligro: boolean; resolver: (ok: boolean) => void } | null>(null);
+  const preguntar = (titulo: string, texto: string, boton = 'Sí', peligro = false) =>
+    new Promise<boolean>((resolver) => setP({ titulo, texto, boton, peligro, resolver }));
+  const responder = (ok: boolean) => {
+    p?.resolver(ok);
+    setP(null);
+  };
+  const dialogo = p && (
+    <Modal titulo={p.titulo} abierto cerrar={() => responder(false)}>
+      <p className="text-sm text-slate-600">{p.texto}</p>
+      <div className="mt-5 flex gap-2">
+        <button className="btn-secundario flex-1" onClick={() => responder(false)}>
+          Volver
+        </button>
+        <button className={`${p.peligro ? 'btn bg-red-600 text-white hover:bg-red-700' : 'btn-primario'} flex-1`} onClick={() => responder(true)}>
+          {p.boton}
+        </button>
+      </div>
+    </Modal>
+  );
+  return { preguntar, dialogo };
+}
+
+const ESTILO_CONDICION = {
+  nuevo: 'bg-sky-600 text-white',
+  seminuevo: 'bg-slate-700 text-white',
+};
+
+export function InsigniaCondicion({ condicion }: { condicion: 'nuevo' | 'seminuevo' }) {
+  return (
+    <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide uppercase ${ESTILO_CONDICION[condicion]}`}>
+      {condicion === 'nuevo' ? 'Nuevo' : 'Seminuevo'}
+    </span>
   );
 }
