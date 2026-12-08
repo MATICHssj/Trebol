@@ -19,7 +19,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { Carro, Condicion } from '../../shared/tipos';
 import { api } from '../api';
-import { CamionetaHero, HojasTrebol } from '../componentes/Marca';
+import { FachadaFondo, HojasTrebol } from '../componentes/Marca';
 import { Cargando, FotoCarro, InsigniaCondicion, MensajeError, Vacio } from '../componentes/ui';
 import { useAgencias } from '../datos';
 import { useApartado } from '../espacio';
@@ -81,39 +81,33 @@ export function Portada() {
 
   return (
     <div className="-mx-4 -mt-4 md:-mx-8 md:-mt-8">
-      {/* Portada */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-marca-950 via-marca-900 to-marca-700 px-4 pt-6 pb-16 text-white md:rounded-b-[2.5rem] md:px-8 md:pt-10 md:pb-20">
-        <svg viewBox="-50 -50 100 100" className="pointer-events-none absolute -top-20 -left-16 size-72 opacity-[0.06]" aria-hidden>
-          <HojasTrebol color="#fff" />
-        </svg>
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-[repeating-linear-gradient(90deg,transparent_0_38px,rgba(255,255,255,0.05)_38px_40px)]" />
-        <div className="relative mx-auto grid max-w-5xl items-end gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-          <div>
-            <p className="flex items-center gap-2 text-xs font-bold tracking-wide text-oro-300 uppercase">
-              <span className="h-px w-6 bg-oro-300" /> Grupo Trébol · Nuevos y seminuevos
-            </p>
-            <h1 className="mt-2 text-3xl leading-[1.05] font-extrabold tracking-tight md:text-5xl">
-              {saludo()}, {primerNombre}
-            </h1>
-            <p className="mt-2 max-w-md text-white/80">
-              {datos
-                ? `Hoy hay ${lista.length} ${tipo === 'nuevo' ? 'nuevos' : tipo === 'seminuevo' ? 'seminuevos' : 'autos'} en inventario, ${disponibles} disponibles${enCamino.length ? ` y ${enCamino.length} en camino` : ''}.`
-                : 'Cargando el inventario…'}
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2 text-sm">
-              {yo?.agency_name && (
-                <Link to="/agencia" className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 font-semibold ring-1 ring-white/20 hover:bg-white/15">
-                  <House className="size-4 text-oro-300" /> Tu agencia: {yo.agency_name}
-                </Link>
-              )}
-              {ofertas.length > 0 && (
-                <a href="#ofertas" className="inline-flex items-center gap-1.5 rounded-full bg-trebol-500/90 px-3 py-1.5 font-semibold hover:bg-trebol-500">
-                  <Tag className="size-4" /> {ofertas.length} con oferta
-                </a>
-              )}
-            </div>
+      {/* Portada: saludo con la fachada de una agencia de fondo */}
+      <section className="relative overflow-hidden bg-gradient-to-br from-marca-950 via-marca-900 to-marca-700 px-4 pt-7 pb-20 text-white md:rounded-b-[2.5rem] md:px-8 md:pt-12 md:pb-24">
+        <FachadaFondo className="pointer-events-none absolute inset-x-0 bottom-0 h-[78%] w-full" />
+        <div className="relative mx-auto max-w-5xl">
+          <p className="flex items-center gap-2 text-xs font-bold tracking-wide text-oro-300 uppercase">
+            <span className="h-px w-6 bg-oro-300" /> Grupo Trébol · Nuevos y seminuevos
+          </p>
+          <h1 className="mt-2 text-3xl leading-[1.05] font-extrabold tracking-tight [text-wrap:balance] md:text-5xl">
+            {saludo()}, {primerNombre}
+          </h1>
+          <p className="mt-2 max-w-md text-white/85">
+            {datos
+              ? `Hoy hay ${lista.length} ${tipo === 'nuevo' ? 'nuevos' : tipo === 'seminuevo' ? 'seminuevos' : 'autos'} en inventario, ${disponibles} disponibles${enCamino.length ? ` y ${enCamino.length} en camino` : ''}.`
+              : 'Cargando el inventario…'}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2 text-sm">
+            {yo?.agency_name && (
+              <Link to="/agencia" className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 font-semibold ring-1 ring-white/20 backdrop-blur-sm hover:bg-white/15">
+                <House className="size-4 text-oro-300" /> Tu agencia: {yo.agency_name}
+              </Link>
+            )}
+            {ofertas.length > 0 && (
+              <a href="#ofertas" className="inline-flex items-center gap-1.5 rounded-full bg-trebol-500/90 px-3 py-1.5 font-semibold hover:bg-trebol-500">
+                <Tag className="size-4" /> {ofertas.length} con oferta
+              </a>
+            )}
           </div>
-          <CamionetaHero className="mx-auto -mb-6 w-full max-w-md drop-shadow-2xl md:-mb-10 md:max-w-none" />
         </div>
       </section>
 

@@ -148,3 +148,51 @@ export function CamionetaHero({ className = '' }: { className?: string }) {
     </svg>
   );
 }
+
+/** Fachada de agencia para usar de fondo detrás de un texto (tonos claros y translúcidos). */
+export function FachadaFondo({ className = '' }: { className?: string }) {
+  const ventanas = Array.from({ length: 9 }, (_, i) => i);
+  return (
+    <svg viewBox="0 0 1200 320" preserveAspectRatio="xMidYMax slice" className={className} aria-hidden>
+      <defs>
+        <linearGradient id="fachada-vidrio" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" stopOpacity=".22" />
+          <stop offset="1" stopColor="#ffffff" stopOpacity=".06" />
+        </linearGradient>
+        <linearGradient id="fachada-desvanecer" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#0a2250" stopOpacity=".95" />
+          <stop offset=".45" stopColor="#0a2250" stopOpacity=".35" />
+          <stop offset="1" stopColor="#0a2250" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      {/* edificio */}
+      <rect x="80" y="70" width="1040" height="220" rx="8" fill="#ffffff" opacity=".09" />
+      <rect x="80" y="70" width="1040" height="52" rx="8" fill="#ffffff" opacity=".14" />
+      <g transform="translate(600 96) scale(.42)" opacity=".75" className="max-md:hidden">
+        <HojasTrebol color="#ffffff" />
+      </g>
+      <text className="max-md:hidden" x="636" y="104" fill="#ffffff" opacity=".7" fontFamily="Inter, system-ui, sans-serif" fontWeight="800" fontSize="22" letterSpacing="2">
+        GRUPO TRÉBOL
+      </text>
+      {/* ventanales */}
+      {ventanas.map((i) => (
+        <rect key={i} x={110 + i * 112} y="140" width="96" height="140" rx="4" fill="url(#fachada-vidrio)" />
+      ))}
+      <rect x="558" y="190" width="84" height="90" fill="#ffffff" opacity=".16" />
+      {/* columnas y techo */}
+      <rect x="60" y="58" width="1080" height="12" rx="6" fill="#ffffff" opacity=".18" />
+      <rect x="60" y="286" width="1080" height="6" fill="#e0b04a" opacity=".55" />
+      {/* banderines */}
+      {[40, 1150].map((x) => (
+        <g key={x} opacity=".35">
+          <rect x={x} y="40" width="4" height="252" fill="#ffffff" />
+          <rect x={x + 4} y="48" width="26" height="70" rx="3" fill="#22a052" />
+        </g>
+      ))}
+      {/* piso */}
+      <rect x="0" y="292" width="1200" height="28" fill="#ffffff" opacity=".05" />
+      {/* desvanecido para que el texto se lea */}
+      <rect x="0" y="0" width="1200" height="320" fill="url(#fachada-desvanecer)" />
+    </svg>
+  );
+}
