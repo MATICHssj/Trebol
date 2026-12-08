@@ -2,16 +2,27 @@
 
 @theme {
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --color-marca-50: #ecf8f0;
-  --color-marca-100: #d3efdd;
-  --color-marca-200: #a9dfbd;
-  --color-marca-300: #7ddc9f;
-  --color-marca-500: #23935a;
-  --color-marca-600: #18764a;
-  --color-marca-700: #125f3c;
-  --color-marca-800: #0f5132;
-  --color-marca-900: #0b3d26;
-  --color-fondo: #f5f6f3;
+  /* Azul de agencia */
+  --color-marca-50: #eef5ff;
+  --color-marca-100: #d9e8ff;
+  --color-marca-200: #b5d2ff;
+  --color-marca-300: #84b4fb;
+  --color-marca-500: #2f74e0;
+  --color-marca-600: #1f5fc8;
+  --color-marca-700: #174ea6;
+  --color-marca-800: #12408a;
+  --color-marca-900: #0d3068;
+  --color-marca-950: #0a2250;
+  /* Verde trébol */
+  --color-trebol-50: #ecf9f0;
+  --color-trebol-100: #d1f0db;
+  --color-trebol-200: #a6e1b8;
+  --color-trebol-300: #6fd394;
+  --color-trebol-500: #22a052;
+  --color-trebol-600: #178a43;
+  --color-trebol-700: #12703a;
+  --color-trebol-800: #0f5a30;
+  --color-fondo: #f3f6fb;
 }
 
 html {
@@ -38,7 +49,7 @@ body {
   @apply btn border border-red-200 bg-white text-red-700 hover:bg-red-50;
 }
 @utility btn-azul {
-  @apply btn bg-sky-700 text-white hover:bg-sky-800;
+  @apply btn bg-violet-700 text-white hover:bg-violet-800;
 }
 @utility entrada {
   @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-[15px] text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-marca-600 focus:ring-4 focus:ring-marca-100;
@@ -61,4 +72,115 @@ body {
 }
 .pt-seguro {
   padding-top: env(safe-area-inset-top);
+}
+
+/* Mapa */
+.mapa {
+  background: #e3eaf4;
+}
+.mapa .leaflet-control-attribution {
+  font-size: 10px;
+  background: rgb(255 255 255 / 0.8);
+}
+.etiqueta-municipio {
+  display: block;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font: 500 11px/1 var(--font-sans);
+  color: #8a9ab3;
+  pointer-events: none;
+}
+.pin {
+  position: relative;
+  width: 40px;
+  height: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: var(--font-sans);
+  filter: drop-shadow(0 3px 4px rgb(13 48 104 / 0.3));
+  transition: transform 0.15s;
+}
+.pin-cabeza {
+  width: 36px;
+  height: 36px;
+  border-radius: 50% 50% 50% 4px;
+  transform: rotate(-45deg);
+  display: grid;
+  place-items: center;
+  border: 2.5px solid #fff;
+  color: #fff;
+  background: #174ea6;
+}
+.pin-cabeza svg {
+  width: 22px;
+  height: 22px;
+  transform: rotate(45deg);
+}
+.pin-taller .pin-cabeza {
+  background: #ea580c;
+}
+.pin-taller .pin-cabeza svg,
+.pin-bodega .pin-cabeza svg,
+.pin-otro .pin-cabeza svg,
+.pin-nuevo .pin-cabeza svg {
+  width: 18px;
+  height: 18px;
+}
+.pin-bodega .pin-cabeza {
+  background: #475569;
+}
+.pin-otro .pin-cabeza {
+  background: #7c3aed;
+}
+.pin-nuevo .pin-cabeza {
+  background: #22a052;
+}
+.pin-sel {
+  transform: scale(1.18);
+  z-index: 10;
+}
+.pin-sel .pin-cabeza {
+  border-color: #22a052;
+  box-shadow: 0 0 0 4px rgb(34 160 82 / 0.35);
+}
+.pin-n {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #22a052;
+  color: #fff;
+  border: 2px solid #fff;
+  font: 800 11px/16px var(--font-sans);
+  text-align: center;
+}
+.pin-llegando {
+  position: absolute;
+  top: 14px;
+  right: -12px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #6d28d9;
+  color: #fff;
+  border: 2px solid #fff;
+  font: 700 10px/14px var(--font-sans);
+  font-style: normal;
+}
+.pin-nombre {
+  position: absolute;
+  top: 46px;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.92);
+  color: #0d3068;
+  font: 700 11px/16px var(--font-sans);
+}
+.mapa-lejos .pin:not(.pin-agencia):not(.pin-sel):not(.pin-nuevo) .pin-nombre,
+.mapa-muy-lejos .pin:not(.pin-sel) .pin-nombre {
+  display: none;
 }

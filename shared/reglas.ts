@@ -1,4 +1,5 @@
 // Reglas de los traslados. Las usa el servidor para decidir y la pantalla para explicar.
+import type { TipoUbicacion } from './mapas';
 import type { Permiso } from './permisos';
 
 export interface Quien {
@@ -10,6 +11,8 @@ export interface Quien {
 export interface DatosTraslado {
   to_agency_id: string;
   to_agency_name: string;
+  /** Tipo del destino: en talleres y otros lugares externos no hay personal del grupo que reciba. */
+  to_agency_kind?: TipoUbicacion;
   driver_id: string | null;
   started_by_id: string | null;
 }
@@ -18,6 +21,12 @@ export interface DatosTraslado {
 export function motivoNoConfirmar(u: Quien, t: DatosTraslado): string | null {
   const p = u.permissions;
   if (!p.includes('carros.mover')) return 'No tienes permiso para mover carros.';
+  const externo = t.to_agency_kind === 'taller' || t.to_agency_kind === 'otro';
+  if (externo) {
+    // En un taller externo nadie del grupo recibe: confirma quien lo dejó, quien registró la salida o un encargado.
+    if (t.driver_id === u.id || t.started_by_id === u.id || p.includes('carros.confirmar_todas') || p.includes('usuarios.gestionar')) return null;
+    return `La entrega en ${t.to_agency_name} la confirma quien llevó el carro, quien registró la salida o un encargado.`;
+  }
   // Doble verificación: quien entrega no confirma su propia entrega.
   if (t.driver_id === u.id && !p.includes('usuarios.gestionar')) {
     return `Tú lo llevas: la llegada la confirma quien lo recibe en ${t.to_agency_name}.`;

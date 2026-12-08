@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { useNavigate, useParams } from 'react-router';
 import { CONDICIONES, ESTADOS_CARRO, TRANSMISIONES, type CarroDetalle } from '../../shared/tipos';
 import { api } from '../api';
+import { OpcionesUbicacion } from '../componentes/Ubicaciones';
 import { Campo, Cargando, Encabezado, MensajeError } from '../componentes/ui';
 import { useAgencias } from '../datos';
 import { useSesion } from '../sesion';
@@ -134,7 +135,7 @@ export function CarroFormulario() {
 
       <Seccion titulo="Ubicación">
         <Campo
-          etiqueta={editando ? 'Agencia donde está' : '¿En qué agencia está? *'}
+          etiqueta={editando ? 'Dónde está' : '¿Dónde está? *'}
           ayuda={
             enTransito
               ? 'El carro va en camino. Confirma la llegada desde su ficha.'
@@ -145,13 +146,9 @@ export function CarroFormulario() {
         >
           <select className="entrada" required={!editando} disabled={enTransito} value={f.agency_id} onChange={cambiar('agency_id')}>
             <option value="" disabled>
-              Elegir agencia…
+              Elegir agencia o taller…
             </option>
-            {agencias.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
+            <OpcionesUbicacion lista={agencias} />
           </select>
         </Campo>
         <Campo etiqueta="Estado">

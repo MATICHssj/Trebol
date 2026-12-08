@@ -24,7 +24,9 @@ import { HORAS_DEMORA, motivoNoCancelar, motivoNoConfirmar, type DatosTraslado }
 import { ESTADOS_CARRO, type CarroDetalle as TCarro, type EstadoCarro, type Reporte } from '../../shared/tipos';
 import { api, ErrorApi, urlFoto } from '../api';
 import { Campo, Cargando, Encabezado, FotoCarro, InsigniaCondicion, InsigniaEstado, MensajeError, Modal, useConfirmar } from '../componentes/ui';
+import { IconoUbicacion, nombreTipo, OpcionesUbicacion } from '../componentes/Ubicaciones';
 import { useAgencias, useDirectorio } from '../datos';
+import { BotonesLlegar } from './Ubicaciones';
 import { useSesion } from '../sesion';
 import { fecha, hace, horasDesde, numero, precio, reducirImagen, tituloCarro, useDatos } from '../util';
 
@@ -41,8 +43,8 @@ const ICONO_EVENTO: Record<string, ReactNode> = {
 };
 
 const COLOR_EVENTO: Record<string, string> = {
-  salida: 'bg-sky-100 text-sky-700',
-  llegada: 'bg-marca-100 text-marca-700',
+  salida: 'bg-violet-100 text-violet-700',
+  llegada: 'bg-trebol-100 text-trebol-700',
   cancelado: 'bg-amber-100 text-amber-700',
   creado: 'bg-violet-100 text-violet-700',
   reporte: 'bg-orange-100 text-orange-700',
@@ -53,7 +55,9 @@ type ModalAbierto = 'salida' | 'llegada' | 'cancelar' | 'eliminar' | 'aviso' | n
 
 function datosTraslado(c: TCarro): DatosTraslado | null {
   const t = c.transito;
-  return t ? { to_agency_id: t.to_agency_id, to_agency_name: t.to_agency_name, driver_id: t.driver_id, started_by_id: t.started_by_id } : null;
+  return t
+    ? { to_agency_id: t.to_agency_id, to_agency_name: t.to_agency_name, to_agency_kind: t.to_agency_kind, driver_id: t.driver_id, started_by_id: t.started_by_id }
+    : null;
 }
 
 export function CarroDetalle() {
@@ -246,14 +250,14 @@ function TarjetaUbicacion({ carro: c, abrir }: { carro: TCarro; abrir: (m: Modal
     const noConfirmar = motivoNoConfirmar(yo, dt);
     const noCancelar = motivoNoCancelar(yo, dt);
     return (
-      <section className="overflow-hidden rounded-2xl border border-sky-200 bg-sky-50">
+      <section className="overflow-hidden rounded-2xl border border-violet-200 bg-violet-50">
         <div className="p-4">
-          <div className="flex items-center gap-2 text-xs font-bold tracking-wider text-sky-700 uppercase">
+          <div className="flex items-center gap-2 text-xs font-bold tracking-wider text-violet-700 uppercase">
             <Truck className="size-4" /> En camino
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-2 text-lg font-bold text-slate-900">
             <span className="text-slate-500">{t.from_agency_name ?? '—'}</span>
-            <ArrowRight className="size-5 text-sky-600" />
+            <ArrowRight className="size-5 text-violet-600" />
             <span>{t.to_agency_name}</span>
           </div>
           <dl className="mt-2 grid gap-1 text-sm text-slate-700 sm:grid-cols-2">
@@ -273,6 +277,11 @@ function TarjetaUbicacion({ carro: c, abrir }: { carro: TCarro; abrir: (m: Modal
             </div>
           </dl>
           {t.notes && <p className="mt-1 text-sm text-slate-600">“{t.notes}”</p>}
+          {t.to_agency_lat !== null && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              <BotonesLlegar lugar={{ lat: t.to_agency_lat, lng: t.to_agency_lng }} chico />
+            </div>
+          )}
           {tarde && (
             <p className="mt-2 rounded-lg bg-amber-100 px-2.5 py-1.5 text-xs font-medium text-amber-900">
               Lleva más de {HORAS_DEMORA} horas en camino. Confirmen si ya llegó o avisen dónde está.
@@ -280,7 +289,7 @@ function TarjetaUbicacion({ carro: c, abrir }: { carro: TCarro; abrir: (m: Modal
           )}
         </div>
         {puede('carros.mover') && (
-          <div className="space-y-2 border-t border-sky-200 bg-white/60 p-3">
+          <div className="space-y-2 border-t border-violet-200 bg-white/60 p-3">
             <div className="flex gap-2">
               {!noConfirmar && (
                 <button className="btn-primario flex-1" onClick={() => abrir('llegada')}>
@@ -303,21 +312,27 @@ function TarjetaUbicacion({ carro: c, abrir }: { carro: TCarro; abrir: (m: Modal
       </section>
     );
   }
+  const taller = c.agency_kind === 'taller';
   return (
-    <section className="overflow-hidden rounded-2xl border border-marca-200 bg-marca-50">
+    <section className={`overflow-hidden rounded-2xl border ${taller ? 'border-orange-200 bg-orange-50' : 'border-trebol-200 bg-trebol-50'}`}>
       <div className="flex items-center gap-3 p-4">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-marca-700 ring-1 ring-marca-200">
-          <MapPin className="size-5" />
+        <span className={`grid size-11 shrink-0 place-items-center rounded-xl bg-white ring-1 ${taller ? 'text-orange-700 ring-orange-200' : 'text-trebol-700 ring-trebol-200'}`}>
+          <IconoUbicacion tipo={c.agency_kind} className="size-6" />
         </span>
         <div className="min-w-0">
-          <div className="text-xs font-bold tracking-wider text-marca-700 uppercase">Está en</div>
+          <div className={`text-xs font-bold tracking-wider uppercase ${taller ? 'text-orange-700' : 'text-trebol-700'}`}>Está en {c.agency_kind && c.agency_kind !== 'agencia' ? `· ${nombreTipo(c.agency_kind)}` : ''}</div>
           <div className="truncate text-lg font-bold text-slate-900">{c.agency_name ?? 'Sin agencia'}</div>
         </div>
       </div>
+      {c.agency_lat !== null && (
+        <div className="flex flex-wrap gap-2 px-4 pb-3">
+          <BotonesLlegar lugar={{ lat: c.agency_lat, lng: c.agency_lng }} chico />
+        </div>
+      )}
       {puede('carros.mover') && (
-        <div className="border-t border-marca-200 bg-white/60 p-3">
+        <div className={`border-t bg-white/60 p-3 ${taller ? 'border-orange-200' : 'border-trebol-200'}`}>
           <button className="btn-azul w-full" onClick={() => abrir('salida')}>
-            <Truck className="size-4" /> Registrar salida a otra agencia
+            <Truck className="size-4" /> Registrar salida a otro lugar
           </button>
         </div>
       )}
@@ -557,9 +572,18 @@ function CambioEstado({ carro, alCambiar }: { carro: TCarro; alCambiar: () => vo
 
 function ModalSalida({ carro, abierto, cerrar, hecho, refrescar }: { carro: TCarro; abierto: boolean; cerrar: () => void; hecho: () => void; refrescar: () => void }) {
   const { yo } = useSesion();
-  const agencias = useAgencias().filter((a) => a.id !== carro.agency_id);
+  const agencias = useAgencias();
   const personas = useDirectorio();
   const [destino, setDestino] = useState('');
+  const [cambiarEstado, setCambiarEstado] = useState(true);
+  const lugarDestino = agencias.find((a) => a.id === destino);
+  // Al mandarlo a un taller se sugiere "En taller"; al regresar de un taller a una agencia, "Disponible".
+  const estadoSugerido =
+    lugarDestino?.kind === 'taller' && carro.status !== 'taller'
+      ? 'taller'
+      : carro.agency_kind === 'taller' && lugarDestino && lugarDestino.kind !== 'taller' && carro.status === 'taller'
+        ? 'disponible'
+        : null;
   const [chofer, setChofer] = useState<string>('yo');
   const [otro, setOtro] = useState('');
   const [notas, setNotas] = useState('');
@@ -578,6 +602,7 @@ function ModalSalida({ carro, abierto, cerrar, hecho, refrescar }: { carro: TCar
           driver_id: chofer === 'yo' ? yo?.id : chofer === 'otro' ? null : chofer,
           driver_name: chofer === 'otro' ? otro : null,
           notes: notas,
+          estado: estadoSugerido && cambiarEstado ? estadoSugerido : null,
         },
       });
       setDestino('');
@@ -596,20 +621,35 @@ function ModalSalida({ carro, abierto, cerrar, hecho, refrescar }: { carro: TCar
       <form onSubmit={enviar} className="space-y-4">
         <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">
           <b className="text-slate-900">{tituloCarro(carro)}</b> sale de <b className="text-slate-900">{carro.agency_name ?? '—'}</b>. Quedará «en camino»
-          hasta que alguien de la agencia que lo recibe confirme que llegó.
+          hasta que{' '}
+          {lugarDestino?.kind === 'taller' || lugarDestino?.kind === 'otro'
+            ? 'quien lo lleve confirme que lo dejó (en un taller externo no hay personal del grupo).'
+            : 'alguien del lugar que lo recibe confirme que llegó.'}
         </p>
-        <Campo etiqueta="¿A qué agencia va?">
+        <Campo etiqueta="¿A dónde va?">
           <select className="entrada" required value={destino} onChange={(e) => setDestino(e.target.value)}>
             <option value="" disabled>
-              Elegir agencia…
+              Elegir agencia o taller…
             </option>
-            {agencias.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
+            <OpcionesUbicacion lista={agencias} excluir={carro.agency_id} />
           </select>
         </Campo>
+        {estadoSugerido && (
+          <label className="flex items-start gap-3 rounded-xl bg-orange-50 p-3 text-sm text-slate-800 ring-1 ring-orange-200">
+            <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-orange-600" checked={cambiarEstado} onChange={(e) => setCambiarEstado(e.target.checked)} />
+            <span>
+              {estadoSugerido === 'taller' ? (
+                <>
+                  Marcarlo como <b>«En taller»</b> (va a {lugarDestino?.name})
+                </>
+              ) : (
+                <>
+                  Regresa del taller: marcarlo como <b>«Disponible»</b>
+                </>
+              )}
+            </span>
+          </label>
+        )}
         <Campo etiqueta="¿Quién se lo lleva?" ayuda="Una persona solo puede llevar un carro a la vez. Si van varios en grúa, elige «Otra persona» y escribe «Grúa».">
           <select className="entrada" value={chofer} onChange={(e) => setChofer(e.target.value)}>
             <option value="yo">Yo ({yo?.name})</option>

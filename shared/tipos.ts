@@ -1,3 +1,4 @@
+import type { TipoUbicacion } from './mapas';
 import type { Permiso } from './permisos';
 
 export type EstadoCarro = 'disponible' | 'apartado' | 'vendido' | 'taller';
@@ -22,9 +23,19 @@ export const TRANSMISIONES = ['Automática', 'Manual', 'CVT'];
 export interface Agencia {
   id: string;
   name: string;
+  kind: TipoUbicacion;
   address: string | null;
   phone: string | null;
+  notes: string | null;
+  lat: number | null;
+  lng: number | null;
+  maps_url: string | null;
   active: number;
+  /** Carros que están ahí ahora (sin vendidos ni en camino) */
+  carros?: number;
+  disponibles?: number;
+  en_taller?: number;
+  llegando?: number;
 }
 
 export interface Usuario {
@@ -44,6 +55,9 @@ export interface Transito {
   id: string;
   to_agency_id: string;
   to_agency_name: string;
+  to_agency_kind: TipoUbicacion;
+  to_agency_lat: number | null;
+  to_agency_lng: number | null;
   from_agency_name: string | null;
   driver_id: string | null;
   driver_name: string | null;
@@ -71,6 +85,9 @@ export interface Carro {
   notes: string | null;
   agency_id: string | null;
   agency_name: string | null;
+  agency_kind: TipoUbicacion | null;
+  agency_lat: number | null;
+  agency_lng: number | null;
   cover_photo_id: string | null;
   created_at: string;
   updated_at: string;
@@ -141,6 +158,9 @@ export interface Resumen {
   por_agencia: {
     id: string;
     name: string;
+    kind: TipoUbicacion;
+    lat: number | null;
+    lng: number | null;
     total: number;
     disponible: number;
     apartado: number;

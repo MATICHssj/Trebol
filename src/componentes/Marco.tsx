@@ -1,40 +1,16 @@
-import { Building2, Download, LayoutDashboard, LogOut, Menu, Plus, Route, ScanLine, Search, User, Users } from 'lucide-react';
+import { Download, LayoutDashboard, LogOut, Map as IconoMapa, Menu, Plus, Route, ScanLine, Search, User, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { DEMO, servidorDemo } from '../modo';
-import { useConfirmar } from './ui';
 import { useSesion } from '../sesion';
+import { HojasTrebol, Logo } from './Marca';
+import { useConfirmar } from './ui';
 
-function Trebol({ className }: { className: string }) {
-  return (
-    <svg viewBox="0 0 64 64" className={className} aria-hidden>
-      <rect width="64" height="64" rx="14" fill="#0f5132" />
-      <g fill="#7ddc9f">
-        <circle cx="25" cy="22" r="9" />
-        <circle cx="39" cy="22" r="9" />
-        <circle cx="25" cy="36" r="9" />
-        <circle cx="39" cy="36" r="9" />
-      </g>
-      <path d="M32 40 C33 47 36 52 41 55" stroke="#7ddc9f" strokeWidth="4" fill="none" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-export function Logo({ chico }: { chico?: boolean }) {
-  return (
-    <div className="flex items-center gap-2.5">
-      <Trebol className={chico ? 'size-8' : 'size-10'} />
-      <div className="leading-tight">
-        <div className={`font-extrabold tracking-tight text-marca-900 ${chico ? 'text-base' : 'text-lg'}`}>Trébol</div>
-        <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500">Inventario de carros</div>
-      </div>
-    </div>
-  );
-}
+export { Logo };
 
 function Insignia({ n }: { n: number }) {
   if (!n) return null;
-  return <span className="ml-auto rounded-full bg-red-600 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white">{n}</span>;
+  return <span className="ml-auto rounded-full bg-red-500 px-1.5 py-0.5 text-[11px] leading-none font-bold text-white">{n}</span>;
 }
 
 function EnlaceLateral({ a, icono, children, extra }: { a: string; icono: ReactNode; children: ReactNode; extra?: ReactNode }) {
@@ -44,7 +20,7 @@ function EnlaceLateral({ a, icono, children, extra }: { a: string; icono: ReactN
       end={a === '/'}
       className={({ isActive }) =>
         `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-          isActive ? 'bg-marca-800 text-white' : 'text-slate-700 hover:bg-slate-200/60'
+          isActive ? 'bg-white text-marca-900 shadow-sm' : 'text-white/80 hover:bg-white/10 hover:text-white'
         }`
       }
     >
@@ -89,9 +65,9 @@ function BarraDemo() {
     navegar('/');
   }
   return (
-    <div className="no-imprimir flex flex-wrap items-center gap-x-3 gap-y-1 bg-marca-900 px-4 py-2 text-[13px] text-white md:px-8">
+    <div className="no-imprimir flex flex-wrap items-center gap-x-3 gap-y-1 bg-marca-950 px-4 py-2 text-[13px] text-white md:px-8">
       {dialogo}
-      <span className="font-semibold">Demostración</span>
+      <span className="rounded bg-trebol-500 px-1.5 py-0.5 text-[11px] font-bold">DEMO</span>
       <span className="text-white/75">
         Entraste como <b className="text-white">{yo?.name}</b>
       </span>
@@ -116,11 +92,14 @@ export function Marco() {
   return (
     <div className="min-h-dvh md:flex">
       {/* Barra lateral (computadora) */}
-      <aside className="no-imprimir sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-slate-200 bg-white/70 p-4 md:flex">
+      <aside className="no-imprimir sticky top-0 hidden h-dvh w-64 shrink-0 flex-col overflow-hidden bg-marca-900 p-4 md:flex">
+        <svg viewBox="-50 -50 100 100" className="pointer-events-none absolute -right-16 -bottom-14 size-64 opacity-[0.07]" aria-hidden>
+          <HojasTrebol color="#fff" />
+        </svg>
         <div className="mb-6 px-1">
-          <Logo />
+          <Logo claro />
         </div>
-        <nav className="flex flex-col gap-1">
+        <nav className="relative flex flex-col gap-1">
           <EnlaceLateral a="/" icono={<Search className="size-[18px]" />}>
             Buscar carros
           </EnlaceLateral>
@@ -132,21 +111,21 @@ export function Marco() {
           <EnlaceLateral a="/escanear" icono={<ScanLine className="size-[18px]" />}>
             Escanear QR
           </EnlaceLateral>
+          <EnlaceLateral a="/ubicaciones" icono={<IconoMapa className="size-[18px]" />}>
+            Agencias y talleres
+          </EnlaceLateral>
           <EnlaceLateral a="/movimientos" icono={<Route className="size-[18px]" />}>
             Movimientos
           </EnlaceLateral>
           <EnlaceLateral a="/resumen" icono={<LayoutDashboard className="size-[18px]" />}>
             Resumen
           </EnlaceLateral>
-          <div className="my-3 border-t border-slate-200" />
+          <div className="my-3 border-t border-white/15" />
           {puede('usuarios.gestionar') && (
             <EnlaceLateral a="/usuarios" icono={<Users className="size-[18px]" />} extra={<Insignia n={pendientes} />}>
               Usuarios y permisos
             </EnlaceLateral>
           )}
-          <EnlaceLateral a="/agencias" icono={<Building2 className="size-[18px]" />}>
-            Agencias
-          </EnlaceLateral>
           <EnlaceLateral a="/instalar" icono={<Download className="size-[18px]" />}>
             Instalar la app
           </EnlaceLateral>
@@ -154,10 +133,10 @@ export function Marco() {
             Mi cuenta
           </EnlaceLateral>
         </nav>
-        <div className="mt-auto rounded-xl bg-slate-100 p-3">
-          <div className="truncate text-sm font-semibold text-slate-800">{yo?.name}</div>
-          <div className="truncate text-xs text-slate-500">{yo?.agency_name ?? 'Sin agencia asignada'}</div>
-          <button onClick={salir} className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-red-700">
+        <div className="relative mt-auto rounded-xl bg-white/10 p-3 text-white">
+          <div className="truncate text-sm font-semibold">{yo?.name}</div>
+          <div className="truncate text-xs text-white/70">{yo?.agency_name ?? 'Sin agencia asignada'}</div>
+          <button onClick={salir} className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-white/80 hover:text-white">
             <LogOut className="size-3.5" /> Cerrar sesión
           </button>
         </div>
@@ -167,10 +146,10 @@ export function Marco() {
         {DEMO && <BarraDemo />}
         {/* Encabezado (celular) */}
         {!enImpresion && (
-          <header className="no-imprimir pt-seguro sticky top-0 z-30 border-b border-slate-200/70 bg-fondo/90 backdrop-blur md:hidden">
+          <header className="no-imprimir pt-seguro sticky top-0 z-30 bg-marca-800 md:hidden">
             <div className="flex h-14 items-center justify-between px-4">
-              <Logo chico />
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">{DEMO ? 'Demo' : 'Prueba'}</span>
+              <Logo chico claro />
+              {!DEMO && <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white uppercase">Prueba</span>}
             </div>
           </header>
         )}
@@ -184,8 +163,8 @@ export function Marco() {
           <Pestana a="/" icono={<Search className="size-5" />}>
             Buscar
           </Pestana>
-          <Pestana a="/escanear" icono={<ScanLine className="size-5" />}>
-            Escanear
+          <Pestana a="/ubicaciones" icono={<IconoMapa className="size-5" />}>
+            Mapa
           </Pestana>
           <Pestana a="/movimientos" icono={<Route className="size-5" />}>
             Movimientos

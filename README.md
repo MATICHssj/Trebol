@@ -2,7 +2,10 @@
 
 App para saber **dónde está cada carro**, **quién lo movió** y **en qué estado está**, en un grupo de agencias de seminuevos.
 
-- **Buscador**: por marca, modelo, color, año, placas, VIN, número de inventario o notas. Filtros por agencia, «en camino» y estado.
+- **Mapa de agencias y talleres**: cada lugar del grupo (agencias, talleres, bodegas u otros) en el mapa, con cuántos carros tiene, cuántos van llegando y botones de «Cómo llegar» (Google Maps y Waze).
+- **Registrar lugares desde Maps**: se pega el enlace de Google Maps (también los cortos `maps.app.goo.gl`), se busca la dirección, se usa la ubicación actual o se toca el mapa.
+- **Talleres**: al mandar un carro a un taller se puede marcar «En taller» en el mismo paso; al regresar, «Disponible».
+- **Buscador**: por marca, modelo, color, año, placas, VIN, número de inventario o notas. Filtros por lugar, «en camino», estado y nuevo/seminuevo.
 - **Nuevos y seminuevos**: cada carro dice si es nuevo o seminuevo, y se filtra por eso.
 - **Traslados**: «Registrar salida» deja el carro *en camino* (de dónde a dónde, quién lo lleva y quién lo registró) hasta que alguien de la agencia que lo recibe **confirma la llegada**.
 - **Bitácora de movimientos**: todos los traslados con filtros por agencia, persona, estado y fechas: quién lo llevó, quién registró la salida, quién lo recibió y cuánto tardó.
@@ -24,7 +27,7 @@ Cuando varias personas registran cosas del mismo carro, la app no adivina ni dej
 | --- | --- |
 | Dos personas registran la salida del mismo carro al mismo tiempo | Solo puede haber **un traslado abierto por carro** (regla en la base de datos). La segunda ve quién se adelantó. |
 | Alguien registra que X se lleva un carro, pero X ya aparece llevando otro | **Una persona no puede llevar dos carros a la vez.** Se rechaza y se dice cuál lleva y quién lo registró. Para varios en grúa se usa un nombre libre («Grúa»). |
-| Quien lleva el carro quiere confirmar su propia llegada | **Doble verificación**: la llegada la confirma quien lo recibe en la agencia destino (o alguien con permiso «Confirmar llegadas en cualquier agencia»). |
+| Quien lleva el carro quiere confirmar su propia llegada | **Doble verificación**: la llegada la confirma quien lo recibe en la agencia destino (o alguien con permiso «Confirmar llegadas en cualquier agencia»). En talleres externos, donde no hay personal del grupo, confirma quien lo dejó. |
 | Dos personas confirman (o cancelan) el mismo traslado | Un traslado cerrado **ya no se puede modificar** (regla en la base de datos). La segunda ve quién lo cerró. |
 | Alguien registra con la pantalla desactualizada | Se compara con lo que esa persona vio; si cambió, se le avisa en lugar de guardar. |
 | Cancelar un traslado | Solo quien lo registró, quien lo lleva o un administrador. |
@@ -38,6 +41,7 @@ Todo queda en el historial del carro y en la bitácora.
 | Parte | Tecnología |
 | --- | --- |
 | Interfaz | React + Vite + Tailwind, PWA (`src/`) |
+| Mapas | Leaflet con OpenStreetMap; búsqueda de direcciones con Nominatim. En la demo, mapa base propio de alcaldías y municipios (CONABIO/INEGI, `scripts/mapa-base.mjs`) |
 | API | Cloudflare Worker con Hono (`worker/`) |
 | Base de datos | Cloudflare D1, que es SQLite (`migrations/`); las fotos también se guardan ahí |
 | Tipos compartidos | `shared/` (permisos, tipos, normalización de texto) |

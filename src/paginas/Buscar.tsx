@@ -1,7 +1,8 @@
-import { CarFront, CircleAlert, Plus, Search, X } from 'lucide-react';
+import { CarFront, CircleAlert, Plus, ScanLine, Search, X } from 'lucide-react';
 import { useSearchParams, Link } from 'react-router';
 import type { Carro } from '../../shared/tipos';
 import { api } from '../api';
+import { OpcionesUbicacion } from '../componentes/Ubicaciones';
 import { Cargando, FotoCarro, InsigniaCondicion, InsigniaEstado, MensajeError, Ubicacion, Vacio } from '../componentes/ui';
 import { useAgencias } from '../datos';
 import { useSesion } from '../sesion';
@@ -22,7 +23,7 @@ export function TarjetaCarro({ carro }: { carro: Carro }) {
     <Link
       to={`/carros/${carro.id}`}
       className={`tarjeta flex gap-3 overflow-hidden p-2.5 transition hover:border-slate-300 hover:shadow-md ${
-        carro.reportes_abiertos > 0 ? 'border-orange-200 bg-orange-50/40' : carro.transito ? 'border-sky-200 bg-sky-50/40' : ''
+        carro.reportes_abiertos > 0 ? 'border-orange-200 bg-orange-50/40' : carro.transito ? 'border-violet-200 bg-violet-50/40' : ''
       }`}
     >
       <div className="relative shrink-0">
@@ -104,21 +105,22 @@ export function Buscar() {
           <input
             type="search"
             inputMode="search"
-            className="entrada h-12 pr-10 pl-11 text-base shadow-sm"
+            className="entrada h-12 pr-20 pl-11 text-base shadow-sm"
             placeholder="Ej. versa rojo, ABC-123, 2021…"
             value={q}
             onChange={(e) => poner('q', e.target.value)}
             aria-label="Buscar carros"
           />
-          {q && (
-            <button
-              className="absolute top-1/2 right-2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-slate-400 hover:bg-slate-100"
-              onClick={() => poner('q', '')}
-              aria-label="Borrar búsqueda"
-            >
-              <X className="size-4" />
-            </button>
-          )}
+          <div className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5">
+            {q && (
+              <button className="grid size-9 place-items-center rounded-full text-slate-400 hover:bg-slate-100" onClick={() => poner('q', '')} aria-label="Borrar búsqueda">
+                <X className="size-4" />
+              </button>
+            )}
+            <Link to="/escanear" className="grid size-9 place-items-center rounded-lg bg-marca-50 text-marca-700 hover:bg-marca-100" aria-label="Escanear código QR" title="Escanear código QR">
+              <ScanLine className="size-5" />
+            </Link>
+          </div>
         </div>
         <div className="mt-2.5 flex flex-wrap gap-2 md:flex-nowrap">
           <select
@@ -127,14 +129,10 @@ export function Buscar() {
             onChange={(e) => poner('agencia', e.target.value)}
             aria-label="Filtrar por ubicación"
           >
-            <option value="">Todas las agencias</option>
+            <option value="">Todos los lugares</option>
             <option value="transito">En camino</option>
             <option value="revisar">Ubicación en duda</option>
-            {agencias.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
+            <OpcionesUbicacion lista={agencias} />
           </select>
           <select
             className="entrada h-9 min-w-0 flex-1 py-0 pr-8 text-sm md:w-auto md:flex-none"

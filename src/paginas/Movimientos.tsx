@@ -32,8 +32,8 @@ function duracion(desde: string, hasta: string): string {
 }
 
 const ESTILO: Record<EstadoTraslado, { clase: string; icono: ReactNode; nombre: string }> = {
-  transito: { clase: 'bg-sky-100 text-sky-800', icono: <Truck className="size-3.5" />, nombre: 'En camino' },
-  entregado: { clase: 'bg-marca-100 text-marca-800', icono: <Check className="size-3.5" />, nombre: 'Entregado' },
+  transito: { clase: 'bg-violet-100 text-violet-800', icono: <Truck className="size-3.5" />, nombre: 'En camino' },
+  entregado: { clase: 'bg-trebol-100 text-trebol-800', icono: <Check className="size-3.5" />, nombre: 'Entregado' },
   cancelado: { clase: 'bg-slate-200 text-slate-700', icono: <Undo2 className="size-3.5" />, nombre: 'Cancelado' },
 };
 
@@ -78,7 +78,7 @@ function Fila({ m }: { m: Movimiento }) {
           </div>
         )}
         {m.status === 'transito' && (
-          <div className={`flex items-center gap-1 sm:col-span-2 ${demorado ? 'font-semibold text-amber-800' : 'text-sky-800'}`}>
+          <div className={`flex items-center gap-1 sm:col-span-2 ${demorado ? 'font-semibold text-amber-800' : 'text-violet-800'}`}>
             <Clock className="size-3.5" /> Salió {hace(m.started_at)} y nadie ha confirmado que llegó
           </div>
         )}

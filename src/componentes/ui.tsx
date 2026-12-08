@@ -1,4 +1,4 @@
-import { ArrowLeft, CircleAlert, LoaderCircle, MapPin, Truck, X } from 'lucide-react';
+import { ArrowLeft, CircleAlert, LoaderCircle, MapPin, Truck, Wrench, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import type { Carro, EstadoCarro } from '../../shared/tipos';
@@ -90,7 +90,7 @@ export function Modal({ titulo, abierto, cerrar, children }: { titulo: string; a
 }
 
 const ESTILO_ESTADO: Record<EstadoCarro, string> = {
-  disponible: 'bg-marca-50 text-marca-700 ring-marca-200',
+  disponible: 'bg-trebol-50 text-trebol-700 ring-trebol-200',
   apartado: 'bg-amber-50 text-amber-800 ring-amber-200',
   vendido: 'bg-slate-100 text-slate-600 ring-slate-200',
   taller: 'bg-orange-50 text-orange-800 ring-orange-200',
@@ -108,15 +108,16 @@ export function InsigniaEstado({ estado, grande }: { estado: EstadoCarro; grande
 export function Ubicacion({ carro }: { carro: Carro }) {
   if (carro.transito) {
     return (
-      <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium text-sky-800">
+      <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium text-violet-800">
         <Truck className="size-4 shrink-0" />
         <span className="truncate">Hacia {carro.transito.to_agency_name}</span>
       </span>
     );
   }
+  const taller = carro.agency_kind === 'taller';
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium text-slate-700">
-      <MapPin className="size-4 shrink-0 text-marca-600" />
+    <span className={`inline-flex min-w-0 items-center gap-1.5 text-sm font-medium ${taller ? 'text-orange-800' : 'text-slate-700'}`}>
+      {taller ? <Wrench className="size-4 shrink-0" /> : <MapPin className="size-4 shrink-0 text-marca-600" />}
       <span className="truncate">{carro.agency_name ?? 'Sin agencia'}</span>
     </span>
   );
@@ -188,7 +189,7 @@ export function useConfirmar() {
 }
 
 const ESTILO_CONDICION = {
-  nuevo: 'bg-sky-600 text-white',
+  nuevo: 'bg-marca-700 text-white',
   seminuevo: 'bg-slate-700 text-white',
 };
 

@@ -21,7 +21,7 @@ export default defineConfig(({ mode }) => (mode === 'demo' ? demo : {
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Trébol · Inventario de carros',
+        name: 'Grupo Trébol · Inventario',
         short_name: 'Trébol',
         description: 'Dónde está cada carro, quién lo movió y en qué estado está.',
         lang: 'es-MX',
@@ -29,8 +29,8 @@ export default defineConfig(({ mode }) => (mode === 'demo' ? demo : {
         scope: '/',
         display: 'standalone',
         orientation: 'any',
-        background_color: '#f6f7f5',
-        theme_color: '#0f5132',
+        background_color: '#f3f6fb',
+        theme_color: '#12408a',
         icons: [
           { src: '/icono-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icono-512.png', sizes: '512x512', type: 'image/png' },

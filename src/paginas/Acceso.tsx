@@ -2,7 +2,7 @@ import { CircleCheck, LoaderCircle } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { api } from '../api';
-import { Logo } from '../componentes/Marco';
+import { IlustracionAgencia, Logo } from '../componentes/Marca';
 import { Campo, MensajeError } from '../componentes/ui';
 import { USUARIOS_DEMO } from '../../shared/demo';
 import { DEMO, PASSWORD_DEMO } from '../modo';
@@ -10,11 +10,14 @@ import { useSesion } from '../sesion';
 
 function Pantalla({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-[radial-gradient(ellipse_at_top,_#d3efdd_0%,_#f5f6f3_55%)] px-4 py-10">
-      <div className="mb-8">
-        <Logo />
+    <div className="flex min-h-dvh flex-col items-center bg-fondo pb-10">
+      <div className="pt-seguro w-full bg-marca-700">
+        <div className="mx-auto flex max-w-xl flex-col items-center px-4 pt-6">
+          <Logo claro />
+          <IlustracionAgencia className="mt-5 w-full max-w-md" />
+        </div>
       </div>
-      <div className="tarjeta w-full max-w-sm p-6 shadow-lg shadow-marca-900/5">{children}</div>
+      <div className="tarjeta relative mt-4 w-[calc(100%-2rem)] max-w-sm p-6 shadow-xl shadow-marca-900/10">{children}</div>
       <p className="mt-6 max-w-xs text-center text-xs text-slate-500">
         {DEMO ? 'Demostración: los datos son de ejemplo y se guardan solo en este navegador.' : 'Versión de prueba con datos de ejemplo.'}
       </p>

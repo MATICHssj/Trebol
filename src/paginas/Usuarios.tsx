@@ -162,7 +162,7 @@ function Lista({ titulo, usuarios, editar, yoId }: { titulo: string; usuarios: U
 }
 
 function ModalPermisos({ usuario, aprobando, cerrar, hecho }: { usuario: Usuario; aprobando: boolean; cerrar: () => void; hecho: () => void }) {
-  const agencias = useAgencias();
+  const agencias = useAgencias().filter((a) => a.kind === 'agencia' || a.kind === 'bodega');
   const [permisos, setPermisos] = useState<Permiso[]>(usuario.permissions);
   const [status, setStatus] = useState<EstadoUsuario>(usuario.status);
   const [agencia, setAgencia] = useState(usuario.agency_id ?? '');

@@ -4,7 +4,6 @@ import { BrowserRouter, MemoryRouter, Navigate, Route, Routes, useParams } from 
 import { Marco } from './componentes/Marco';
 import { Cargando } from './componentes/ui';
 import './index.css';
-import { Agencias } from './paginas/Agencias';
 import { Buscar } from './paginas/Buscar';
 import { CarroDetalle } from './paginas/CarroDetalle';
 import { CarroFormulario } from './paginas/CarroFormulario';
@@ -13,6 +12,8 @@ import { Entrar, Registro } from './paginas/Acceso';
 import { Instalar } from './paginas/Instalar';
 import { Mas } from './paginas/Mas';
 import { Movimientos } from './paginas/Movimientos';
+import { UbicacionFormulario } from './paginas/UbicacionFormulario';
+import { Ubicaciones } from './paginas/Ubicaciones';
 import { Resumen } from './paginas/Resumen';
 import { Usuarios } from './paginas/Usuarios';
 import { DEMO, ponerServidorDemo } from './modo';
@@ -54,7 +55,10 @@ function Aplicacion() {
         <Route path="movimientos" element={<Movimientos />} />
         <Route path="resumen" element={<Resumen />} />
         <Route path="usuarios" element={<Usuarios />} />
-        <Route path="agencias" element={<Agencias />} />
+        <Route path="ubicaciones" element={<Ubicaciones />} />
+        <Route path="ubicaciones/nueva" element={<UbicacionFormulario />} />
+        <Route path="ubicaciones/:id/editar" element={<UbicacionFormulario />} />
+        <Route path="agencias" element={<Navigate to="/ubicaciones" replace />} />
         <Route path="cuenta" element={<Cuenta />} />
         <Route path="instalar" element={<Instalar />} />
         <Route path="mas" element={<Mas />} />

@@ -21,9 +21,11 @@ const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp'];
 export const SELECT_CARRO = `
   SELECT c.id, c.stock_number, c.vin, c.plates, c.brand, c.model, c.version, c.year, c.color,
          c.mileage, c.transmission, c.price, c.status, c.condition, c.notes, c.agency_id, a.name AS agency_name,
+         a.kind AS agency_kind, a.lat AS agency_lat, a.lng AS agency_lng,
          c.cover_photo_id, c.created_at, c.updated_at, c.created_by,
          (SELECT COUNT(*) FROM reports r WHERE r.car_id = c.id AND r.status = 'abierto') AS reportes_abiertos,
          m.id AS t_id, m.to_agency_id AS t_to_agency_id, ta.name AS t_to_agency_name,
+         ta.kind AS t_to_agency_kind, ta.lat AS t_to_agency_lat, ta.lng AS t_to_agency_lng,
          fa.name AS t_from_agency_name, m.driver_id AS t_driver_id,
          COALESCE(du.name, m.driver_name) AS t_driver_name, m.started_at AS t_started_at,
          m.started_by AS t_started_by_id, su.name AS t_started_by_name, m.notes AS t_notes
@@ -40,6 +42,9 @@ type FilaCarro = Omit<Carro, 'transito'> & {
   t_id: string | null;
   t_to_agency_id: string;
   t_to_agency_name: string;
+  t_to_agency_kind: Carro['agency_kind'] & string;
+  t_to_agency_lat: number | null;
+  t_to_agency_lng: number | null;
   t_from_agency_name: string | null;
   t_driver_id: string | null;
   t_driver_name: string | null;
@@ -54,6 +59,9 @@ export function aCarro(f: FilaCarro): Carro {
     t_id,
     t_to_agency_id,
     t_to_agency_name,
+    t_to_agency_kind,
+    t_to_agency_lat,
+    t_to_agency_lng,
     t_from_agency_name,
     t_driver_id,
     t_driver_name,
@@ -71,6 +79,9 @@ export function aCarro(f: FilaCarro): Carro {
           id: t_id,
           to_agency_id: t_to_agency_id,
           to_agency_name: t_to_agency_name,
+          to_agency_kind: t_to_agency_kind,
+          to_agency_lat: t_to_agency_lat,
+          to_agency_lng: t_to_agency_lng,
           from_agency_name: t_from_agency_name,
           driver_id: t_driver_id,
           driver_name: t_driver_name,
@@ -508,9 +519,20 @@ carros.post('/:id/salida', async (c) => {
   }
 
   const notas = texto(b.notes, 500);
+  const nuevoEstado = b.estado === undefined || b.estado === null || b.estado === '' ? null : estadoValido(b.estado);
+  if (nuevoEstado && nuevoEstado !== carro.status && !c.var.user.permissions.includes('carros.editar') && nuevoEstado !== 'taller' && nuevoEstado !== 'disponible') {
+    error(403, 'No tienes permiso para cambiar el estado del carro.');
+  }
   const movId = nuevoId();
   const t = ahora();
   const desde = carro.agency_name ? `de ${carro.agency_name} ` : '';
+  const cambioEstado =
+    nuevoEstado && nuevoEstado !== carro.status
+      ? [
+          c.env.DB.prepare('UPDATE cars SET status = ? WHERE id = ?').bind(nuevoEstado, id),
+          evento(c.env.DB, id, c.var.user.id, 'estado', `Cambió el estado: ${NOMBRE_ESTADO[carro.status]} → ${NOMBRE_ESTADO[nuevoEstado]}.`),
+        ]
+      : [];
   await lote(
     c.env.DB,
     [
@@ -526,6 +548,7 @@ carros.post('/:id/salida', async (c) => {
         'salida',
         `Registró la salida ${desde}hacia ${nombreDestino}. Lo lleva ${nombreChofer}.${notas ? ` Nota: ${notas}` : ''}`,
       ),
+      ...cambioEstado,
     ],
     async (tipo) => {
       if (tipo === 'chofer') error(409, `${nombreChofer} ya aparece llevando otro carro en este momento. Una persona no puede llevar dos carros a la vez.`);
@@ -546,6 +569,7 @@ async function trasladoVigente(c: { env: { DB: D1Database } }, carro: FilaCarro,
   return {
     to_agency_id: carro.t_to_agency_id,
     to_agency_name: carro.t_to_agency_name,
+    to_agency_kind: carro.t_to_agency_kind,
     driver_id: carro.t_driver_id,
     started_by_id: carro.t_started_by_id,
   };

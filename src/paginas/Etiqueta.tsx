@@ -70,7 +70,7 @@ export function Etiqueta() {
             {c.plates && <span>{c.plates}</span>}
             {c.vin && <span>VIN …{c.vin.slice(-8)}</span>}
           </div>
-          <div className="mt-2 text-[10px] font-semibold tracking-widest text-slate-400 uppercase">Trébol · Inventario</div>
+          <div className="mt-2 text-[10px] font-semibold tracking-widest text-slate-400 uppercase">Grupo Trébol · Inventario</div>
         </div>
       </div>
     </div>

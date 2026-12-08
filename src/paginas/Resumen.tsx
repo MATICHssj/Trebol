@@ -1,7 +1,8 @@
 import { ArrowRight, CircleAlert, Clock, FileSpreadsheet, LoaderCircle, Truck, UserCheck } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
-import type { Resumen as TResumen } from '../../shared/tipos';
+import { Link, useNavigate } from 'react-router';
+import type { Agencia, Resumen as TResumen } from '../../shared/tipos';
+import { IconoUbicacion, MapaUbicaciones } from '../componentes/Ubicaciones';
 import { api } from '../api';
 import { Cargando, Encabezado, MensajeError } from '../componentes/ui';
 import { useSesion } from '../sesion';
@@ -34,6 +35,7 @@ export function Resumen() {
   const { datos: r, error, cargando, recargar } = useDatos(() => api<TResumen>('/resumen'), [], 30_000);
   const [exportando, setExportando] = useState(false);
   const [errorExportar, setErrorExportar] = useState<string | null>(null);
+  const navegar = useNavigate();
 
   async function exportar() {
     setExportando(true);
@@ -62,7 +64,7 @@ export function Resumen() {
         acciones={
           puede('exportar') && (
             <button className="btn-secundario" onClick={exportar} disabled={exportando}>
-              {exportando ? <LoaderCircle className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4 text-marca-700" />}
+              {exportando ? <LoaderCircle className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4 text-trebol-700" />}
               <span className="hidden sm:inline">Exportar a Excel</span>
               <span className="sm:hidden">Excel</span>
             </button>
@@ -83,10 +85,10 @@ export function Resumen() {
 
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
         <Cifra valor={enInventario} nombre="En inventario" color="text-slate-900" a="/" />
-        <Cifra valor={r.por_estado.disponible ?? 0} nombre="Disponibles" color="text-marca-700" a="/?estado=disponible" />
+        <Cifra valor={r.por_estado.disponible ?? 0} nombre="Disponibles" color="text-trebol-700" a="/?estado=disponible" />
         <Cifra valor={r.por_estado.apartado ?? 0} nombre="Apartados" color="text-amber-700" a="/?estado=apartado" />
         <Cifra valor={r.por_estado.taller ?? 0} nombre="En taller" color="text-orange-700" a="/?estado=taller" />
-        <Cifra valor={r.en_transito} nombre="En camino" color="text-sky-700" a="/?agencia=transito&estado=todos" />
+        <Cifra valor={r.en_transito} nombre="En camino" color="text-violet-700" a="/?agencia=transito&estado=todos" />
         <Cifra valor={r.por_estado.vendido ?? 0} nombre="Vendidos" color="text-slate-500" a="/?estado=vendido" />
       </div>
 
@@ -122,13 +124,25 @@ export function Resumen() {
         </section>
       )}
 
+      <Seccion titulo="Mapa del grupo" extra={<Link to="/ubicaciones" className="text-sm font-semibold text-marca-700 hover:underline">Ver lugares →</Link>}>
+        <div className="p-2">
+          <MapaUbicaciones
+            ubicaciones={r.por_agencia.map(
+              (a) => ({ ...a, carros: a.total, disponibles: a.disponible, en_taller: a.taller, active: 1 }) as unknown as Agencia,
+            )}
+            alElegir={(id) => navegar(`/?agencia=${id}&estado=todos`)}
+            className="h-72 rounded-xl md:h-80"
+          />
+        </div>
+      </Seccion>
+
       <div className="grid gap-4 lg:grid-cols-2">
-        <Seccion titulo="Por agencia">
+        <Seccion titulo="Por lugar">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-slate-500">
-                  <th className="px-4 py-2 font-medium">Agencia</th>
+                  <th className="px-4 py-2 font-medium">Lugar</th>
                   <th className="px-2 py-2 text-right font-medium" title="Carros físicamente en la agencia (sin vendidos)">Hay</th>
                   <th className="px-2 py-2 text-right font-medium">Disp.</th>
                   <th className="px-2 py-2 text-right font-medium">Apart.</th>
@@ -140,15 +154,18 @@ export function Resumen() {
                 {r.por_agencia.map((a) => (
                   <tr key={a.id} className="hover:bg-slate-50">
                     <td className="px-4 py-2.5">
-                      <Link to={`/?agencia=${a.id}`} className="font-medium text-slate-900 hover:underline">
+                      <Link to={`/?agencia=${a.id}&estado=todos`} className="inline-flex items-center gap-1.5 font-medium text-slate-900 hover:underline">
+                        <span className={a.kind === 'taller' ? 'text-orange-600' : a.kind === 'agencia' ? 'text-marca-700' : 'text-slate-500'}>
+                          <IconoUbicacion tipo={a.kind} className="size-4" />
+                        </span>
                         {a.name}
                       </Link>
                     </td>
                     <td className="px-2 text-right font-bold tabular-nums">{a.total}</td>
-                    <td className="px-2 text-right tabular-nums text-marca-700">{a.disponible || '·'}</td>
+                    <td className="px-2 text-right tabular-nums text-trebol-700">{a.disponible || '·'}</td>
                     <td className="px-2 text-right tabular-nums text-amber-700">{a.apartado || '·'}</td>
                     <td className="px-2 text-right tabular-nums text-orange-700">{a.taller || '·'}</td>
-                    <td className="px-4 text-right tabular-nums text-sky-700">{a.llegando ? `+${a.llegando}` : '·'}</td>
+                    <td className="px-4 text-right tabular-nums text-violet-700">{a.llegando ? `+${a.llegando}` : '·'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -156,7 +173,7 @@ export function Resumen() {
           </div>
         </Seccion>
 
-        <Seccion titulo="En camino ahora" extra={<Truck className="size-4 text-sky-600" />}>
+        <Seccion titulo="En camino ahora" extra={<Truck className="size-4 text-violet-600" />}>
           {r.transitos.length === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-slate-500">Ningún carro va en camino.</p>
           ) : (
@@ -173,7 +190,7 @@ export function Resumen() {
                         </span>
                       </div>
                       <div className="mt-0.5 truncate text-sm text-slate-600">
-                        {t.from_agency_name ?? '—'} → <b className="font-semibold text-sky-800">{t.to_agency_name}</b> · {t.driver_name ?? 'sin chofer'}
+                        {t.from_agency_name ?? '—'} → <b className="font-semibold text-violet-800">{t.to_agency_name}</b> · {t.driver_name ?? 'sin chofer'}
                       </div>
                     </Link>
                   </li>

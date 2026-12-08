@@ -13,7 +13,7 @@ resumen.get('/resumen', async (c) => {
     db.prepare('SELECT status, COUNT(*) AS n FROM cars WHERE deleted_at IS NULL GROUP BY status'),
     db.prepare('SELECT COUNT(*) AS n FROM cars WHERE deleted_at IS NULL AND transit_id IS NOT NULL'),
     db.prepare(
-      `SELECT a.id, a.name,
+      `SELECT a.id, a.name, a.kind, a.lat, a.lng,
               SUM(CASE WHEN c.id IS NOT NULL AND c.status != 'vendido' THEN 1 ELSE 0 END) AS total,
               SUM(CASE WHEN c.status = 'disponible' THEN 1 ELSE 0 END) AS disponible,
               SUM(CASE WHEN c.status = 'apartado' THEN 1 ELSE 0 END) AS apartado,
@@ -24,7 +24,7 @@ resumen.get('/resumen', async (c) => {
          FROM agencies a
          LEFT JOIN cars c ON c.agency_id = a.id AND c.deleted_at IS NULL AND c.transit_id IS NULL
         WHERE a.active = 1
-        GROUP BY a.id ORDER BY a.name`,
+        GROUP BY a.id ORDER BY CASE a.kind WHEN 'agencia' THEN 0 WHEN 'bodega' THEN 1 WHEN 'taller' THEN 2 ELSE 3 END, a.name`,
     ),
     db.prepare(`${SELECT_CARRO} WHERE c.deleted_at IS NULL AND c.transit_id IS NOT NULL ORDER BY m.started_at`),
     db.prepare(

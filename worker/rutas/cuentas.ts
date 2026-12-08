@@ -22,7 +22,7 @@ async function agenciaValida(db: D1Database, id: unknown): Promise<string | null
 
 // Lista pública de agencias para el formulario de registro.
 cuentas.get('/auth/agencias', async (c) => {
-  const { results } = await c.env.DB.prepare('SELECT id, name FROM agencies WHERE active = 1 ORDER BY name').all();
+  const { results } = await c.env.DB.prepare("SELECT id, name FROM agencies WHERE active = 1 AND kind IN ('agencia', 'bodega') ORDER BY name").all();
   return c.json(results);
 });
 

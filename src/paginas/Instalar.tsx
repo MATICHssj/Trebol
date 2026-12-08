@@ -60,7 +60,7 @@ export function Instalar() {
         </p>
       )}
       {instalada ? (
-        <div className="flex items-center gap-3 rounded-2xl border border-marca-200 bg-marca-50 p-4 text-sm text-marca-900">
+        <div className="flex items-center gap-3 rounded-2xl border border-trebol-200 bg-trebol-50 p-4 text-sm text-trebol-800">
           <CircleCheck className="size-5 shrink-0" /> Ya estás usando la app instalada.
         </div>
       ) : (

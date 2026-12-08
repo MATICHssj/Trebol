@@ -1,4 +1,4 @@
-import { Building2, ChevronRight, Download, FileSpreadsheet, LoaderCircle, LogOut, Plus, User, Users } from 'lucide-react';
+import { ChevronRight, Download, FileSpreadsheet, LoaderCircle, LogOut, Map as IconoMapa, Plus, ScanLine, User, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Encabezado, MensajeError } from '../componentes/ui';
@@ -67,8 +67,11 @@ export function Mas() {
             Usuarios y permisos
           </Fila>
         )}
-        <Fila a="/agencias" icono={<Building2 className="size-[18px]" />}>
-          Agencias
+        <Fila a="/ubicaciones" icono={<IconoMapa className="size-[18px]" />}>
+          Agencias y talleres
+        </Fila>
+        <Fila a="/escanear" icono={<ScanLine className="size-[18px]" />}>
+          Escanear código QR
         </Fila>
       </div>
       {error && <MensajeError texto={error} />}
