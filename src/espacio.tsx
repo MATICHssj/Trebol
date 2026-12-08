@@ -25,8 +25,14 @@ function leer(clave: string): Partial<Apartado> {
 export function ProveedorApartado({ children }: { children: ReactNode }) {
   const { yo } = useSesion();
   const clave = `trebol.apartado.${yo?.id ?? 'nadie'}`;
-  // Por omisión, cada quien ve su propia agencia.
-  const inicial = (): Apartado => ({ agencia: yo?.agency_id ?? 'general', tipo: '', ...leer(clave) });
+  // Por omisión, cada quien ve su propia agencia (Dirección y el gerente general, todo el grupo)
+  // y su línea si es de nuevos o de seminuevos.
+  const deTodoElGrupo = yo?.role === 'director' || yo?.role === 'gerente_general';
+  const inicial = (): Apartado => ({
+    agencia: deTodoElGrupo ? 'general' : (yo?.agency_id ?? 'general'),
+    tipo: yo?.area === 'nuevo' || yo?.area === 'seminuevo' ? yo.area : '',
+    ...leer(clave),
+  });
   const [ap, setAp] = useState<Apartado>(inicial);
 
   useEffect(() => {

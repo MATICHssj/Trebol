@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { motivoNoCancelar, motivoNoConfirmar } from '../../shared/reglas';
+import { motivoNoCancelar, motivoNoConfirmar, motivoNoLinea } from '../../shared/reglas';
 import { normalizar } from '../../shared/texto';
 import { CONDICIONES, ESTADOS_CARRO, type Carro, type Condicion, type EstadoCarro } from '../../shared/tipos';
 import { exigir, requiereSesion } from '../auth';
@@ -346,10 +346,17 @@ carros.get('/:id', async (c) => {
   });
 });
 
+/** Quien es de una línea (nuevos o seminuevos) solo administra carros de esa línea. */
+function exigirLinea(c: { var: { user: { area: string | null } } }, condicion: string, accion: string) {
+  const m = motivoNoLinea(c.var.user, condicion, accion);
+  if (m) error(403, m);
+}
+
 carros.post('/', async (c) => {
   exigir(c, 'carros.agregar');
   const b = await c.req.json<Record<string, unknown>>();
   const campos = camposCarro(b);
+  exigirLinea(c, campos.condition, 'dar de alta');
   const agencyId = texto(b.agency_id, 40);
   if (!agencyId) error(400, 'Elige en qué agencia está el carro');
   const agencia = await nombreAgencia(c.env.DB, agencyId);
@@ -407,8 +414,10 @@ carros.put('/:id', async (c) => {
   exigir(c, 'carros.editar');
   const id = c.req.param('id');
   const antes = await buscarCarro(c.env.DB, id);
+  exigirLinea(c, antes.condition, 'editar');
   const b = await c.req.json<Record<string, unknown>>();
   const campos = camposCarro({ ...antes, ...b });
+  exigirLinea(c, campos.condition, 'pasar carros a');
 
   const cambios: string[] = [];
   for (const [k, v] of Object.entries(campos)) {
@@ -493,6 +502,7 @@ carros.delete('/:id', async (c) => {
   exigir(c, 'carros.eliminar');
   const id = c.req.param('id');
   const antes = await buscarCarro(c.env.DB, id);
+  exigirLinea(c, antes.condition, 'quitar');
   const b = await c.req.json<Record<string, unknown>>().catch(() => ({}) as Record<string, unknown>);
   const motivo = texto(b.motivo, 300);
   if (!motivo) error(400, 'Escribe por qué se quita el carro del inventario.');
@@ -519,6 +529,8 @@ carros.delete('/:id', async (c) => {
 carros.post('/:id/restaurar', async (c) => {
   exigir(c, 'carros.eliminar');
   const id = c.req.param('id');
+  const quitado = await c.env.DB.prepare('SELECT condition FROM cars WHERE id = ?').bind(id).first<{ condition: string }>();
+  if (quitado) exigirLinea(c, quitado.condition, 'devolver al inventario');
   const r = await c.env.DB.prepare('UPDATE cars SET deleted_at = NULL, updated_at = ? WHERE id = ? AND deleted_at IS NOT NULL').bind(ahora(), id).run();
   if (!r.meta.changes) error(404, 'Ese carro no está entre los quitados.');
   await evento(c.env.DB, id, c.var.user.id, 'restaurado', 'Devolvió el carro al inventario.').run();
@@ -908,6 +920,7 @@ carros.put('/:id/catalogo', async (c) => {
   exigir(c, 'catalogo.gestionar');
   const id = c.req.param('id');
   const antes = await buscarCarro(c.env.DB, id);
+  exigirLinea(c, antes.condition, 'publicar ni poner ofertas a');
   const b = await c.req.json<Record<string, unknown>>();
   const published = b.published === undefined ? antes.published : b.published === true || b.published === 1 ? 1 : 0;
   const salePrice = b.sale_price === undefined ? antes.sale_price : entero(b.sale_price, 'El precio de oferta', 0, 100_000_000);
@@ -947,6 +960,7 @@ carros.post('/:id/fotos', async (c) => {
   }
   const id = c.req.param('id');
   const carro = await buscarCarro(c.env.DB, id);
+  exigirLinea(c, carro.condition, 'cambiar fotos de');
   const mime = (c.req.header('Content-Type') ?? '').split(';')[0].trim();
   if (!TIPOS_FOTO.includes(mime)) error(415, 'Formato de imagen no soportado');
   const datos = await c.req.arrayBuffer();
@@ -980,6 +994,7 @@ carros.post('/:id/fotos', async (c) => {
 carros.put('/:id/portada', async (c) => {
   exigir(c, 'carros.editar');
   const id = c.req.param('id');
+  exigirLinea(c, (await buscarCarro(c.env.DB, id)).condition, 'cambiar fotos de');
   const { foto } = await c.req.json<{ foto: string }>();
   const r = await c.env.DB.prepare(
     'UPDATE cars SET cover_photo_id = ?, updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM photos WHERE id = ? AND car_id = ?)',
@@ -994,7 +1009,7 @@ carros.delete('/:id/fotos/:foto', async (c) => {
   exigir(c, 'carros.editar');
   const id = c.req.param('id');
   const foto = c.req.param('foto');
-  await buscarCarro(c.env.DB, id);
+  exigirLinea(c, (await buscarCarro(c.env.DB, id)).condition, 'cambiar fotos de');
   await c.env.DB.batch([
     c.env.DB.prepare('DELETE FROM photos WHERE id = ? AND car_id = ?').bind(foto, id),
     c.env.DB.prepare(

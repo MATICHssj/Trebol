@@ -1,7 +1,21 @@
 import { Check, History, LoaderCircle, Lock, Search, UserCheck, Users as IconoUsuarios, UserX } from 'lucide-react';
 import { useState } from 'react';
 import { PERMISOS, type Permiso } from '../../shared/permisos';
-import { nivelRol, nombreRol, rol as datosRol, ROLES, type Rol } from '../../shared/roles';
+import {
+  administraPersonal,
+  alcanceTotal,
+  esDireccion,
+  lineaFinal,
+  lineasQuePuedeAsignar,
+  nombreLinea,
+  nombreRol,
+  puedeDarPermiso,
+  rol as datosRol,
+  rolesQuePuedeAsignar,
+  ROLES,
+  type Linea,
+  type Rol,
+} from '../../shared/roles';
 import type { EstadoUsuario } from '../../shared/tipos';
 import { api } from '../api';
 import { Campo, Cargando, Encabezado, MensajeError, Modal, useConfirmar, Vacio } from '../componentes/ui';
@@ -16,6 +30,8 @@ interface Persona {
   phone: string | null;
   status: EstadoUsuario;
   role: Rol;
+  /** Línea: nuevos, seminuevos o null (las dos) */
+  area: Linea | null;
   permissions: Permiso[];
   agency_id: string | null;
   agencias: string[];
@@ -28,20 +44,36 @@ interface Persona {
   motivo_no: string | null;
 }
 
-const SOLO_DIRECCION: Permiso[] = ['usuarios.gestionar', 'usuarios.agencia', 'agencias.gestionar'];
-
 const COLOR_ROL: Record<Rol, string> = {
   director: 'bg-oro-400 text-marca-950',
+  gerente_general: 'bg-marca-950 text-oro-300',
   gerente: 'bg-marca-700 text-white',
+  gerente_nuevos: 'bg-sky-700 text-white',
+  gerente_seminuevos: 'bg-slate-700 text-white',
   valuador: 'bg-trebol-500 text-white',
   vendedor: 'bg-sky-100 text-sky-800',
   patio: 'bg-slate-200 text-slate-700',
 };
 
-export function InsigniaRol({ rol }: { rol: string }) {
+/** Puesto de la persona; si es de una sola línea (y el puesto no la trae), se agrega: «Valuador · Seminuevos». */
+export function InsigniaRol({ rol, linea }: { rol: string; linea?: string | null }) {
   const r = datosRol(rol);
-  return <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold ${COLOR_ROL[r.clave]}`}>{r.nombre}</span>;
+  const extra = r.linea === undefined && linea ? ` · ${nombreLinea(linea)}` : '';
+  return (
+    <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${COLOR_ROL[r.clave]}`}>
+      {r.nombre}
+      {extra}
+    </span>
+  );
 }
+
+// Filtros de la lista: los gerentes van juntos
+const FILTROS: { clave: string; nombre: string; es: (r: Rol) => boolean }[] = [
+  { clave: '', nombre: 'Todos', es: () => true },
+  { clave: 'director', nombre: 'Dirección', es: (r) => r === 'director' },
+  { clave: 'gerentes', nombre: 'Gerentes', es: (r) => r.startsWith('gerente') },
+  ...ROLES.filter((r) => r.nivel === 1).map((r) => ({ clave: r.clave, nombre: r.plural, es: (x: Rol) => x === r.clave })),
+];
 
 const iniciales = (n: string) =>
   n
@@ -58,10 +90,9 @@ export function Usuarios() {
   const [abierta, setAbierta] = useState<{ p: Persona; aprobar?: boolean } | null>(null);
   const [q, setQ] = useState('');
   const [filtroAg, setFiltroAg] = useState('');
-  const [filtroRol, setFiltroRol] = useState<'' | Rol>('');
-  const director = puede('usuarios.gestionar');
+  const [filtroRol, setFiltroRol] = useState('');
 
-  if (!director && !puede('usuarios.agencia')) {
+  if (!yo || !administraPersonal(yo)) {
     return (
       <>
         <Encabezado titulo="Personal" atras />
@@ -78,7 +109,7 @@ export function Usuarios() {
     (u) =>
       (!texto || u.name.toLowerCase().includes(texto) || u.email.toLowerCase().includes(texto)) &&
       (!filtroAg || u.agencias.includes(filtroAg)) &&
-      (!filtroRol || u.role === filtroRol),
+      (FILTROS.find((f) => f.clave === filtroRol) ?? FILTROS[0]).es(u.role),
   );
   const pendientes = lista.filter((u) => u.status === 'pendiente');
   const activos = lista.filter((u) => u.status === 'activo');
@@ -95,9 +126,13 @@ export function Usuarios() {
       <Encabezado
         titulo="Personal"
         subtitulo={
-          director
-            ? 'Todo el personal del grupo. Como Dirección puedes cambiar a cualquiera, incluidos los gerentes.'
-            : `Todo el personal de la app. Puedes administrar a quien esté en tus agencias (${misAgencias || 'ninguna'}) y agregar gente a ellas.`
+          esDireccion(yo)
+            ? 'Todo el personal del grupo. Como Dirección puedes cambiar a cualquiera, incluidos los gerentes generales.'
+            : alcanceTotal(yo)
+              ? `Todo el personal del grupo. Como ${nombreRol(yo.role)} administras a quien tenga un puesto más bajo que el tuyo, en cualquier agencia.`
+              : `Todo el personal de la app. Como ${nombreRol(yo.role)} administras a quien tenga un puesto más bajo que el tuyo en tus agencias (${misAgencias || 'ninguna'})${
+                  yo.area ? ` y sea de ${nombreLinea(yo.area).toLowerCase()} o de las dos líneas` : ''
+                }, y puedes agregar gente a ellas.`
         }
       />
 
@@ -116,7 +151,7 @@ export function Usuarios() {
             ))}
           </select>
           <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
-            {[{ clave: '' as const, nombre: 'Todos' }, ...ROLES].map((r) => (
+            {FILTROS.map((r) => (
               <button
                 key={r.clave}
                 onClick={() => setFiltroRol(r.clave)}
@@ -124,7 +159,7 @@ export function Usuarios() {
                   filtroRol === r.clave ? 'bg-marca-800 text-white ring-marca-800' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'
                 }`}
               >
-                {r.clave ? r.nombre.replace(' de agencia', '').replace('Asesor de ventas', 'Asesores') : r.nombre}
+                {r.nombre}
               </button>
             ))}
           </div>
@@ -225,7 +260,7 @@ function Lista({ titulo, personas, abrir, yoId, nombreAg }: { titulo: string; pe
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <span className="truncate font-semibold text-slate-900">{u.name}</span>
                 {u.id === yoId && <span className="text-xs text-slate-500">(tú)</span>}
-                <InsigniaRol rol={u.role} />
+                <InsigniaRol rol={u.role} linea={u.area} />
               </div>
               <div className="truncate text-xs text-slate-500">
                 {u.agencias.length ? u.agencias.map(nombreAg).join(', ') : 'Sin agencia'}
@@ -243,10 +278,11 @@ function Lista({ titulo, personas, abrir, yoId, nombreAg }: { titulo: string; pe
 }
 
 function ModalPersona({ persona: u, aprobando, cerrar, hecho }: { persona: Persona; aprobando: boolean; cerrar: () => void; hecho: () => void }) {
-  const { yo, puede } = useSesion();
-  const director = puede('usuarios.gestionar');
+  const { yo } = useSesion();
   const todas = useAgencias().filter((a) => a.kind === 'agencia' || a.kind === 'bodega');
   const [role, setRole] = useState<Rol>(u.role);
+  // Al aprobar, un gerente de nuevos (o de seminuevos) propone su propia línea
+  const [area, setArea] = useState<Linea | null>(lineaFinal(u.role, aprobando && yo?.area ? (yo.area as Linea) : u.area));
   const [permisos, setPermisos] = useState<Permiso[]>(aprobando ? datosRol(u.role).permisos : u.permissions);
   const [agencias, setAgencias] = useState<string[]>(u.agencias);
   const [principal, setPrincipal] = useState(u.agency_id ?? '');
@@ -257,12 +293,16 @@ function ModalPersona({ persona: u, aprobando, cerrar, hecho }: { persona: Perso
   const historial = useDatos(() => (verHistorial ? api<{ id: string; message: string; created_at: string; actor_name: string | null }[]>(`/usuarios/${u.id}/historial`) : Promise.resolve([])), [verHistorial]);
 
   const editable = u.editable;
-  const puedeDar = (p: Permiso) => director || (!!yo?.permissions.includes(p) && !SOLO_DIRECCION.includes(p));
-  const puedeTocarAgencia = (id: string) => director || !!yo?.agencias.includes(id);
-  const rolesPosibles = ROLES.filter((r) => director || nivelRol(r.clave) < nivelRol('gerente'));
+  const puedeDar = (p: Permiso) => !!yo && puedeDarPermiso(yo, p);
+  const todasLasAgencias = !!yo && alcanceTotal(yo);
+  const puedeTocarAgencia = (id: string) => todasLasAgencias || !!yo?.agencias.includes(id);
+  const rolesPosibles = yo ? rolesQuePuedeAsignar(yo) : [];
+  const lineaFija = datosRol(role).linea;
+  const lineasPosibles = editable && yo ? lineasQuePuedeAsignar(yo) : [null, 'nuevo' as const, 'seminuevo' as const];
 
   function cambiarRol(r: Rol) {
     setRole(r);
+    setArea((x) => lineaFinal(r, x));
     // Al cambiar de puesto se ponen sus permisos base (lo que no puedo dar se queda como estaba)
     const base = datosRol(r).permisos;
     setPermisos((x) => [...new Set([...x.filter((p) => !puedeDar(p)), ...base.filter(puedeDar)])]);
@@ -274,7 +314,7 @@ function ModalPersona({ persona: u, aprobando, cerrar, hecho }: { persona: Perso
     setGuardando(true);
     setError(null);
     try {
-      await api(`/usuarios/${u.id}`, { method: 'PUT', body: { role, permissions: permisos, agencias, agency_id: principal || null, status } });
+      await api(`/usuarios/${u.id}`, { method: 'PUT', body: { role, area, permissions: permisos, agencias, agency_id: principal || null, status } });
       hecho();
     } catch (e) {
       setError((e as Error).message);
@@ -286,7 +326,7 @@ function ModalPersona({ persona: u, aprobando, cerrar, hecho }: { persona: Perso
   return (
     <Modal titulo={aprobando ? `Aprobar a ${u.name}` : u.name} abierto cerrar={cerrar}>
       <div className="-mt-2 mb-4 flex flex-wrap items-center gap-2 text-sm text-slate-500">
-        {u.email} <InsigniaRol rol={u.role} />
+        {u.email} <InsigniaRol rol={u.role} linea={u.area} />
       </div>
       {!editable && (
         <p className="mb-4 flex items-start gap-2 rounded-xl bg-slate-100 p-3 text-sm text-slate-600">
@@ -304,6 +344,23 @@ function ModalPersona({ persona: u, aprobando, cerrar, hecho }: { persona: Perso
             ))}
           </select>
           <span className="mt-1 block text-xs text-slate-500">{datosRol(role).detalle}</span>
+        </Campo>
+
+        <Campo etiqueta="Línea">
+          {lineaFija !== undefined ? (
+            <p className="rounded-xl bg-slate-100 px-3 py-2.5 text-sm text-slate-700">
+              {nombreLinea(lineaFija)} <span className="text-slate-500">(la trae el puesto)</span>
+            </p>
+          ) : (
+            <select className="entrada" value={area ?? ''} onChange={(e) => setArea((e.target.value || null) as Linea | null)}>
+              {lineasPosibles.map((l) => (
+                <option key={l ?? 'las-dos'} value={l ?? ''}>
+                  {l ? `Solo ${nombreLinea(l).toLowerCase()}` : 'Nuevos y seminuevos'}
+                </option>
+              ))}
+            </select>
+          )}
+          <span className="mt-1 block text-xs text-slate-500">Quien es de una sola línea solo da de alta, edita y publica carros de esa línea. Todos pueden buscar y mover cualquier carro.</span>
         </Campo>
 
         <div>
@@ -329,7 +386,7 @@ function ModalPersona({ persona: u, aprobando, cerrar, hecho }: { persona: Perso
               );
             })}
           </div>
-          {!director && editable && <p className="mt-1 text-xs text-slate-500">Solo puedes poner o quitar tus agencias.</p>}
+          {!todasLasAgencias && editable && <p className="mt-1 text-xs text-slate-500">Solo puedes poner o quitar tus agencias.</p>}
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">

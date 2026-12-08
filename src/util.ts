@@ -25,6 +25,24 @@ export const horasDesde = (iso: string) => (Date.now() - new Date(iso).getTime()
 
 export const nombreEstado = (e: EstadoCarro) => ESTADOS_CARRO.find((x) => x.valor === e)?.nombre ?? e;
 
+/**
+ * A dónde lleva tocar un lugar: una agencia o bodega abre su panel con todos sus carros;
+ * un taller u otro lugar, la lista de los carros que están ahí.
+ */
+export function enlaceLugar(a: { id: string; kind: string }, tipo: '' | 'nuevo' | 'seminuevo' = ''): string {
+  if (a.kind === 'agencia' || a.kind === 'bodega') return `/agencia/${a.id}${tipo ? `?tipo=${tipo}` : ''}`;
+  return `/buscar?agencia=${a.id}&estado=todos${tipo ? `&tipo=${tipo}` : ''}`;
+}
+
+/**
+ * ¿Se marca como "tu agencia"? A quien está en varias se le marcan todas;
+ * a quien está en todas (gerente general, Dirección), solo la principal.
+ */
+export function esMia(yo: { agencias: string[]; agency_id: string | null } | null | undefined, id: string, totalAgencias: number): boolean {
+  if (!yo?.agencias.includes(id)) return false;
+  return yo.agencias.length < totalAgencias || yo.agency_id === id;
+}
+
 export function tituloCarro(c: { brand: string; model: string; year: number | null }) {
   return `${c.brand} ${c.model}${c.year ? ` ${c.year}` : ''}`;
 }

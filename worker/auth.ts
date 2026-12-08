@@ -83,7 +83,7 @@ export async function requiereSesion(c: Context<App>, next: Next) {
   const token = tokenDe(c);
   if (!token) error(401, 'Inicia sesión para continuar');
   const fila = await c.env.DB.prepare(
-    `SELECT u.id, u.name, u.email, u.phone, u.status, u.permissions, u.agency_id, a.name AS agency_name, u.role,
+    `SELECT u.id, u.name, u.email, u.phone, u.status, u.permissions, u.agency_id, a.name AS agency_name, u.role, u.area,
             (SELECT GROUP_CONCAT(agency_id) FROM user_agencies ua WHERE ua.user_id = u.id) AS agencias
        FROM sessions s
        JOIN users u ON u.id = s.user_id

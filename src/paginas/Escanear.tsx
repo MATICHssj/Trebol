@@ -125,7 +125,7 @@ export function Escanear() {
 
   function buscar(e: FormEvent) {
     e.preventDefault();
-    if (texto.trim()) navegar(`/?q=${encodeURIComponent(texto.trim())}&estado=todos`);
+    if (texto.trim()) navegar(`/buscar?q=${encodeURIComponent(texto.trim())}&estado=todos`);
   }
 
   return (

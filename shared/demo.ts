@@ -31,16 +31,19 @@ const GERENTE = ['carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.m
 const VALUADOR = ['carros.agregar', 'carros.editar', 'carros.mover'];
 const MOVER = ['carros.mover'];
 
-// ag = agencia principal; mas = otras agencias a su cargo
+// ag = agencia principal; mas = otras agencias a su cargo; area = línea (nuevo / seminuevo / null = las dos)
 export const USUARIOS_DEMO = [
-  { clave: 'admin', id: 'usadmin0', name: 'Administración', email: 'admin@demo.mx', role: 'director', puesto: 'Dirección (administra todo el grupo)', perms: TODOS, ag: 'uni', mas: [], status: 'activo' },
-  { clave: 'laura', id: 'uslaura0', name: 'Laura Méndez', email: 'laura@demo.mx', role: 'gerente', puesto: 'Gerente de Universidad y de la bodega', perms: GERENTE, ag: 'uni', mas: ['bod'], status: 'activo' },
-  { clave: 'miguel', id: 'usmiguel', name: 'Miguel Torres', email: 'miguel@demo.mx', role: 'gerente', puesto: 'Gerente de Ermita y Texcoco', perms: GERENTE, ag: 'erm', mas: ['tex'], status: 'activo' },
-  { clave: 'ana', id: 'usana000', name: 'Ana López', email: 'ana@demo.mx', role: 'valuador', puesto: 'Valuadora, Universidad', perms: VALUADOR, ag: 'uni', mas: [], status: 'activo' },
-  { clave: 'sofia', id: 'ussofia0', name: 'Sofía Herrera', email: 'sofia@demo.mx', role: 'valuador', puesto: 'Valuadora, Texcoco', perms: VALUADOR, ag: 'tex', mas: [], status: 'activo' },
-  { clave: 'carlos', id: 'uscarlos', name: 'Carlos Ruiz', email: 'carlos@demo.mx', role: 'vendedor', puesto: 'Asesor de ventas, Ermita', perms: MOVER, ag: 'erm', mas: [], status: 'activo' },
-  { clave: 'jorge', id: 'usjorge0', name: 'Jorge Salinas', email: 'jorge@demo.mx', role: 'patio', puesto: 'Patio y traslados, Ixtapaluca', perms: MOVER, ag: 'ixt', mas: [], status: 'activo' },
-  { clave: 'pedro', id: 'uspedro0', name: 'Pedro Gómez', email: 'pedro@demo.mx', role: 'vendedor', puesto: 'Se registró y espera aprobación', perms: [], ag: 'ixt', mas: [], status: 'pendiente' },
+  { clave: 'admin', id: 'usadmin0', name: 'Administración', email: 'admin@demo.mx', role: 'director', puesto: 'Dirección (administra todo el grupo)', perms: TODOS, ag: 'uni', mas: [], area: null, status: 'activo' },
+  { clave: 'rosa', id: 'usrosa00', name: 'Rosa Álvarez', email: 'rosa@demo.mx', role: 'gerente_general', puesto: 'Gerente general (todas las agencias)', perms: TODOS, ag: 'uni', mas: ['erm', 'tex', 'ixt', 'bod'], area: null, status: 'activo' },
+  { clave: 'laura', id: 'uslaura0', name: 'Laura Méndez', email: 'laura@demo.mx', role: 'gerente', puesto: 'Gerente de Universidad y de la bodega', perms: GERENTE, ag: 'uni', mas: ['bod'], area: null, status: 'activo' },
+  { clave: 'miguel', id: 'usmiguel', name: 'Miguel Torres', email: 'miguel@demo.mx', role: 'gerente', puesto: 'Gerente de Ermita y Texcoco', perms: GERENTE, ag: 'erm', mas: ['tex'], area: null, status: 'activo' },
+  { clave: 'daniel', id: 'usdaniel', name: 'Daniel Castro', email: 'daniel@demo.mx', role: 'gerente_nuevos', puesto: 'Gerente de nuevos, Universidad', perms: GERENTE, ag: 'uni', mas: [], area: 'nuevo', status: 'activo' },
+  { clave: 'paty', id: 'uspaty00', name: 'Patricia Ramos', email: 'paty@demo.mx', role: 'gerente_seminuevos', puesto: 'Gerente de seminuevos, Universidad y bodega', perms: GERENTE, ag: 'uni', mas: ['bod'], area: 'seminuevo', status: 'activo' },
+  { clave: 'ana', id: 'usana000', name: 'Ana López', email: 'ana@demo.mx', role: 'valuador', puesto: 'Valuadora de seminuevos, Universidad', perms: VALUADOR, ag: 'uni', mas: [], area: 'seminuevo', status: 'activo' },
+  { clave: 'sofia', id: 'ussofia0', name: 'Sofía Herrera', email: 'sofia@demo.mx', role: 'valuador', puesto: 'Valuadora, Texcoco', perms: VALUADOR, ag: 'tex', mas: [], area: null, status: 'activo' },
+  { clave: 'carlos', id: 'uscarlos', name: 'Carlos Ruiz', email: 'carlos@demo.mx', role: 'vendedor', puesto: 'Asesor de nuevos, Ermita', perms: MOVER, ag: 'erm', mas: [], area: 'nuevo', status: 'activo' },
+  { clave: 'jorge', id: 'usjorge0', name: 'Jorge Salinas', email: 'jorge@demo.mx', role: 'patio', puesto: 'Patio y traslados, Ixtapaluca', perms: MOVER, ag: 'ixt', mas: [], area: null, status: 'activo' },
+  { clave: 'pedro', id: 'uspedro0', name: 'Pedro Gómez', email: 'pedro@demo.mx', role: 'vendedor', puesto: 'Se registró y espera aprobación', perms: [], ag: 'ixt', mas: [], area: null, status: 'pendiente' },
 ] as const;
 
 type ClaveUsuario = (typeof USUARIOS_DEMO)[number]['clave'];
@@ -97,21 +100,31 @@ export async function sentenciasDemo({ ahora, password, hash }: OpcionesDemo): P
       ].map(q).join(', ')});`,
     );
   }
-  const NOMBRE_ROL: Record<string, string> = { director: 'Dirección', gerente: 'Gerente de agencia', valuador: 'Valuador', vendedor: 'Asesor de ventas', patio: 'Patio y traslados' };
+  const NOMBRE_ROL: Record<string, string> = {
+    director: 'Dirección', gerente_general: 'Gerente general', gerente: 'Gerente de agencia', gerente_nuevos: 'Gerente de nuevos',
+    gerente_seminuevos: 'Gerente de seminuevos', valuador: 'Valuador', vendedor: 'Asesor de ventas', patio: 'Patio y traslados',
+  };
   for (const u of USUARIOS_DEMO) {
     const aprobado = u.status === 'activo' && u.clave !== 'admin';
-    // Los gerentes los aprobó Dirección; al resto, el gerente de su agencia
-    const aprobo = u.role === 'gerente' ? US.admin : u.ag === 'erm' || u.ag === 'tex' ? US.miguel : u.ag === 'uni' ? US.laura : US.admin;
+    // Al gerente general y a los de agencia los aprobó Dirección; a los de nuevos y seminuevos, su gerente de agencia;
+    // a la valuadora de seminuevos, su gerente de seminuevos; al resto, el gerente de su agencia.
+    const aprobo =
+      u.role === 'gerente' || u.role === 'gerente_general' ? US.admin
+      : u.clave === 'ana' ? US.paty
+      : u.ag === 'erm' || u.ag === 'tex' ? US.miguel
+      : u.ag === 'uni' ? US.laura
+      : US.admin;
+    const linea = u.area && !u.role.startsWith('gerente') ? ` de ${u.area === 'nuevo' ? 'nuevos' : 'seminuevos'}` : '';
     sql.push(
-      `INSERT INTO users (id, name, email, phone, password_hash, status, permissions, agency_id, role, created_at, approved_by, approved_at) VALUES (${[
-        u.id, u.name, u.email, null, await hash(password), u.status, JSON.stringify(u.perms), AG[u.ag].id, u.role,
+      `INSERT INTO users (id, name, email, phone, password_hash, status, permissions, agency_id, role, area, created_at, approved_by, approved_at) VALUES (${[
+        u.id, u.name, u.email, null, await hash(password), u.status, JSON.stringify(u.perms), AG[u.ag].id, u.role, u.area,
         hace(u.clave === 'pedro' ? 5 : 24 * 120), aprobado ? aprobo.id : null, aprobado ? hace(24 * 119) : null,
       ].map(q).join(', ')});`,
     );
     for (const a of [u.ag, ...u.mas]) sql.push(`INSERT INTO user_agencies (user_id, agency_id) VALUES (${q(u.id)}, ${q(AG[a].id)});`);
     if (aprobado) {
       sql.push(
-        `INSERT INTO user_events (id, user_id, actor_id, message, created_at) VALUES (${[id('u'), u.id, aprobo.id, `Aprobó la cuenta como ${NOMBRE_ROL[u.role]}.`, hace(24 * 119)].map(q).join(', ')});`,
+        `INSERT INTO user_events (id, user_id, actor_id, message, created_at) VALUES (${[id('u'), u.id, aprobo.id, `Aprobó la cuenta como ${NOMBRE_ROL[u.role]}${linea}.`, hace(24 * 119)].map(q).join(', ')});`,
       );
     }
   }
@@ -197,7 +210,8 @@ export async function sentenciasDemo({ ahora, password, hash }: OpcionesDemo): P
     const primero = movs.filter((m) => m.car === c.id).sort((a, b) => a.at.localeCompare(b.at))[0];
     const origen = (Object.keys(AG) as ClaveAgencia[]).find((k) => AG[k].id === (primero?.from ?? c.agency_id))!;
     // Los carros los dan de alta los valuadores (o el gerente donde no hay valuador)
-    const quien: ClaveUsuario = origen === 'uni' ? 'ana' : origen === 'tex' ? 'sofia' : origen === 'erm' ? 'miguel' : 'admin';
+    // En Universidad: los seminuevos los da de alta la valuadora de seminuevos y los nuevos, el gerente de nuevos
+    const quien: ClaveUsuario = origen === 'uni' ? (c.condition === 'nuevo' ? 'daniel' : 'ana') : origen === 'tex' ? 'sofia' : origen === 'erm' ? 'miguel' : 'admin';
     if (AG[origen].kind !== 'agencia') throw new Error(`El carro ${c.model} se daría de alta en ${AG[origen].name}`);
     ev(c, quien, 'creado', `Dio de alta el carro (${c.condition}) en ${AG[origen].name}.`, (ahora - Date.parse(c.created_at)) / 3_600_000);
   }

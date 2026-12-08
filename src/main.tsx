@@ -1,6 +1,6 @@
-import { lazy, StrictMode, Suspense } from 'react';
+import { lazy, StrictMode, Suspense, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, HashRouter, MemoryRouter, Navigate, Route, Routes, useParams, useSearchParams } from 'react-router';
+import { BrowserRouter, HashRouter, MemoryRouter, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Marco } from './componentes/Marco';
 import { Cargando } from './componentes/ui';
 import './index.css';
@@ -22,7 +22,7 @@ import { Catalogo, FichaPublica } from './publico/Publico';
 import { Usuarios } from './paginas/Usuarios';
 import { AltasBajas } from './paginas/AltasBajas';
 import { DEMO, ponerServidorDemo } from './modo';
-import { ProveedorApartado } from './espacio';
+import { ProveedorApartado, useApartado } from './espacio';
 import { ProveedorSesion, useSesion } from './sesion';
 
 const Escanear = lazy(() => import('./paginas/Escanear').then((m) => ({ default: m.Escanear })));
@@ -40,6 +40,24 @@ function DespuesDeEntrar() {
 function RedireccionQR() {
   const { id } = useParams();
   return <Navigate to={`/carros/${id}`} replace />;
+}
+
+/** /agencia/:id abre el panel de esa agencia (con todo, o solo nuevos/seminuevos con ?tipo=). "mia" es la agencia de quien entra. */
+function IrAAgencia() {
+  const { id = 'general' } = useParams();
+  const [p] = useSearchParams();
+  const { yo } = useSesion();
+  const { cambiar } = useApartado();
+  const navegar = useNavigate();
+  const t = p.get('tipo');
+  useEffect(() => {
+    // Una agencia se abre con todo; "mi agencia" abre con la línea de la persona (gerente de nuevos → sus nuevos).
+    const linea = t ?? (id === 'mia' ? yo?.area : null);
+    cambiar({ agencia: id === 'mia' ? (yo?.agency_id ?? 'general') : id, tipo: linea === 'nuevo' || linea === 'seminuevo' ? linea : '' });
+    navegar('/agencia', { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, t]);
+  return <Cargando />;
 }
 
 function Aplicacion() {
@@ -71,6 +89,7 @@ function Aplicacion() {
         <Route index element={<Portada />} />
         <Route path="buscar" element={<Buscar />} />
         <Route path="agencia" element={<Inicio />} />
+        <Route path="agencia/:id" element={<IrAAgencia />} />
         <Route path="carros/nuevo" element={<CarroFormulario />} />
         <Route path="carros/:id" element={<CarroDetalle />} />
         <Route path="carros/:id/editar" element={<CarroFormulario />} />

@@ -26,7 +26,7 @@ import { Cargando, FotoCarro, InsigniaCondicion, MensajeError, Vacio } from '../
 import { useAgencias } from '../datos';
 import { useApartado } from '../espacio';
 import { useSesion } from '../sesion';
-import { tituloCarro, useDatos } from '../util';
+import { enlaceLugar, esMia, tituloCarro, useDatos } from '../util';
 import { PrecioCarro, Renglon } from './Buscar';
 
 function saludo() {
@@ -76,9 +76,10 @@ export function Portada() {
   const ofertas = lista.filter(conOferta);
   const lugares = agencias
     .filter((a) => a.kind === 'agencia' || a.kind === 'bodega')
-    .sort((a, b) => Number(!!yo?.agencias.includes(b.id)) - Number(!!yo?.agencias.includes(a.id)) || Number(a.kind === 'bodega') - Number(b.kind === 'bodega'));
+    .sort((a, b) => Number(a.kind === 'bodega') - Number(b.kind === 'bodega'));
+  const deMias = (id: string) => esMia(yo, id, lugares.length);
+  lugares.sort((a, b) => Number(deMias(b.id)) - Number(deMias(a.id)));
   const deLugar = (id: string) => lista.filter((c) => !c.transito && c.agency_id === id);
-  const qt = tipo ? `&tipo=${tipo}` : '';
   const primerNombre = yo?.name.split(' ')[0] ?? '';
 
   return (
@@ -100,7 +101,7 @@ export function Portada() {
           </p>
           <div className="mt-4 flex flex-wrap gap-2 text-sm">
             {yo?.agency_name && (
-              <Link to="/agencia" className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 font-semibold ring-1 ring-white/20 backdrop-blur-sm hover:bg-white/15">
+              <Link to="/agencia/mia" className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 font-semibold ring-1 ring-white/20 backdrop-blur-sm hover:bg-white/15">
                 <House className="size-4 text-oro-300" /> Tu agencia: {yo.agency_name}
               </Link>
             )}
@@ -138,7 +139,7 @@ export function Portada() {
           <Acceso a="/buscar" color="bg-marca-700 text-white" icono={<CarFront className="size-6" />}>
             Inventario
           </Acceso>
-          <Acceso a="/agencia" color="bg-marca-100 text-marca-800" icono={<House className="size-6" />}>
+          <Acceso a="/agencia/mia" color="bg-marca-100 text-marca-800" icono={<House className="size-6" />}>
             Mi agencia
           </Acceso>
           {puede('carros.agregar') ? (
@@ -229,13 +230,12 @@ export function Portada() {
               <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
                 {lugares.map((a) => {
                   const cs = deLugar(a.id);
-                  const mia = !!yo?.agencias.includes(a.id);
+                  const mia = deMias(a.id);
                   const llegan = lista.filter((c) => c.transito?.to_agency_id === a.id).length;
                   return (
-                    <a
+                    <div
                       key={a.id}
-                      href={`#ag-${a.id}`}
-                      className={`relative w-64 shrink-0 snap-start overflow-hidden rounded-3xl p-4 text-white shadow-md transition hover:-translate-y-0.5 md:w-auto ${
+                      className={`group relative w-64 shrink-0 snap-start overflow-hidden rounded-3xl p-4 text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg md:w-auto ${
                         a.kind === 'bodega' ? 'bg-gradient-to-br from-slate-700 to-slate-900' : 'bg-gradient-to-br from-marca-700 to-marca-900'
                       } ${mia ? 'ring-2 ring-oro-400' : ''}`}
                     >
@@ -248,24 +248,30 @@ export function Portada() {
                           {mia && <span className="rounded-full bg-oro-400 px-2 py-0.5 text-[10px] font-extrabold text-marca-950 uppercase">Tu agencia</span>}
                         </div>
                         <h3 className="mt-0.5 text-xl leading-tight font-extrabold">{a.name}</h3>
-                        <div className="mt-3 flex gap-4">
-                          <div>
-                            <div className="text-2xl font-extrabold tabular-nums">{cs.filter((c) => c.condition === 'nuevo').length}</div>
-                            <div className="text-[11px] text-white/70">Nuevos</div>
-                          </div>
-                          <div>
-                            <div className="text-2xl font-extrabold tabular-nums">{cs.filter((c) => c.condition === 'seminuevo').length}</div>
-                            <div className="text-[11px] text-white/70">Seminuevos</div>
-                          </div>
-                          {llegan > 0 && (
-                            <div>
-                              <div className="text-2xl font-extrabold text-violet-200 tabular-nums">+{llegan}</div>
-                              <div className="text-[11px] text-white/70">Llegando</div>
-                            </div>
-                          )}
-                        </div>
                       </div>
-                    </a>
+                      {/* Toda la tarjeta abre el panel de la agencia con todos sus carros */}
+                      <Link to={enlaceLugar(a)} className="absolute inset-0 rounded-3xl" aria-label={`Ver todos los carros de ${a.name}`} />
+                      {/* Las cifras llevan directo a sus nuevos o seminuevos */}
+                      <div className="relative z-10 mt-3 flex gap-1.5">
+                        <Link to={enlaceLugar(a, 'nuevo')} className="rounded-xl px-2 py-1 hover:bg-white/10" aria-label={`Nuevos de ${a.name}`}>
+                          <div className="text-2xl font-extrabold tabular-nums">{cs.filter((c) => c.condition === 'nuevo').length}</div>
+                          <div className="text-[11px] text-white/70">Nuevos</div>
+                        </Link>
+                        <Link to={enlaceLugar(a, 'seminuevo')} className="rounded-xl px-2 py-1 hover:bg-white/10" aria-label={`Seminuevos de ${a.name}`}>
+                          <div className="text-2xl font-extrabold tabular-nums">{cs.filter((c) => c.condition === 'seminuevo').length}</div>
+                          <div className="text-[11px] text-white/70">Seminuevos</div>
+                        </Link>
+                        {llegan > 0 && (
+                          <div className="pointer-events-none px-2 py-1">
+                            <div className="text-2xl font-extrabold text-violet-200 tabular-nums">+{llegan}</div>
+                            <div className="text-[11px] text-white/70">Llegando</div>
+                          </div>
+                        )}
+                      </div>
+                      <div className="pointer-events-none relative mt-2 flex items-center gap-1 text-[13px] font-semibold text-oro-300">
+                        Ver sus carros <ArrowRight className="size-4 transition group-hover:translate-x-0.5" />
+                      </div>
+                    </div>
                   );
                 })}
               </div>
@@ -321,15 +327,15 @@ export function Portada() {
                 <section key={a.id} id={`ag-${a.id}`} className="scroll-mt-20">
                   <Titulo
                     mas={
-                      <Link to={`/agencia`} onClick={() => cambiar({ agencia: a.id })} className="text-sm font-semibold text-marca-700 hover:underline">
-                        Panel de {a.name}
+                      <Link to={enlaceLugar(a, tipo)} className="text-sm font-semibold text-marca-700 hover:underline">
+                        Abrir {a.name}
                       </Link>
                     }
                   >
-                    <span className="flex items-center gap-2">
+                    <Link to={enlaceLugar(a, tipo)} className="flex items-center gap-2 hover:underline">
                       {a.name}
                       <span className="rounded-full bg-slate-200 px-2 text-xs font-bold text-slate-600 tabular-nums">{cs.length}</span>
-                    </span>
+                    </Link>
                   </Titulo>
                   <ul className="tarjeta divide-y divide-slate-100 overflow-hidden">
                     {muestra.map((c) => (
@@ -337,7 +343,7 @@ export function Portada() {
                     ))}
                   </ul>
                   {cs.length > muestra.length && (
-                    <Link to={`/buscar?agencia=${a.id}${qt}`} className="mt-2 flex items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-semibold text-marca-700 hover:bg-white">
+                    <Link to={enlaceLugar(a, tipo)} className="mt-2 flex items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-semibold text-marca-700 hover:bg-white">
                       Ver los {cs.length} de {a.name} <ArrowRight className="size-4" />
                     </Link>
                   )}

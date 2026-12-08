@@ -66,7 +66,7 @@ function datosTraslado(c: TCarro): DatosTraslado | null {
 export function CarroDetalle() {
   const { id } = useParams();
   const navegar = useNavigate();
-  const { puede } = useSesion();
+  const { puedeCarro } = useSesion();
   const { datos: c, error, cargando, recargar } = useDatos(() => api<TCarro>(`/carros/${id}`), [id], 20_000);
   const [modal, setModal] = useState<ModalAbierto>(null);
   const [fotoGrande, setFotoGrande] = useState<string | null>(null);
@@ -114,7 +114,7 @@ export function CarroDetalle() {
         }
         atras
         acciones={
-          puede('carros.editar') && (
+          puedeCarro('carros.editar', c.condition) && (
             <Link to={`/carros/${c.id}/editar`} className="btn-secundario px-3" aria-label="Editar">
               <Pencil className="size-4" />
               <span className="hidden sm:inline">Editar</span>
@@ -148,7 +148,7 @@ export function CarroDetalle() {
               </div>
             )}
           </section>
-          {puede('carros.editar') && <CambioEstado carro={c} alCambiar={refrescar} />}
+          {puedeCarro('carros.editar', c.condition) && <CambioEstado carro={c} alCambiar={refrescar} />}
           <ParaClientes carro={c} alCambiar={refrescar} />
         </div>
 
@@ -187,7 +187,7 @@ export function CarroDetalle() {
             <Link to={`/movimientos?q=${encodeURIComponent(c.stock_number ?? c.plates ?? c.model)}`} className="flex items-center gap-3 px-4 py-3 text-sm font-medium text-slate-800 hover:bg-slate-50">
               <Truck className="size-4 text-slate-500" /> Ver sus traslados en la bitácora
             </Link>
-            {puede('carros.eliminar') && (
+            {puedeCarro('carros.eliminar', c.condition) && (
               <button onClick={() => setModal('eliminar')} className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-red-700 hover:bg-red-50">
                 <Trash2 className="size-4" /> Quitar del inventario
               </button>
@@ -444,12 +444,12 @@ function Avisos({ avisos, alCambiar, avisar }: { carro: TCarro; avisos: Reporte[
 }
 
 function Galeria({ carro: c, alCambiar, abrir }: { carro: TCarro; alCambiar: () => void; abrir: (id: string) => void }) {
-  const { puede } = useSesion();
+  const { puedeCarro } = useSesion();
   const { preguntar, dialogo } = useConfirmar();
   const entrada = useRef<HTMLInputElement>(null);
   const [subiendo, setSubiendo] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const puedeSubir = puede('carros.editar') || puede('carros.agregar');
+  const puedeSubir = puedeCarro('carros.editar', c.condition) || puedeCarro('carros.agregar', c.condition);
 
   async function subir(archivos: FileList | null) {
     if (!archivos?.length) return;
@@ -508,7 +508,7 @@ function Galeria({ carro: c, alCambiar, abrir }: { carro: TCarro; alCambiar: () 
               {f.id === c.cover_photo_id && (
                 <span className="absolute top-2 left-2 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white">Portada</span>
               )}
-              {puede('carros.editar') && (
+              {puedeCarro('carros.editar', c.condition) && (
                 <div className="absolute top-2 right-2 flex gap-1.5">
                   {f.id !== c.cover_photo_id && (
                     <button onClick={() => portada(f.id)} className="grid size-9 place-items-center rounded-full bg-black/55 text-white" aria-label="Usar como portada" title="Usar como portada">
@@ -551,9 +551,9 @@ function Galeria({ carro: c, alCambiar, abrir }: { carro: TCarro; alCambiar: () 
 
 /** Cómo lo ve un cliente: publicado u oculto, precio de oferta y promoción. */
 function ParaClientes({ carro: c, alCambiar }: { carro: TCarro; alCambiar: () => void }) {
-  const { puede } = useSesion();
+  const { puedeCarro } = useSesion();
   const [editando, setEditando] = useState(false);
-  const gestiona = puede('catalogo.gestionar');
+  const gestiona = puedeCarro('catalogo.gestionar', c.condition);
   const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
   const vencida = !!c.promo_until && c.promo_until < hoy;
   const oferta = c.sale_price !== null && c.price !== null && c.sale_price < c.price && !vencida;

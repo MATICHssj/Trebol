@@ -2,6 +2,7 @@ import { Camera, LoaderCircle, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { CONDICIONES, ESTADOS_CARRO, TRANSMISIONES, type CarroDetalle } from '../../shared/tipos';
+import { motivoNoLinea } from '../../shared/reglas';
 import { api } from '../api';
 import { OpcionesUbicacion } from '../componentes/Ubicaciones';
 import { Campo, Cargando, Encabezado, MensajeError } from '../componentes/ui';
@@ -48,7 +49,8 @@ export function CarroFormulario() {
   const [params] = useSearchParams();
   const [f, setF] = useState<Form>(() => {
     const ag = params.get('agencia') ?? yo?.agency_id ?? '';
-    const tipo = params.get('tipo');
+    // Quien es de una sola línea (gerente de seminuevos, por ejemplo) da de alta solo esa línea
+    const tipo = yo?.area ?? params.get('tipo');
     return { ...VACIO, agency_id: ag, home_agency_id: '', condition: tipo === 'seminuevo' ? 'seminuevo' : 'nuevo' };
   });
   const [enTransito, setEnTransito] = useState(false);
@@ -96,6 +98,15 @@ export function CarroFormulario() {
     );
   }
   if (cargando) return <Cargando />;
+  const otraLinea = editando && yo ? motivoNoLinea(yo, f.condition, 'editar') : null;
+  if (otraLinea) {
+    return (
+      <>
+        <Encabezado titulo="Editar carro" atras />
+        <MensajeError texto={otraLinea} />
+      </>
+    );
+  }
 
   const cambiar = (k: keyof Form) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
 
@@ -145,8 +156,9 @@ export function CarroFormulario() {
             <button
               key={x.valor}
               type="button"
+              disabled={!!yo?.area && yo.area !== x.valor}
               onClick={() => setF((y) => ({ ...y, condition: x.valor }))}
-              className={`h-12 rounded-xl text-[15px] font-semibold ring-1 ring-inset transition ${
+              className={`h-12 rounded-xl text-[15px] font-semibold ring-1 ring-inset transition disabled:cursor-not-allowed disabled:opacity-40 ${
                 f.condition === x.valor ? 'bg-marca-800 text-white ring-marca-800' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'
               }`}
               aria-pressed={f.condition === x.valor}
@@ -155,6 +167,7 @@ export function CarroFormulario() {
             </button>
           ))}
         </div>
+        {yo?.area && <p className="mt-2 text-xs text-slate-500">Tu puesto es de {yo.area === 'nuevo' ? 'nuevos' : 'seminuevos'}: solo das de alta y editas {yo.area === 'nuevo' ? 'nuevos' : 'seminuevos'}.</p>}
       </section>
 
       <Seccion titulo="Ubicación">

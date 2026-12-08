@@ -8,6 +8,8 @@ export interface Quien {
   /** Todas las agencias a las que pertenece */
   agencias?: string[];
   permissions: Permiso[];
+  /** Línea: 'nuevo', 'seminuevo' o null (las dos) */
+  area?: string | null;
 }
 
 export interface DatosTraslado {
@@ -48,3 +50,14 @@ export function motivoNoCancelar(u: Quien, t: DatosTraslado): string | null {
 
 /** Horas a partir de las cuales un traslado se marca como demorado. */
 export const HORAS_DEMORA = 24;
+
+/**
+ * Línea de cada persona: quien es de nuevos (o de seminuevos) solo da de alta, edita, quita y publica carros de su línea.
+ * null = puede hacerlo; texto = por qué no.
+ */
+export function motivoNoLinea(u: { area?: string | null }, condicion: string, accion = 'cambiar'): string | null {
+  if (!u.area || u.area === condicion) return null;
+  const suya = u.area === 'nuevo' ? 'nuevos' : 'seminuevos';
+  const otra = condicion === 'nuevo' ? 'nuevos' : 'seminuevos';
+  return `Tu puesto es de ${suya}: no puedes ${accion} ${otra}. Lo hace su gerente, el gerente de la agencia o alguien de más arriba.`;
+}

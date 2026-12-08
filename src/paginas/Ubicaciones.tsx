@@ -8,7 +8,7 @@ import { COLOR_TIPO, IconoUbicacion, MapaUbicaciones, nombreTipo } from '../comp
 import { Cargando, Encabezado, MensajeError } from '../componentes/ui';
 import { refrescarAgencias } from '../datos';
 import { useSesion } from '../sesion';
-import { useDatos } from '../util';
+import { enlaceLugar, useDatos } from '../util';
 
 export function BotonesLlegar({ lugar, chico }: { lugar: { lat: number | null; lng: number | null }; chico?: boolean }) {
   if (lugar.lat === null || lugar.lng === null) return null;
@@ -73,7 +73,7 @@ function Tarjeta({ a, elegida, elegir }: { a: Agencia; elegida: boolean; elegir:
         </div>
       </div>
       <div className="mt-3 flex flex-wrap gap-2" onClick={(e) => e.stopPropagation()}>
-        <Link to={`/?agencia=${a.id}&estado=todos`} className="btn-primario px-3 py-1.5 text-xs">
+        <Link to={enlaceLugar(a)} className="btn-primario px-3 py-1.5 text-xs">
           <CarFront className="size-4" /> Ver sus carros
         </Link>
         <BotonesLlegar lugar={a} chico />

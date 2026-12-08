@@ -4,7 +4,7 @@ import { PERMISOS } from '../../shared/permisos';
 import { api } from '../api';
 import { Campo, Encabezado, MensajeError } from '../componentes/ui';
 import { useAgencias } from '../datos';
-import { nombreRol } from '../../shared/roles';
+import { nombreLinea, nombreRol } from '../../shared/roles';
 import { useSesion } from '../sesion';
 import { InsigniaRol } from './Usuarios';
 
@@ -54,7 +54,7 @@ export function Cuenta() {
         titulo="Mi cuenta"
         subtitulo={
           <span className="inline-flex flex-wrap items-center gap-2">
-            {yo.email} <InsigniaRol rol={yo.role} />
+            {yo.email} <InsigniaRol rol={yo.role} linea={yo.area} />
             {agencias.length > 0 && <span>· {agencias.map((a) => a.name).join(', ')}</span>}
           </span>
         }
@@ -93,6 +93,11 @@ export function Cuenta() {
         </h2>
         <ul className="space-y-1.5 text-sm">
           <li className="text-slate-700">✓ Buscar y ver carros</li>
+          {yo.area && (
+            <li className="font-medium text-marca-800">
+              ● Línea: {nombreLinea(yo.area).toLowerCase()}. Das de alta, editas, quitas y publicas solo {nombreLinea(yo.area).toLowerCase()}; buscas y mueves cualquier carro.
+            </li>
+          )}
           {PERMISOS.map((p) => (
             <li key={p.clave} className={yo.permissions.includes(p.clave) ? 'text-slate-700' : 'text-slate-400 line-through'}>
               {yo.permissions.includes(p.clave) ? '✓' : '✗'} {p.nombre}

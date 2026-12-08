@@ -14,6 +14,8 @@ export interface UsuarioSesion {
   agency_id: string | null;
   agency_name: string | null;
   role: string;
+  /** Línea: 'nuevo', 'seminuevo' o null (las dos) */
+  area: string | null;
   /** Todas las agencias a las que pertenece (la principal incluida) */
   agencias: string[];
 }

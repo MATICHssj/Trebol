@@ -7,7 +7,7 @@ import { api } from '../api';
 import { Cargando, Encabezado, MensajeError } from '../componentes/ui';
 import { useSesion } from '../sesion';
 import { HORAS_DEMORA } from '../../shared/reglas';
-import { hace, horasDesde, useDatos } from '../util';
+import { enlaceLugar, hace, horasDesde, useDatos } from '../util';
 
 function Cifra({ valor, nombre, color, a }: { valor: number; nombre: string; color: string; a: string }) {
   return (
@@ -86,12 +86,12 @@ export function Resumen({ tipo = '', incrustado = false }: { tipo?: '' | 'nuevo'
       )}
 
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-        <Cifra valor={enInventario} nombre="En inventario" color="text-slate-900" a={`/${tipo ? `?tipo=${tipo}` : ''}`} />
-        <Cifra valor={r.por_estado.disponible ?? 0} nombre="Disponibles" color="text-trebol-700" a={`/?estado=disponible${qt}`} />
-        <Cifra valor={r.por_estado.apartado ?? 0} nombre="Apartados" color="text-amber-700" a={`/?estado=apartado${qt}`} />
-        <Cifra valor={r.por_estado.taller ?? 0} nombre="En taller" color="text-orange-700" a={`/?estado=taller${qt}`} />
-        <Cifra valor={r.en_transito} nombre="En camino" color="text-violet-700" a={`/?agencia=transito&estado=todos${qt}`} />
-        <Cifra valor={r.por_estado.vendido ?? 0} nombre="Vendidos" color="text-slate-500" a={`/?estado=vendido${qt}`} />
+        <Cifra valor={enInventario} nombre="En inventario" color="text-slate-900" a={`/buscar${tipo ? `?tipo=${tipo}` : ''}`} />
+        <Cifra valor={r.por_estado.disponible ?? 0} nombre="Disponibles" color="text-trebol-700" a={`/buscar?estado=disponible${qt}`} />
+        <Cifra valor={r.por_estado.apartado ?? 0} nombre="Apartados" color="text-amber-700" a={`/buscar?estado=apartado${qt}`} />
+        <Cifra valor={r.por_estado.taller ?? 0} nombre="En taller" color="text-orange-700" a={`/buscar?estado=taller${qt}`} />
+        <Cifra valor={r.en_transito} nombre="En camino" color="text-violet-700" a={`/buscar?agencia=transito&estado=todos${qt}`} />
+        <Cifra valor={r.por_estado.vendido ?? 0} nombre="Vendidos" color="text-slate-500" a={`/buscar?estado=vendido${qt}`} />
       </div>
 
       {r.reportes.length > 0 && (
@@ -132,7 +132,7 @@ export function Resumen({ tipo = '', incrustado = false }: { tipo?: '' | 'nuevo'
             ubicaciones={r.por_agencia.map(
               (a) => ({ ...a, carros: a.total, disponibles: a.disponible, en_taller: a.taller, active: 1 }) as unknown as Agencia,
             )}
-            alElegir={(id) => navegar(`/?agencia=${id}&estado=todos${qt}`)}
+            alElegir={(id) => navegar(enlaceLugar(r.por_agencia.find((a) => a.id === id) ?? { id, kind: 'otro' }, tipo))}
             className="h-72 rounded-xl md:h-80"
           />
         </div>
@@ -156,7 +156,7 @@ export function Resumen({ tipo = '', incrustado = false }: { tipo?: '' | 'nuevo'
                 {r.por_agencia.map((a) => (
                   <tr key={a.id} className="hover:bg-slate-50">
                     <td className="px-4 py-2.5">
-                      <Link to={`/?agencia=${a.id}&estado=todos${qt}`} className="inline-flex items-center gap-1.5 font-medium text-slate-900 hover:underline">
+                      <Link to={enlaceLugar(a, tipo)} className="inline-flex items-center gap-1.5 font-medium text-slate-900 hover:underline">
                         <span className={a.kind === 'taller' ? 'text-orange-600' : a.kind === 'agencia' ? 'text-marca-700' : 'text-slate-500'}>
                           <IconoUbicacion tipo={a.kind} className="size-4" />
                         </span>
