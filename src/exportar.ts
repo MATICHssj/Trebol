@@ -1,0 +1,90 @@
+import writeExcelFile, { mapObjectsToDataRows, type Column } from 'write-excel-file/browser';
+import type { Carro } from '../shared/tipos';
+import { api } from './api';
+import { nombreEstado } from './util';
+
+interface FilaMovimiento {
+  started_at: string;
+  closed_at: string | null;
+  status: string;
+  notes: string | null;
+  close_notes: string | null;
+  brand: string;
+  model: string;
+  year: number | null;
+  plates: string | null;
+  vin: string | null;
+  stock_number: string | null;
+  from_name: string | null;
+  to_name: string | null;
+  driver: string | null;
+  started_by: string | null;
+  closed_by: string | null;
+}
+
+const ESTADO_MOV: Record<string, string> = { transito: 'En camino', entregado: 'Entregado', cancelado: 'Cancelado' };
+const encabezado = (value: string) => ({ value, fontWeight: 'bold' as const, backgroundColor: '#D3EFDD' });
+const fechaExcel = (iso: string | null) => (iso ? new Date(iso) : null);
+
+const columnasInventario = [
+  { header: encabezado('Ubicación'), width: 22, value: (c: Carro) => (c.transito ? `En camino a ${c.transito.to_agency_name}` : (c.agency_name ?? '')) },
+  { header: encabezado('Estado'), width: 12, value: (c: Carro) => nombreEstado(c.status) },
+  { header: encabezado('Marca'), width: 14, value: (c: Carro) => c.brand },
+  { header: encabezado('Modelo'), width: 16, value: (c: Carro) => c.model },
+  { header: encabezado('Versión'), width: 18, value: (c: Carro) => c.version ?? '' },
+  { header: encabezado('Año'), width: 7, type: Number, value: (c: Carro) => c.year ?? undefined },
+  { header: encabezado('Color'), width: 11, value: (c: Carro) => c.color ?? '' },
+  { header: encabezado('Kilometraje'), width: 12, type: Number, format: '#,##0', value: (c: Carro) => c.mileage ?? undefined },
+  { header: encabezado('Transmisión'), width: 12, value: (c: Carro) => c.transmission ?? '' },
+  { header: encabezado('Precio'), width: 13, type: Number, format: '$#,##0', value: (c: Carro) => c.price ?? undefined },
+  { header: encabezado('No. inventario'), width: 14, value: (c: Carro) => c.stock_number ?? '' },
+  { header: encabezado('Placas'), width: 12, value: (c: Carro) => c.plates ?? '' },
+  { header: encabezado('VIN'), width: 20, value: (c: Carro) => c.vin ?? '' },
+  { header: encabezado('Lo lleva'), width: 18, value: (c: Carro) => c.transito?.driver_name ?? '' },
+  { header: encabezado('Notas'), width: 40, value: (c: Carro) => c.notes ?? '' },
+  { header: encabezado('Última actualización'), width: 20, type: Date, format: 'dd/mm/yyyy hh:mm', value: (c: Carro) => fechaExcel(c.updated_at) ?? undefined },
+] as Column<Carro>[];
+
+const columnasMovimientos = [
+  { header: encabezado('Salida'), width: 18, type: Date, format: 'dd/mm/yyyy hh:mm', value: (m: FilaMovimiento) => fechaExcel(m.started_at) ?? undefined },
+  { header: encabezado('Carro'), width: 26, value: (m: FilaMovimiento) => `${m.brand} ${m.model} ${m.year ?? ''}`.trim() },
+  { header: encabezado('Placas'), width: 12, value: (m: FilaMovimiento) => m.plates ?? '' },
+  { header: encabezado('No. inventario'), width: 14, value: (m: FilaMovimiento) => m.stock_number ?? '' },
+  { header: encabezado('De'), width: 20, value: (m: FilaMovimiento) => m.from_name ?? '' },
+  { header: encabezado('A'), width: 20, value: (m: FilaMovimiento) => m.to_name ?? '' },
+  { header: encabezado('Lo llevó'), width: 18, value: (m: FilaMovimiento) => m.driver ?? '' },
+  { header: encabezado('Registró salida'), width: 18, value: (m: FilaMovimiento) => m.started_by ?? '' },
+  { header: encabezado('Estado'), width: 12, value: (m: FilaMovimiento) => ESTADO_MOV[m.status] ?? m.status },
+  { header: encabezado('Cerrado'), width: 18, type: Date, format: 'dd/mm/yyyy hh:mm', value: (m: FilaMovimiento) => fechaExcel(m.closed_at) ?? undefined },
+  { header: encabezado('Confirmó'), width: 18, value: (m: FilaMovimiento) => m.closed_by ?? '' },
+  { header: encabezado('Notas'), width: 40, value: (m: FilaMovimiento) => [m.notes, m.close_notes].filter(Boolean).join(' / ') },
+] as Column<FilaMovimiento>[];
+
+/** Descarga el inventario completo y el historial de movimientos como .xlsx */
+export async function exportarExcel() {
+  const { carros, movimientos } = await api<{ carros: Carro[]; movimientos: FilaMovimiento[] }>('/exportar');
+
+  const blob = await writeExcelFile([
+    {
+      sheet: 'Inventario',
+      data: mapObjectsToDataRows(carros, columnasInventario),
+      columns: columnasInventario,
+      dateFormat: 'dd/mm/yyyy hh:mm',
+    },
+    {
+      sheet: 'Movimientos',
+      data: mapObjectsToDataRows(movimientos, columnasMovimientos),
+      columns: columnasMovimientos,
+      dateFormat: 'dd/mm/yyyy hh:mm',
+    },
+  ]).toBlob();
+
+  const hoy = new Date().toISOString().slice(0, 10);
+  const enlace = document.createElement('a');
+  enlace.href = URL.createObjectURL(blob);
+  enlace.download = `inventario-trebol-${hoy}.xlsx`;
+  document.body.appendChild(enlace);
+  enlace.click();
+  enlace.remove();
+  setTimeout(() => URL.revokeObjectURL(enlace.href), 10_000);
+}

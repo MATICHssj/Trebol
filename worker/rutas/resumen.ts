@@ -1,0 +1,99 @@
+import { Hono } from 'hono';
+import { exigir, requiereSesion } from '../auth';
+import type { App } from '../tipos';
+import { aCarro, SELECT_CARRO } from './carros';
+
+export const resumen = new Hono<App>();
+resumen.use('/resumen', requiereSesion);
+resumen.use('/exportar', requiereSesion);
+
+resumen.get('/resumen', async (c) => {
+  const db = c.env.DB;
+  const [estados, transito, agencias, transitos, actividad, pendientes] = await db.batch<Record<string, unknown>>([
+    db.prepare('SELECT status, COUNT(*) AS n FROM cars WHERE deleted_at IS NULL GROUP BY status'),
+    db.prepare('SELECT COUNT(*) AS n FROM cars WHERE deleted_at IS NULL AND transit_id IS NOT NULL'),
+    db.prepare(
+      `SELECT a.id, a.name,
+              SUM(CASE WHEN c.id IS NOT NULL AND c.status != 'vendido' THEN 1 ELSE 0 END) AS total,
+              SUM(CASE WHEN c.status = 'disponible' THEN 1 ELSE 0 END) AS disponible,
+              SUM(CASE WHEN c.status = 'apartado' THEN 1 ELSE 0 END) AS apartado,
+              SUM(CASE WHEN c.status = 'vendido' THEN 1 ELSE 0 END) AS vendido,
+              SUM(CASE WHEN c.status = 'taller' THEN 1 ELSE 0 END) AS taller,
+              (SELECT COUNT(*) FROM movements m JOIN cars mc ON mc.id = m.car_id
+                WHERE m.to_agency_id = a.id AND m.status = 'transito' AND mc.deleted_at IS NULL) AS llegando
+         FROM agencies a
+         LEFT JOIN cars c ON c.agency_id = a.id AND c.deleted_at IS NULL AND c.transit_id IS NULL
+        WHERE a.active = 1
+        GROUP BY a.id ORDER BY a.name`,
+    ),
+    db.prepare(`${SELECT_CARRO} WHERE c.deleted_at IS NULL AND c.transit_id IS NOT NULL ORDER BY m.started_at`),
+    db.prepare(
+      `SELECT e.id, e.type, e.message, e.created_at, u.name AS user_name, e.car_id,
+              c.brand, c.model, c.year
+         FROM car_events e
+         JOIN cars c ON c.id = e.car_id
+         LEFT JOIN users u ON u.id = e.user_id
+        ORDER BY e.created_at DESC LIMIT 20`,
+    ),
+    db.prepare("SELECT COUNT(*) AS n FROM users WHERE status = 'pendiente'"),
+  ]);
+
+  const por_estado = { disponible: 0, apartado: 0, vendido: 0, taller: 0 } as Record<string, number>;
+  let total = 0;
+  for (const r of estados.results) {
+    por_estado[r.status as string] = r.n as number;
+    total += r.n as number;
+  }
+
+  return c.json({
+    total,
+    en_transito: (transito.results[0]?.n as number) ?? 0,
+    por_estado,
+    por_agencia: agencias.results,
+    transitos: transitos.results.map((f) => {
+      const carro = aCarro(f as never);
+      return {
+        ...carro.transito,
+        car_id: carro.id,
+        car_label: `${carro.brand} ${carro.model} ${carro.year ?? ''}`.trim(),
+        car_color: carro.color,
+        car_plates: carro.plates,
+        car_cover: carro.cover_photo_id,
+      };
+    }),
+    actividad: actividad.results.map((e) => ({
+      id: e.id,
+      type: e.type,
+      message: e.message,
+      created_at: e.created_at,
+      user_name: e.user_name,
+      car_id: e.car_id,
+      car_label: `${e.brand} ${e.model} ${e.year ?? ''}`.trim(),
+    })),
+    usuarios_pendientes: c.var.user.permissions.includes('usuarios.gestionar') ? (pendientes.results[0]?.n ?? 0) : 0,
+  });
+});
+
+// Datos completos para la exportación a Excel
+resumen.get('/exportar', async (c) => {
+  exigir(c, 'exportar');
+  const db = c.env.DB;
+  const [carrosRes, movs] = await db.batch<Record<string, unknown>>([
+    db.prepare(`${SELECT_CARRO} WHERE c.deleted_at IS NULL ORDER BY a.name, c.brand, c.model`),
+    db.prepare(
+      `SELECT m.started_at, m.closed_at, m.status, m.notes, m.close_notes,
+              c.brand, c.model, c.year, c.plates, c.vin, c.stock_number,
+              fa.name AS from_name, ta.name AS to_name,
+              COALESCE(du.name, m.driver_name) AS driver, su.name AS started_by, cu.name AS closed_by
+         FROM movements m
+         JOIN cars c ON c.id = m.car_id
+         LEFT JOIN agencies fa ON fa.id = m.from_agency_id
+         LEFT JOIN agencies ta ON ta.id = m.to_agency_id
+         LEFT JOIN users du ON du.id = m.driver_id
+         LEFT JOIN users su ON su.id = m.started_by
+         LEFT JOIN users cu ON cu.id = m.closed_by
+        ORDER BY m.started_at DESC LIMIT 5000`,
+    ),
+  ]);
+  return c.json({ carros: carrosRes.results.map((f) => aCarro(f as never)), movimientos: movs.results });
+});

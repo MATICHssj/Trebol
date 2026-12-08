@@ -1,0 +1,116 @@
+import { LoaderCircle, LogOut, ShieldCheck } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { PERMISOS } from '../../shared/permisos';
+import { api } from '../api';
+import { Campo, Encabezado, MensajeError } from '../componentes/ui';
+import { useAgencias } from '../datos';
+import { useSesion } from '../sesion';
+
+export function Cuenta() {
+  const { yo, salir, recargar } = useSesion();
+  const agencias = useAgencias();
+  const [f, setF] = useState({ name: yo?.name ?? '', phone: yo?.phone ?? '', agency_id: yo?.agency_id ?? '' });
+  const [p, setP] = useState({ actual: '', nueva: '' });
+  const [msg, setMsg] = useState<{ datos?: string; password?: string; error?: string; errorP?: string }>({});
+  const [guardando, setGuardando] = useState<'datos' | 'password' | null>(null);
+  if (!yo) return null;
+
+  async function guardarDatos(e: FormEvent) {
+    e.preventDefault();
+    setGuardando('datos');
+    setMsg({});
+    try {
+      await api('/yo', { method: 'PUT', body: f });
+      await recargar();
+      setMsg({ datos: 'Datos guardados.' });
+    } catch (err) {
+      setMsg({ error: (err as Error).message });
+    } finally {
+      setGuardando(null);
+    }
+  }
+
+  async function cambiarPassword(e: FormEvent) {
+    e.preventDefault();
+    setGuardando('password');
+    setMsg({});
+    try {
+      await api('/yo/password', { body: p });
+      setP({ actual: '', nueva: '' });
+      setMsg({ password: 'Contraseña actualizada.' });
+    } catch (err) {
+      setMsg({ errorP: (err as Error).message });
+    } finally {
+      setGuardando(null);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-4">
+      <Encabezado titulo="Mi cuenta" subtitulo={yo.email} />
+
+      <form onSubmit={guardarDatos} className="tarjeta space-y-4 p-5">
+        <h2 className="font-semibold text-slate-900">Mis datos</h2>
+        <Campo etiqueta="Nombre">
+          <input className="entrada" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+        </Campo>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Campo etiqueta="Teléfono">
+            <input className="entrada" type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+          </Campo>
+          <Campo etiqueta="Mi agencia" ayuda="Se usa como agencia sugerida al agregar carros.">
+            <select className="entrada" value={f.agency_id} onChange={(e) => setF({ ...f, agency_id: e.target.value })}>
+              <option value="">Sin agencia</option>
+              {agencias.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </Campo>
+        </div>
+        {msg.error && <MensajeError texto={msg.error} />}
+        {msg.datos && <p className="text-sm font-medium text-marca-700">{msg.datos}</p>}
+        <button className="btn-primario" disabled={guardando === 'datos'}>
+          {guardando === 'datos' && <LoaderCircle className="size-4 animate-spin" />} Guardar
+        </button>
+      </form>
+
+      <section className="tarjeta p-5">
+        <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900">
+          <ShieldCheck className="size-4 text-marca-600" /> Lo que puedo hacer
+        </h2>
+        <ul className="space-y-1.5 text-sm">
+          <li className="text-slate-700">✓ Buscar y ver carros</li>
+          {PERMISOS.map((p) => (
+            <li key={p.clave} className={yo.permissions.includes(p.clave) ? 'text-slate-700' : 'text-slate-400 line-through'}>
+              {yo.permissions.includes(p.clave) ? '✓' : '✗'} {p.nombre}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-xs text-slate-500">Si necesitas otro permiso, pídeselo a un administrador.</p>
+      </section>
+
+      <form onSubmit={cambiarPassword} className="tarjeta space-y-4 p-5">
+        <h2 className="font-semibold text-slate-900">Cambiar contraseña</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Campo etiqueta="Contraseña actual">
+            <input className="entrada" type="password" required autoComplete="current-password" value={p.actual} onChange={(e) => setP({ ...p, actual: e.target.value })} />
+          </Campo>
+          <Campo etiqueta="Nueva contraseña" ayuda="Mínimo 8 caracteres">
+            <input className="entrada" type="password" required minLength={8} autoComplete="new-password" value={p.nueva} onChange={(e) => setP({ ...p, nueva: e.target.value })} />
+          </Campo>
+        </div>
+        {msg.errorP && <MensajeError texto={msg.errorP} />}
+        {msg.password && <p className="text-sm font-medium text-marca-700">{msg.password}</p>}
+        <button className="btn-secundario" disabled={guardando === 'password'}>
+          {guardando === 'password' && <LoaderCircle className="size-4 animate-spin" />} Cambiar contraseña
+        </button>
+      </form>
+
+      <button onClick={salir} className="btn-peligro w-full">
+        <LogOut className="size-4" /> Cerrar sesión
+      </button>
+    </div>
+  );
+}

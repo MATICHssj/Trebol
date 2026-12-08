@@ -1,0 +1,105 @@
+import type { Context, Next } from 'hono';
+import type { Permiso } from '../shared/permisos';
+import { esPermiso } from '../shared/permisos';
+import type { App, UsuarioSesion } from './tipos';
+import { ahora, error, hex, sha256Hex } from './util';
+
+// PBKDF2 en Workers admite como máximo 100,000 iteraciones.
+const ITERACIONES = 100_000;
+const DIAS_SESION = 60;
+
+function b64(bytes: Uint8Array): string {
+  let s = '';
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s);
+}
+
+function desdeB64(s: string): Uint8Array {
+  return Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+}
+
+async function derivar(password: string, salt: Uint8Array, iteraciones: number): Promise<Uint8Array> {
+  const clave = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iteraciones }, clave, 256);
+  return new Uint8Array(bits);
+}
+
+export async function hashPassword(password: string): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const h = await derivar(password, salt, ITERACIONES);
+  return `pbkdf2$${ITERACIONES}$${b64(salt)}$${b64(h)}`;
+}
+
+export async function verificarPassword(password: string, guardado: string): Promise<boolean> {
+  const [alg, it, salt, hash] = guardado.split('$');
+  if (alg !== 'pbkdf2' || !it || !salt || !hash) return false;
+  const h = await derivar(password, desdeB64(salt), Number(it));
+  const esperado = desdeB64(hash);
+  if (h.length !== esperado.length) return false;
+  let diff = 0;
+  for (let i = 0; i < h.length; i++) diff |= h[i] ^ esperado[i];
+  return diff === 0;
+}
+
+export function validarPassword(p: unknown): string {
+  if (typeof p !== 'string' || p.length < 8) error(400, 'La contraseña debe tener al menos 8 caracteres');
+  if (p.length > 200) error(400, 'La contraseña es demasiado larga');
+  return p;
+}
+
+export async function crearSesion(db: D1Database, userId: string): Promise<string> {
+  const token = hex(crypto.getRandomValues(new Uint8Array(32)));
+  const vence = new Date(Date.now() + DIAS_SESION * 86_400_000).toISOString();
+  await db.batch([
+    db.prepare('DELETE FROM sessions WHERE user_id = ? AND expires_at < ?').bind(userId, ahora()),
+    db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)').bind(
+      await sha256Hex(token),
+      userId,
+      ahora(),
+      vence,
+    ),
+    db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').bind(ahora(), userId),
+  ]);
+  return token;
+}
+
+export function leerPermisos(json: string): Permiso[] {
+  try {
+    const arr = JSON.parse(json);
+    return Array.isArray(arr) ? arr.filter(esPermiso) : [];
+  } catch {
+    return [];
+  }
+}
+
+function tokenDe(c: Context): string | null {
+  const h = c.req.header('Authorization');
+  if (h?.startsWith('Bearer ')) return h.slice(7).trim() || null;
+  return null;
+}
+
+/** Middleware: exige sesión válida de un usuario activo. */
+export async function requiereSesion(c: Context<App>, next: Next) {
+  const token = tokenDe(c);
+  if (!token) error(401, 'Inicia sesión para continuar');
+  const fila = await c.env.DB.prepare(
+    `SELECT u.id, u.name, u.email, u.phone, u.status, u.permissions, u.agency_id, a.name AS agency_name
+       FROM sessions s
+       JOIN users u ON u.id = s.user_id
+       LEFT JOIN agencies a ON a.id = u.agency_id
+      WHERE s.token_hash = ? AND s.expires_at > ?`,
+  )
+    .bind(await sha256Hex(token), ahora())
+    .first<Omit<UsuarioSesion, 'permissions'> & { permissions: string }>();
+  if (!fila) error(401, 'Tu sesión expiró. Vuelve a iniciar sesión');
+  if (fila.status !== 'activo') error(403, 'Tu cuenta no está activa');
+  c.set('user', { ...fila, permissions: leerPermisos(fila.permissions) });
+  c.set('tokenHash', await sha256Hex(token));
+  await next();
+}
+
+export function exigir(c: Context<App>, permiso: Permiso) {
+  if (!c.var.user.permissions.includes(permiso)) {
+    error(403, 'No tienes permiso para hacer esto. Pídele a un administrador que te lo dé.');
+  }
+}

@@ -1,0 +1,88 @@
+import { Building2, ChevronRight, Download, FileSpreadsheet, LoaderCircle, LogOut, Plus, User, Users } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
+import { Encabezado, MensajeError } from '../componentes/ui';
+import { useSesion } from '../sesion';
+
+function Fila({ a, icono, children, extra, onClick }: { a?: string; icono: ReactNode; children: ReactNode; extra?: ReactNode; onClick?: () => void }) {
+  const contenido = (
+    <>
+      <span className="grid size-9 place-items-center rounded-xl bg-slate-100 text-slate-700">{icono}</span>
+      <span className="flex-1 text-[15px] font-medium text-slate-900">{children}</span>
+      {extra}
+      <ChevronRight className="size-4 text-slate-400" />
+    </>
+  );
+  const clase = 'flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50';
+  return a ? (
+    <Link to={a} className={clase}>
+      {contenido}
+    </Link>
+  ) : (
+    <button onClick={onClick} className={clase}>
+      {contenido}
+    </button>
+  );
+}
+
+export function Mas() {
+  const { yo, puede, salir } = useSesion();
+  const [exportando, setExportando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pendientes = yo?.usuarios_pendientes ?? 0;
+
+  async function exportar() {
+    setExportando(true);
+    setError(null);
+    try {
+      const { exportarExcel } = await import('../exportar');
+      await exportarExcel();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setExportando(false);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <Encabezado titulo={yo?.name ?? 'Más'} subtitulo={yo?.agency_name ?? 'Sin agencia asignada'} />
+      <div className="tarjeta divide-y divide-slate-100 overflow-hidden">
+        {puede('carros.agregar') && (
+          <Fila a="/carros/nuevo" icono={<Plus className="size-[18px]" />}>
+            Agregar carro
+          </Fila>
+        )}
+        {puede('exportar') && (
+          <Fila onClick={exportar} icono={exportando ? <LoaderCircle className="size-[18px] animate-spin" /> : <FileSpreadsheet className="size-[18px]" />}>
+            Exportar inventario a Excel
+          </Fila>
+        )}
+        {puede('usuarios.gestionar') && (
+          <Fila
+            a="/usuarios"
+            icono={<Users className="size-[18px]" />}
+            extra={pendientes > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{pendientes}</span>}
+          >
+            Usuarios y permisos
+          </Fila>
+        )}
+        <Fila a="/agencias" icono={<Building2 className="size-[18px]" />}>
+          Agencias
+        </Fila>
+      </div>
+      {error && <MensajeError texto={error} />}
+      <div className="tarjeta divide-y divide-slate-100 overflow-hidden">
+        <Fila a="/cuenta" icono={<User className="size-[18px]" />}>
+          Mi cuenta
+        </Fila>
+        <Fila a="/instalar" icono={<Download className="size-[18px]" />}>
+          Instalar la app
+        </Fila>
+        <Fila onClick={salir} icono={<LogOut className="size-[18px]" />}>
+          Cerrar sesión
+        </Fila>
+      </div>
+    </div>
+  );
+}

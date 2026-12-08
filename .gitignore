@@ -1,0 +1,10 @@
+node_modules
+dist
+.wrangler
+.dev.vars*
+*.local
+seed/demo.sql
+seed/credenciales.txt
+android/app/build
+android/.gradle
+.DS_Store

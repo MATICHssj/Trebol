@@ -1,0 +1,21 @@
+// Permisos "a la medida": el admin marca casillas por usuario.
+export const PERMISOS = [
+  { clave: 'carros.agregar', nombre: 'Agregar carros', detalle: 'Dar de alta carros nuevos en el inventario' },
+  { clave: 'carros.editar', nombre: 'Editar carros', detalle: 'Cambiar datos, precio, estado y fotos' },
+  { clave: 'carros.eliminar', nombre: 'Eliminar carros', detalle: 'Quitar carros del inventario' },
+  { clave: 'carros.mover', nombre: 'Mover carros', detalle: 'Registrar salidas y confirmar llegadas entre agencias' },
+  { clave: 'exportar', nombre: 'Exportar a Excel', detalle: 'Descargar el inventario como hoja de cálculo' },
+  { clave: 'agencias.gestionar', nombre: 'Gestionar agencias', detalle: 'Crear y editar agencias' },
+  { clave: 'usuarios.gestionar', nombre: 'Gestionar usuarios', detalle: 'Aprobar cuentas y dar o quitar permisos (administrador)' },
+] as const;
+
+export type Permiso = (typeof PERMISOS)[number]['clave'];
+
+export const TODOS_LOS_PERMISOS: Permiso[] = PERMISOS.map((p) => p.clave);
+
+/** Permisos sugeridos al aprobar una cuenta nueva. */
+export const PERMISOS_BASICOS: Permiso[] = ['carros.mover'];
+
+export function esPermiso(x: unknown): x is Permiso {
+  return typeof x === 'string' && (TODOS_LOS_PERMISOS as string[]).includes(x);
+}

@@ -1,0 +1,168 @@
+import { CircleCheck, LoaderCircle } from 'lucide-react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, useLocation } from 'react-router';
+import { api } from '../api';
+import { Logo } from '../componentes/Marco';
+import { Campo, MensajeError } from '../componentes/ui';
+import { useSesion } from '../sesion';
+
+function Pantalla({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-[radial-gradient(ellipse_at_top,_#d3efdd_0%,_#f5f6f3_55%)] px-4 py-10">
+      <div className="mb-8">
+        <Logo />
+      </div>
+      <div className="tarjeta w-full max-w-sm p-6 shadow-lg shadow-marca-900/5">{children}</div>
+      <p className="mt-6 max-w-xs text-center text-xs text-slate-500">Versión de prueba con datos de ejemplo.</p>
+    </div>
+  );
+}
+
+export function Entrar() {
+  const { entrar } = useSesion();
+  const ubicacion = useLocation();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault();
+    setEnviando(true);
+    setError(null);
+    try {
+      await entrar(email.trim(), password);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  const veniaDeQR = ubicacion.pathname.startsWith('/c/');
+
+  return (
+    <Pantalla>
+      <h1 className="text-xl font-bold text-slate-900">Iniciar sesión</h1>
+      <p className="mt-1 mb-5 text-sm text-slate-500">
+        {veniaDeQR ? 'Entra para ver el carro que escaneaste.' : 'Busca dónde está cada carro y registra sus movimientos.'}
+      </p>
+      <form onSubmit={enviar} className="space-y-4">
+        <Campo etiqueta="Correo">
+          <input className="entrada" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        </Campo>
+        <Campo etiqueta="Contraseña">
+          <input
+            className="entrada"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </Campo>
+        {error && <MensajeError texto={error} />}
+        <button className="btn-primario w-full py-3" disabled={enviando}>
+          {enviando && <LoaderCircle className="size-4 animate-spin" />} Entrar
+        </button>
+      </form>
+      <p className="mt-5 text-center text-sm text-slate-600">
+        ¿No tienes cuenta?{' '}
+        <Link to="/registro" className="font-semibold text-marca-700 hover:underline">
+          Regístrate
+        </Link>
+      </p>
+    </Pantalla>
+  );
+}
+
+export function Registro() {
+  const [agencias, setAgencias] = useState<{ id: string; name: string }[]>([]);
+  const [f, setF] = useState({ name: '', email: '', phone: '', agency_id: '', password: '' });
+  const [error, setError] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [listo, setListo] = useState<'pendiente' | 'activo' | null>(null);
+
+  useEffect(() => {
+    api<{ id: string; name: string }[]>('/auth/agencias').then(setAgencias).catch(() => {});
+  }, []);
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault();
+    setEnviando(true);
+    setError(null);
+    try {
+      const r = await api<{ status: 'pendiente' | 'activo' }>('/auth/registro', { body: f });
+      setListo(r.status);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  if (listo) {
+    return (
+      <Pantalla>
+        <div className="flex flex-col items-center text-center">
+          <CircleCheck className="mb-3 size-12 text-marca-600" />
+          <h1 className="text-xl font-bold text-slate-900">¡Cuenta creada!</h1>
+          {listo === 'pendiente' ? (
+            <p className="mt-2 text-sm text-slate-600">
+              Tu cuenta quedó <b>pendiente de aprobación</b>. Avísale a un administrador para que la apruebe y te dé permisos. Después
+              podrás entrar con tu correo y contraseña.
+            </p>
+          ) : (
+            <p className="mt-2 text-sm text-slate-600">Eres la primera cuenta, así que quedaste como administrador.</p>
+          )}
+          <Link to="/" className="btn-primario mt-6 w-full">
+            Ir a iniciar sesión
+          </Link>
+        </div>
+      </Pantalla>
+    );
+  }
+
+  const cambiar = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+
+  return (
+    <Pantalla>
+      <h1 className="text-xl font-bold text-slate-900">Crear cuenta</h1>
+      <p className="mt-1 mb-5 text-sm text-slate-500">Un administrador revisará tu solicitud y te dará permisos.</p>
+      <form onSubmit={enviar} className="space-y-4">
+        <Campo etiqueta="Nombre completo">
+          <input className="entrada" required autoComplete="name" value={f.name} onChange={cambiar('name')} />
+        </Campo>
+        <Campo etiqueta="Correo">
+          <input className="entrada" type="email" required autoComplete="email" value={f.email} onChange={cambiar('email')} />
+        </Campo>
+        <Campo etiqueta="Teléfono (opcional)">
+          <input className="entrada" type="tel" autoComplete="tel" value={f.phone} onChange={cambiar('phone')} />
+        </Campo>
+        <Campo etiqueta="¿En qué agencia trabajas?">
+          <select className="entrada" value={f.agency_id} onChange={cambiar('agency_id')}>
+            <option value="">Elegir después</option>
+            {agencias.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        </Campo>
+        <Campo etiqueta="Contraseña" ayuda="Mínimo 8 caracteres">
+          <input className="entrada" type="password" required minLength={8} autoComplete="new-password" value={f.password} onChange={cambiar('password')} />
+        </Campo>
+        {error && <MensajeError texto={error} />}
+        <button className="btn-primario w-full py-3" disabled={enviando}>
+          {enviando && <LoaderCircle className="size-4 animate-spin" />} Crear cuenta
+        </button>
+      </form>
+      <p className="mt-5 text-center text-sm text-slate-600">
+        ¿Ya tienes cuenta?{' '}
+        <Link to="/" className="font-semibold text-marca-700 hover:underline">
+          Inicia sesión
+        </Link>
+      </p>
+    </Pantalla>
+  );
+}

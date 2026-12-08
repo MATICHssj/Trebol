@@ -1,0 +1,263 @@
+import { Camera, LoaderCircle, X } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useNavigate, useParams } from 'react-router';
+import { ESTADOS_CARRO, TRANSMISIONES, type CarroDetalle } from '../../shared/tipos';
+import { api } from '../api';
+import { Campo, Cargando, Encabezado, MensajeError } from '../componentes/ui';
+import { useAgencias } from '../datos';
+import { useSesion } from '../sesion';
+import { reducirImagen } from '../util';
+
+const MARCAS = [
+  'Audi', 'BMW', 'BYD', 'Chevrolet', 'Chirey', 'Dodge', 'Fiat', 'Ford', 'GMC', 'Honda', 'Hyundai', 'JAC', 'Jeep', 'Kia', 'Mazda',
+  'Mercedes-Benz', 'MG', 'Mitsubishi', 'Nissan', 'Peugeot', 'RAM', 'Renault', 'SEAT', 'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo',
+];
+const COLORES = ['Blanco', 'Negro', 'Gris', 'Plata', 'Rojo', 'Azul', 'Verde', 'Beige', 'Café', 'Vino', 'Naranja', 'Amarillo', 'Dorado'];
+
+type Form = Record<
+  'stock_number' | 'vin' | 'plates' | 'brand' | 'model' | 'version' | 'year' | 'color' | 'mileage' | 'transmission' | 'price' | 'status' | 'notes' | 'agency_id',
+  string
+>;
+
+const VACIO: Form = {
+  stock_number: '', vin: '', plates: '', brand: '', model: '', version: '', year: '', color: '', mileage: '',
+  transmission: '', price: '', status: 'disponible', notes: '', agency_id: '',
+};
+
+function Seccion({ titulo, children, nota }: { titulo: string; children: ReactNode; nota?: string }) {
+  return (
+    <section className="tarjeta p-4 sm:p-5">
+      <h2 className="font-semibold text-slate-900">{titulo}</h2>
+      {nota && <p className="mt-0.5 text-xs text-slate-500">{nota}</p>}
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">{children}</div>
+    </section>
+  );
+}
+
+export function CarroFormulario() {
+  const { id } = useParams();
+  const editando = !!id;
+  const navegar = useNavigate();
+  const { yo, puede } = useSesion();
+  const agencias = useAgencias();
+  const [f, setF] = useState<Form>({ ...VACIO, agency_id: yo?.agency_id ?? '' });
+  const [enTransito, setEnTransito] = useState(false);
+  const [cargando, setCargando] = useState(editando);
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState<string | null>(null);
+  const [fotos, setFotos] = useState<File[]>([]);
+  const entradaFotos = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!id) return;
+    api<CarroDetalle>(`/carros/${id}`)
+      .then((c) => {
+        const s = (v: unknown) => (v === null || v === undefined ? '' : String(v));
+        setF({
+          stock_number: s(c.stock_number), vin: s(c.vin), plates: s(c.plates), brand: s(c.brand), model: s(c.model),
+          version: s(c.version), year: s(c.year), color: s(c.color), mileage: s(c.mileage), transmission: s(c.transmission),
+          price: s(c.price), status: c.status, notes: s(c.notes), agency_id: s(c.agency_id),
+        });
+        setEnTransito(!!c.transito);
+      })
+      .catch((e) => setError(e.message))
+      .finally(() => setCargando(false));
+  }, [id]);
+
+  const permitido = editando ? puede('carros.editar') : puede('carros.agregar');
+  if (!permitido) {
+    return (
+      <>
+        <Encabezado titulo={editando ? 'Editar carro' : 'Agregar carro'} atras />
+        <MensajeError texto="No tienes permiso para esto. Pídele a un administrador que te lo dé." />
+      </>
+    );
+  }
+  if (cargando) return <Cargando />;
+
+  const cambiar = (k: keyof Form) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+
+  async function guardar(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setGuardando('Guardando…');
+    try {
+      const cuerpo = { ...f, agency_id: enTransito ? undefined : f.agency_id };
+      let carroId = id;
+      if (editando) {
+        await api(`/carros/${id}`, { method: 'PUT', body: cuerpo });
+      } else {
+        carroId = (await api<{ id: string }>('/carros', { body: cuerpo })).id;
+        for (let i = 0; i < fotos.length; i++) {
+          setGuardando(`Subiendo foto ${i + 1} de ${fotos.length}…`);
+          const blob = await reducirImagen(fotos[i]);
+          await api(`/carros/${carroId}/fotos`, { method: 'POST', raw: blob, tipo: 'image/jpeg' });
+        }
+      }
+      navegar(`/carros/${carroId}`, { replace: true });
+    } catch (err) {
+      setError((err as Error).message);
+      setGuardando(null);
+    }
+  }
+
+  return (
+    <form onSubmit={guardar} className="mx-auto max-w-3xl space-y-4 pb-24 md:pb-4">
+      <Encabezado
+        titulo={editando ? 'Editar carro' : 'Agregar carro'}
+        subtitulo={editando ? undefined : 'Solo marca, modelo y agencia son obligatorios. Lo demás es opcional.'}
+        atras
+      />
+
+      <Seccion titulo="Ubicación">
+        <Campo
+          etiqueta={editando ? 'Agencia donde está' : '¿En qué agencia está? *'}
+          ayuda={
+            enTransito
+              ? 'El carro va en camino. Confirma la llegada desde su ficha.'
+              : editando
+                ? 'Cámbiala solo para corregir un error. Para trasladarlo usa «Registrar salida».'
+                : undefined
+          }
+        >
+          <select className="entrada" required={!editando} disabled={enTransito} value={f.agency_id} onChange={cambiar('agency_id')}>
+            <option value="" disabled>
+              Elegir agencia…
+            </option>
+            {agencias.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        </Campo>
+        <Campo etiqueta="Estado">
+          <select className="entrada" value={f.status} onChange={cambiar('status')}>
+            {ESTADOS_CARRO.map((e) => (
+              <option key={e.valor} value={e.valor}>
+                {e.nombre}
+              </option>
+            ))}
+          </select>
+        </Campo>
+      </Seccion>
+
+      <Seccion titulo="Descripción">
+        <Campo etiqueta="Marca *">
+          <input className="entrada" required list="marcas" value={f.brand} onChange={cambiar('brand')} placeholder="Ej. Nissan" />
+        </Campo>
+        <Campo etiqueta="Modelo *">
+          <input className="entrada" required value={f.model} onChange={cambiar('model')} placeholder="Ej. Versa" />
+        </Campo>
+        <Campo etiqueta="Versión">
+          <input className="entrada" value={f.version} onChange={cambiar('version')} placeholder="Ej. Advance CVT" />
+        </Campo>
+        <Campo etiqueta="Año">
+          <input className="entrada" inputMode="numeric" value={f.year} onChange={cambiar('year')} placeholder="Ej. 2021" maxLength={4} />
+        </Campo>
+        <Campo etiqueta="Color">
+          <input className="entrada" list="colores" value={f.color} onChange={cambiar('color')} placeholder="Ej. Rojo" />
+        </Campo>
+        <Campo etiqueta="Kilometraje">
+          <input className="entrada" inputMode="numeric" value={f.mileage} onChange={cambiar('mileage')} placeholder="Ej. 45000" />
+        </Campo>
+        <Campo etiqueta="Transmisión">
+          <select className="entrada" value={f.transmission} onChange={cambiar('transmission')}>
+            <option value="">—</option>
+            {TRANSMISIONES.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </Campo>
+        <Campo etiqueta="Precio (MXN)">
+          <input className="entrada" inputMode="numeric" value={f.price} onChange={cambiar('price')} placeholder="Ej. 249900" />
+        </Campo>
+      </Seccion>
+
+      <Seccion titulo="Identificación" nota="Ayuda a encontrarlo rápido en el buscador.">
+        <Campo etiqueta="No. de inventario">
+          <input className="entrada" value={f.stock_number} onChange={cambiar('stock_number')} placeholder="Ej. SN-0142" />
+        </Campo>
+        <Campo etiqueta="Placas">
+          <input className="entrada uppercase placeholder:normal-case" value={f.plates} onChange={cambiar('plates')} placeholder="Ej. ABC-123-D" />
+        </Campo>
+        <div className="sm:col-span-2">
+          <Campo etiqueta="VIN / número de serie">
+            <input className="entrada font-mono uppercase placeholder:font-sans placeholder:normal-case" value={f.vin} onChange={cambiar('vin')} maxLength={40} placeholder="17 caracteres" />
+          </Campo>
+        </div>
+      </Seccion>
+
+      <section className="tarjeta p-4 sm:p-5">
+        <Campo etiqueta="Notas">
+          <textarea
+            className="entrada min-h-24"
+            value={f.notes}
+            onChange={cambiar('notes')}
+            placeholder="Golpes, detalles, dónde están las llaves, documentos pendientes…"
+          />
+        </Campo>
+      </section>
+
+      {!editando && (
+        <section className="tarjeta p-4 sm:p-5">
+          <h2 className="font-semibold text-slate-900">Fotos (opcional)</h2>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {fotos.map((a, i) => (
+              <div key={i} className="relative">
+                <img src={URL.createObjectURL(a)} alt="" className="size-20 rounded-xl object-cover" />
+                <button
+                  type="button"
+                  onClick={() => setFotos(fotos.filter((_, j) => j !== i))}
+                  className="absolute -top-1.5 -right-1.5 grid size-6 place-items-center rounded-full bg-slate-900 text-white"
+                  aria-label="Quitar foto"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={() => entradaFotos.current?.click()}
+              className="grid size-20 place-items-center rounded-xl border-2 border-dashed border-slate-300 text-slate-500 hover:bg-slate-50"
+              aria-label="Agregar fotos"
+            >
+              <Camera className="size-6" />
+            </button>
+          </div>
+          <input
+            ref={entradaFotos}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(e) => {
+              setFotos([...fotos, ...Array.from(e.target.files ?? [])].slice(0, 12));
+              e.target.value = '';
+            }}
+          />
+        </section>
+      )}
+
+      {error && <MensajeError texto={error} />}
+
+      <div className="pb-seguro fixed inset-x-0 bottom-[60px] z-20 border-t border-slate-200 bg-white/95 p-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0">
+        <button className="btn-primario w-full py-3 md:w-auto md:px-8" disabled={!!guardando}>
+          {guardando && <LoaderCircle className="size-4 animate-spin" />}
+          {guardando ?? (editando ? 'Guardar cambios' : 'Agregar al inventario')}
+        </button>
+      </div>
+
+      <datalist id="marcas">
+        {MARCAS.map((m) => (
+          <option key={m} value={m} />
+        ))}
+      </datalist>
+      <datalist id="colores">
+        {COLORES.map((m) => (
+          <option key={m} value={m} />
+        ))}
+      </datalist>
+    </form>
+  );
+}

@@ -1,0 +1,78 @@
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import type { Permiso } from '../shared/permisos';
+import { alExpirarSesion, api, guardarToken, leerToken } from './api';
+
+export interface Yo {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  permissions: Permiso[];
+  agency_id: string | null;
+  agency_name: string | null;
+  usuarios_pendientes: number;
+}
+
+interface Sesion {
+  yo: Yo | null;
+  cargando: boolean;
+  entrar: (email: string, password: string) => Promise<void>;
+  salir: () => Promise<void>;
+  recargar: () => Promise<void>;
+  puede: (p: Permiso) => boolean;
+}
+
+const Ctx = createContext<Sesion | null>(null);
+
+export function ProveedorSesion({ children }: { children: ReactNode }) {
+  const [yo, setYo] = useState<Yo | null>(null);
+  const [cargando, setCargando] = useState(true);
+
+  const recargar = useCallback(async () => {
+    if (!leerToken()) {
+      setYo(null);
+      setCargando(false);
+      return;
+    }
+    try {
+      setYo(await api<Yo>('/yo'));
+    } catch (e) {
+      if ((e as { status?: number }).status === 401 || (e as { status?: number }).status === 403) {
+        guardarToken(null);
+        setYo(null);
+      }
+    } finally {
+      setCargando(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    alExpirarSesion(() => setYo(null));
+    recargar();
+  }, [recargar]);
+
+  const entrar = useCallback(
+    async (email: string, password: string) => {
+      const { token } = await api<{ token: string }>('/auth/entrar', { body: { email, password } });
+      guardarToken(token);
+      await recargar();
+    },
+    [recargar],
+  );
+
+  const salir = useCallback(async () => {
+    await api('/auth/salir', { method: 'POST' }).catch(() => {});
+    guardarToken(null);
+    setYo(null);
+  }, []);
+
+  const puede = useCallback((p: Permiso) => !!yo?.permissions.includes(p), [yo]);
+
+  return <Ctx.Provider value={{ yo, cargando, entrar, salir, recargar, puede }}>{children}</Ctx.Provider>;
+}
+
+export function useSesion(): Sesion {
+  const s = useContext(Ctx);
+  if (!s) throw new Error('useSesion fuera del proveedor');
+  return s;
+}

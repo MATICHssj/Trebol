@@ -1,0 +1,174 @@
+import { ArrowRight, Clock, FileSpreadsheet, LoaderCircle, Truck, UserCheck } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
+import type { Resumen as TResumen } from '../../shared/tipos';
+import { api } from '../api';
+import { Cargando, Encabezado, MensajeError } from '../componentes/ui';
+import { useSesion } from '../sesion';
+import { hace, horasDesde, useDatos } from '../util';
+
+function Cifra({ valor, nombre, color, a }: { valor: number; nombre: string; color: string; a: string }) {
+  return (
+    <Link to={a} className="tarjeta block p-3.5 transition hover:border-slate-300 hover:shadow-md">
+      <div className={`text-2xl font-extrabold tabular-nums ${color}`}>{valor}</div>
+      <div className="text-xs font-medium text-slate-500">{nombre}</div>
+    </Link>
+  );
+}
+
+function Seccion({ titulo, children, extra }: { titulo: string; children: ReactNode; extra?: ReactNode }) {
+  return (
+    <section className="tarjeta overflow-hidden">
+      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+        <h2 className="font-semibold text-slate-900">{titulo}</h2>
+        {extra}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function Resumen() {
+  const { puede } = useSesion();
+  const { datos: r, error, cargando, recargar } = useDatos(() => api<TResumen>('/resumen'), [], 30_000);
+  const [exportando, setExportando] = useState(false);
+  const [errorExportar, setErrorExportar] = useState<string | null>(null);
+
+  async function exportar() {
+    setExportando(true);
+    setErrorExportar(null);
+    try {
+      const { exportarExcel } = await import('../exportar');
+      await exportarExcel();
+    } catch (e) {
+      setErrorExportar((e as Error).message);
+    } finally {
+      setExportando(false);
+    }
+  }
+
+  if (cargando && !r) return <Cargando />;
+  if (error && !r) return <MensajeError texto={error} reintentar={() => recargar()} />;
+  if (!r) return null;
+
+  const enInventario = r.total - (r.por_estado.vendido ?? 0);
+
+  return (
+    <div className="space-y-4">
+      <Encabezado
+        titulo="Resumen"
+        subtitulo="Cómo está el inventario en todas las agencias, en este momento."
+        acciones={
+          puede('exportar') && (
+            <button className="btn-secundario" onClick={exportar} disabled={exportando}>
+              {exportando ? <LoaderCircle className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4 text-marca-700" />}
+              <span className="hidden sm:inline">Exportar a Excel</span>
+              <span className="sm:hidden">Excel</span>
+            </button>
+          )
+        }
+      />
+      {errorExportar && <MensajeError texto={errorExportar} />}
+
+      {r.usuarios_pendientes > 0 && (
+        <Link to="/usuarios" className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900">
+          <UserCheck className="size-5 shrink-0" />
+          <span className="flex-1">
+            <b>{r.usuarios_pendientes}</b> {r.usuarios_pendientes === 1 ? 'persona espera' : 'personas esperan'} aprobación para entrar.
+          </span>
+          <ArrowRight className="size-4" />
+        </Link>
+      )}
+
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+        <Cifra valor={enInventario} nombre="En inventario" color="text-slate-900" a="/" />
+        <Cifra valor={r.por_estado.disponible ?? 0} nombre="Disponibles" color="text-marca-700" a="/?estado=disponible" />
+        <Cifra valor={r.por_estado.apartado ?? 0} nombre="Apartados" color="text-amber-700" a="/?estado=apartado" />
+        <Cifra valor={r.por_estado.taller ?? 0} nombre="En taller" color="text-orange-700" a="/?estado=taller" />
+        <Cifra valor={r.en_transito} nombre="En camino" color="text-sky-700" a="/?agencia=transito&estado=todos" />
+        <Cifra valor={r.por_estado.vendido ?? 0} nombre="Vendidos" color="text-slate-500" a="/?estado=vendido" />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Seccion titulo="Por agencia">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs text-slate-500">
+                  <th className="px-4 py-2 font-medium">Agencia</th>
+                  <th className="px-2 py-2 text-right font-medium" title="Carros físicamente en la agencia (sin vendidos)">Hay</th>
+                  <th className="px-2 py-2 text-right font-medium">Disp.</th>
+                  <th className="px-2 py-2 text-right font-medium">Apart.</th>
+                  <th className="px-2 py-2 text-right font-medium">Taller</th>
+                  <th className="px-4 py-2 text-right font-medium">Llegando</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {r.por_agencia.map((a) => (
+                  <tr key={a.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-2.5">
+                      <Link to={`/?agencia=${a.id}`} className="font-medium text-slate-900 hover:underline">
+                        {a.name}
+                      </Link>
+                    </td>
+                    <td className="px-2 text-right font-bold tabular-nums">{a.total}</td>
+                    <td className="px-2 text-right tabular-nums text-marca-700">{a.disponible || '·'}</td>
+                    <td className="px-2 text-right tabular-nums text-amber-700">{a.apartado || '·'}</td>
+                    <td className="px-2 text-right tabular-nums text-orange-700">{a.taller || '·'}</td>
+                    <td className="px-4 text-right tabular-nums text-sky-700">{a.llegando ? `+${a.llegando}` : '·'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Seccion>
+
+        <Seccion titulo="En camino ahora" extra={<Truck className="size-4 text-sky-600" />}>
+          {r.transitos.length === 0 ? (
+            <p className="px-4 py-6 text-center text-sm text-slate-500">Ningún carro va en camino.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {r.transitos.map((t) => {
+                const tarde = horasDesde(t.started_at) > 24;
+                return (
+                  <li key={t.id}>
+                    <Link to={`/carros/${t.car_id}`} className="block px-4 py-3 hover:bg-slate-50">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-medium text-slate-900">{t.car_label}</span>
+                        <span className={`flex shrink-0 items-center gap-1 text-xs ${tarde ? 'font-semibold text-amber-700' : 'text-slate-500'}`}>
+                          <Clock className="size-3.5" /> {hace(t.started_at)}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 truncate text-sm text-slate-600">
+                        {t.from_agency_name ?? '—'} → <b className="font-semibold text-sky-800">{t.to_agency_name}</b> · {t.driver_name ?? 'sin chofer'}
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Seccion>
+      </div>
+
+      <Seccion titulo="Actividad reciente">
+        <ul className="divide-y divide-slate-100">
+          {r.actividad.map((e) => (
+            <li key={e.id}>
+              <Link to={`/carros/${e.car_id}`} className="flex gap-3 px-4 py-3 text-sm hover:bg-slate-50">
+                <div className="min-w-0 flex-1">
+                  <p className="text-slate-800">
+                    <b className="font-semibold">{e.user_name ?? 'Alguien'}</b> · <span className="font-medium text-slate-900">{e.car_label}</span>
+                  </p>
+                  <p className="line-clamp-2 text-slate-600">{e.message}</p>
+                </div>
+                <span className="shrink-0 text-xs text-slate-500">{hace(e.created_at)}</span>
+              </Link>
+            </li>
+          ))}
+          {r.actividad.length === 0 && <li className="px-4 py-6 text-center text-sm text-slate-500">Sin actividad todavía.</li>}
+        </ul>
+      </Seccion>
+    </div>
+  );
+}

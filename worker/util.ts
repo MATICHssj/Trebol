@@ -1,0 +1,59 @@
+import { HTTPException } from 'hono/http-exception';
+
+const ALFABETO = '23456789abcdefghijkmnpqrstuvwxyz';
+
+/** Identificador aleatorio corto (sin caracteres que se confundan). */
+export function nuevoId(largo = 12): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(largo));
+  let s = '';
+  for (const b of bytes) s += ALFABETO[b % ALFABETO.length];
+  return s;
+}
+
+export function ahora(): string {
+  return new Date().toISOString();
+}
+
+export function error(status: 400 | 401 | 403 | 404 | 409 | 413 | 415 | 429, mensaje: string): never {
+  throw new HTTPException(status, { message: mensaje });
+}
+
+/** Texto opcional: recorta y convierte vacío en null. */
+export function texto(v: unknown, max = 500): string | null {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== 'string' && typeof v !== 'number') error(400, 'Dato con formato inválido');
+  const s = String(v).trim();
+  if (!s) return null;
+  if (s.length > max) error(400, `Un texto excede ${max} caracteres`);
+  return s;
+}
+
+/** Entero opcional (acepta "250,000" o "250 000"). */
+export function entero(v: unknown, nombre: string, min = 0, max = 1_000_000_000): number | null {
+  if (v === undefined || v === null || v === '') return null;
+  const n = typeof v === 'number' ? v : Number(String(v).replace(/[\s,$]/g, ''));
+  if (!Number.isFinite(n) || !Number.isInteger(Math.round(n))) error(400, `${nombre} debe ser un número`);
+  const r = Math.round(n);
+  if (r < min || r > max) error(400, `${nombre} está fuera de rango`);
+  return r;
+}
+
+export function hex(buf: ArrayBuffer | Uint8Array): string {
+  const b = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+export async function sha256Hex(s: string): Promise<string> {
+  return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+}
+
+const PRECIO = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 });
+const NUMERO = new Intl.NumberFormat('es-MX');
+
+export function fmtPrecio(n: number | null): string {
+  return n === null ? 'sin precio' : PRECIO.format(n);
+}
+
+export function fmtNumero(n: number | null): string {
+  return n === null ? '—' : NUMERO.format(n);
+}
