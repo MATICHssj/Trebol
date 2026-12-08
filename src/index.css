@@ -22,6 +22,12 @@
   --color-trebol-600: #178a43;
   --color-trebol-700: #12703a;
   --color-trebol-800: #0f5a30;
+  /* Dorado (acento de agencia) */
+  --color-oro-100: #fbf1d9;
+  --color-oro-300: #ecc76b;
+  --color-oro-400: #e0b04a;
+  --color-oro-500: #c9952e;
+  --color-oro-700: #8a6316;
   --color-fondo: #f3f6fb;
 }
 

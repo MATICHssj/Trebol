@@ -2,7 +2,8 @@
 
 App para saber **dónde está cada carro**, **quién lo movió** y **en qué estado está**, en un grupo de agencias de seminuevos.
 
-- **Inventario sencillo** (pantalla de entrada): lista agrupada por modelo con buscador, pestañas Todos/Nuevos/Seminuevos con conteos, agencia y, solo si se necesitan, más filtros.
+- **Portada**: saludo con las cifras del día, buscador, accesos rápidos (inventario, mi agencia, agregar, escanear, mapa, movimientos, catálogo, promociones), tarjetas por agencia con nuevos y seminuevos, ofertas del momento e inventario organizado por agencia, talleres y en camino.
+- **Inventario sencillo**: lista agrupada por modelo con buscador, pestañas Todos/Nuevos/Seminuevos con conteos, agencia y, solo si se necesitan, más filtros.
 - **Catálogo para clientes** (`/catalogo`, sin cuenta): autos disponibles con fotos, precio, precio de oferta, promociones y en qué agencia verlos (Cómo llegar, llamar, WhatsApp). No muestra placas, VIN, notas ni historial. Cada auto tiene su ficha pública.
 - **Un solo QR por carro**: a un cliente le abre la ficha pública; al personal con sesión, la ficha interna. Etiqueta para el parabrisas (con precio y promoción), etiqueta interna para el llavero y cartel con el QR del catálogo para la sala de exhibición.
 - **Ofertas y promociones**: con el permiso «Catálogo para clientes» se publica u oculta cada auto, se pone precio de oferta con vigencia y texto de promoción, y se administran las promociones generales del catálogo.

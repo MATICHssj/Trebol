@@ -12,6 +12,7 @@ import { Entrar, Registro } from './paginas/Acceso';
 import { Instalar } from './paginas/Instalar';
 import { Mas } from './paginas/Mas';
 import { Inicio } from './paginas/Inicio';
+import { Portada } from './paginas/Portada';
 import { Movimientos } from './paginas/Movimientos';
 import { UbicacionFormulario } from './paginas/UbicacionFormulario';
 import { Ubicaciones } from './paginas/Ubicaciones';
@@ -66,7 +67,7 @@ function Aplicacion() {
       <Route path="/catalogo" element={<Catalogo />} />
       <Route path="/catalogo/:id" element={<FichaPublica />} />
       <Route element={<Marco />}>
-        <Route index element={<Buscar />} />
+        <Route index element={<Portada />} />
         <Route path="buscar" element={<Buscar />} />
         <Route path="agencia" element={<Inicio />} />
         <Route path="carros/nuevo" element={<CarroFormulario />} />

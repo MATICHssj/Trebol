@@ -301,9 +301,9 @@ carros.get('/', async (c) => {
 
   const { results } = await c.env.DB.prepare(
     `${SELECT_CARRO} WHERE ${where.join(' AND ')}
-      ORDER BY (c.transit_id IS NOT NULL) DESC, c.updated_at DESC LIMIT 300`,
+      ORDER BY (c.transit_id IS NOT NULL) DESC, c.updated_at DESC LIMIT ?`,
   )
-    .bind(...params)
+    .bind(...params, Math.min(Math.max(Number(c.req.query('limite')) || 300, 1), 1000))
     .all<FilaCarro>();
   return c.json(results.map(aCarro));
 });

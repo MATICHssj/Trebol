@@ -99,3 +99,52 @@ export function IlustracionAgencia({ className = '' }: { className?: string }) {
     </svg>
   );
 }
+
+/** Camioneta de perfil para la portada (ilustración propia). */
+export function CamionetaHero({ className = '' }: { className?: string }) {
+  const rin = (cx: number) => (
+    <g transform={`translate(${cx} 152)`}>
+      <circle r="35" fill="#0b1220" />
+      <circle r="24" fill="#c7d2e0" />
+      <circle r="24" fill="url(#rin)" />
+      {[0, 72, 144, 216, 288].map((a) => (
+        <rect key={a} x="-3" y="-22" width="6" height="18" rx="2" fill="#7c8aa0" transform={`rotate(${a})`} />
+      ))}
+      <circle r="6" fill="#3b4658" />
+    </g>
+  );
+  return (
+    <svg viewBox="0 0 580 210" className={className} role="img" aria-label="Camioneta">
+      <defs>
+        <linearGradient id="carroceria" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#f8fafc" />
+          <stop offset=".55" stopColor="#dbe3ee" />
+          <stop offset="1" stopColor="#9aa9bf" />
+        </linearGradient>
+        <linearGradient id="vidrio2" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#1e293b" />
+          <stop offset="1" stopColor="#3b5a86" />
+        </linearGradient>
+        <radialGradient id="rin" cx=".35" cy=".35" r=".8">
+          <stop offset="0" stopColor="#ffffff" stopOpacity=".9" />
+          <stop offset="1" stopColor="#8a99ad" stopOpacity=".2" />
+        </radialGradient>
+      </defs>
+      <ellipse cx="290" cy="188" rx="270" ry="12" fill="#020617" opacity=".35" />
+      <path
+        d="M30 150 L30 118 Q32 100 50 96 L120 88 C150 60 172 52 212 50 L360 50 C396 52 420 62 446 84 L502 96 Q536 102 541 118 L543 140 Q543 152 531 152 L470 152 A40 40 0 0 0 390 152 L175 152 A40 40 0 0 0 95 152 L42 152 Q30 152 30 140 Z"
+        fill="url(#carroceria)"
+      />
+      <path d="M140 90 C164 66 182 60 214 58 L298 58 L298 90 Z" fill="url(#vidrio2)" />
+      <path d="M308 58 L356 58 C386 60 406 70 426 88 L308 90 Z" fill="url(#vidrio2)" />
+      <path d="M58 112 L528 106" stroke="#ffffff" strokeWidth="3" opacity=".7" />
+      <path d="M60 126 L520 122" stroke="#64748b" strokeWidth="1.5" opacity=".35" />
+      <path d="M512 102 L538 108 L536 118 L514 114 Z" fill="#fde68a" />
+      <path d="M31 104 L46 101 L46 114 L31 116 Z" fill="#dc2626" />
+      <rect x="250" y="104" width="22" height="4" rx="2" fill="#94a3b8" />
+      <rect x="360" y="102" width="22" height="4" rx="2" fill="#94a3b8" />
+      {rin(135)}
+      {rin(430)}
+    </svg>
+  );
+}

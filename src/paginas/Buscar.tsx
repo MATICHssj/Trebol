@@ -75,7 +75,7 @@ export function TarjetaCarro({ carro }: { carro: Carro }) {
 }
 
 /** Renglón sencillo del inventario. */
-function Renglon({ c }: { c: Carro }) {
+export function Renglon({ c, conModelo }: { c: Carro; conModelo?: boolean }) {
   const lugar = c.transito ? (
     <span className="inline-flex items-center gap-1 text-violet-700">
       <Truck className="size-3.5" /> Hacia {c.transito.to_agency_name}
@@ -96,9 +96,9 @@ function Renglon({ c }: { c: Carro }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 text-[15px] text-slate-900">
             <span className="truncate font-semibold">
-              {[c.version, c.year].filter(Boolean).join(' ') || c.model}
+              {conModelo ? `${c.brand} ${c.model} ${[c.version, c.year].filter(Boolean).join(' ')}` : [c.version, c.year].filter(Boolean).join(' ') || c.model}
             </span>
-            <span className="truncate text-slate-500">· {c.color ?? 'sin color'}</span>
+            {!conModelo && <span className="truncate text-slate-500">· {c.color ?? 'sin color'}</span>}
           </div>
           <div className="flex min-w-0 items-center gap-2 text-[13px] text-slate-600">
             <span className="truncate">{lugar}</span>
@@ -125,6 +125,7 @@ export function Buscar() {
   const tipo = params.get('tipo') ?? '';
   const de = params.get('de') ?? '';
   const ubicacionExtra = params.get('ubicacion') ?? '';
+  const agrupar = params.get('agrupar') === 'agencia' ? 'agencia' : 'modelo';
   const qDiferida = useDebounce(q, 250);
   const [verFiltros, setVerFiltros] = useState(estado !== 'activos' || agencia === 'transito' || agencia === 'revisar');
 
@@ -154,15 +155,20 @@ export function Buscar() {
   const conteo = { '': todos.length, nuevo: todos.filter((c) => c.condition === 'nuevo').length, seminuevo: todos.filter((c) => c.condition === 'seminuevo').length };
   const disponibles = lista.filter((c) => c.status === 'disponible').length;
 
-  // Agrupado por marca y modelo, en orden alfabético
+  // Agrupado por modelo (alfabético) o por agencia (la propia primero; luego talleres y en camino)
   const grupos = useMemo(() => {
     const m = new Map<string, Carro[]>();
-    for (const c of [...lista].sort((a, b) => `${a.brand} ${a.model}`.localeCompare(`${b.brand} ${b.model}`, 'es') || (b.year ?? 0) - (a.year ?? 0))) {
-      const k = `${c.brand} ${c.model}`;
-      m.set(k, [...(m.get(k) ?? []), c]);
+    const orden = [...lista].sort((a, b) => `${a.brand} ${a.model}`.localeCompare(`${b.brand} ${b.model}`, 'es') || (b.year ?? 0) - (a.year ?? 0));
+    const llave = (c: Carro) =>
+      agrupar === 'modelo' ? `${c.brand} ${c.model}` : c.transito ? 'En camino' : c.agency_kind === 'taller' ? `Taller: ${c.agency_name}` : (c.agency_name ?? 'Sin agencia');
+    for (const c of orden) m.set(llave(c), [...(m.get(llave(c)) ?? []), c]);
+    const entradas = [...m.entries()];
+    if (agrupar === 'agencia') {
+      const peso = (k: string) => (k === yo?.agency_name ? 0 : k === 'En camino' ? 3 : k.startsWith('Taller: ') ? 2 : 1);
+      entradas.sort(([a], [b]) => peso(a) - peso(b) || a.localeCompare(b, 'es'));
     }
-    return [...m.entries()];
-  }, [lista]);
+    return entradas;
+  }, [lista, agrupar, yo?.agency_name]);
 
   const hayFiltros = q || agencia || tipo || de || ubicacionExtra || estado !== 'activos';
   const nombreDe = agencias.find((a) => a.id === de)?.name;
@@ -257,6 +263,25 @@ export function Buscar() {
         {verFiltros && (
           <div className="tarjeta space-y-2.5 p-3">
             <div>
+              <div className="mb-1.5 text-xs font-semibold text-slate-500">Agrupar por</div>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  ['modelo', 'Modelo'],
+                  ['agencia', 'Agencia'],
+                ].map(([v, n]) => (
+                  <button
+                    key={v}
+                    onClick={() => poner('agrupar', v === 'modelo' ? '' : v)}
+                    className={`h-9 rounded-full px-3 text-sm font-medium ring-1 ring-inset transition ${
+                      agrupar === v ? 'bg-marca-800 text-white ring-marca-800' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
               <div className="mb-1.5 text-xs font-semibold text-slate-500">Estado</div>
               <div className="flex flex-wrap gap-1.5">
                 {FILTROS_ESTADO.map((f) => (
@@ -336,15 +361,17 @@ export function Buscar() {
               <h2 className="mb-1.5 flex items-center gap-2 px-1 text-sm font-bold text-slate-800">
                 {modelo}
                 <span className="rounded-full bg-slate-200 px-2 text-xs font-bold text-slate-600 tabular-nums">{carros.length}</span>
-                <span className="flex gap-1">
-                  {[...new Set(carros.map((c) => c.condition))].map((k) => (
-                    <InsigniaCondicion key={k} condicion={k} />
-                  ))}
-                </span>
+                {agrupar === 'modelo' && (
+                  <span className="flex gap-1">
+                    {[...new Set(carros.map((c) => c.condition))].map((k) => (
+                      <InsigniaCondicion key={k} condicion={k} />
+                    ))}
+                  </span>
+                )}
               </h2>
               <ul className="tarjeta divide-y divide-slate-100 overflow-hidden">
                 {carros.map((c) => (
-                  <Renglon key={c.id} c={c} />
+                  <Renglon key={c.id} c={c} conModelo={agrupar === 'agencia'} />
                 ))}
               </ul>
             </section>

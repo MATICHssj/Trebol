@@ -1,4 +1,4 @@
-import { BadgePercent, CarFront, Download, House, LayoutDashboard, LogOut, Store, Map as IconoMapa, Menu, Plus, Route, ScanLine, Search, User, Users } from 'lucide-react';
+import { BadgePercent, CarFront, Sparkles, Download, House, LayoutDashboard, LogOut, Store, Map as IconoMapa, Menu, Plus, Route, ScanLine, Search, User, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { DEMO, servidorDemo } from '../modo';
@@ -100,7 +100,10 @@ export function Marco() {
           <Logo claro />
         </div>
         <nav className="relative flex flex-col gap-1">
-          <EnlaceLateral a="/" icono={<CarFront className="size-[18px]" />}>
+          <EnlaceLateral a="/" icono={<Sparkles className="size-[18px]" />}>
+            Inicio
+          </EnlaceLateral>
+          <EnlaceLateral a="/buscar" icono={<CarFront className="size-[18px]" />}>
             Inventario
           </EnlaceLateral>
           <EnlaceLateral a="/agencia" icono={<House className="size-[18px]" />}>
@@ -171,11 +174,11 @@ export function Marco() {
 
         {/* Pestañas inferiores (celular) */}
         <nav className="no-imprimir pb-seguro fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white/95 backdrop-blur md:hidden">
-          <Pestana a="/" icono={<CarFront className="size-5" />}>
-            Inventario
+          <Pestana a="/" icono={<Sparkles className="size-5" />}>
+            Inicio
           </Pestana>
-          <Pestana a="/agencia" icono={<House className="size-5" />}>
-            Mi agencia
+          <Pestana a="/buscar" icono={<CarFront className="size-5" />}>
+            Inventario
           </Pestana>
           <Pestana a="/ubicaciones" icono={<IconoMapa className="size-5" />}>
             Mapa
