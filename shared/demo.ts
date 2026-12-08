@@ -22,18 +22,25 @@ export const AGENCIAS_DEMO = [
 type ClaveAgencia = (typeof AGENCIAS_DEMO)[number]['clave'];
 const AG = Object.fromEntries(AGENCIAS_DEMO.map((a) => [a.clave, a])) as Record<ClaveAgencia, (typeof AGENCIAS_DEMO)[number]>;
 
+// Permisos por puesto (iguales a shared/roles.ts; se repiten aquí para que Node ejecute este archivo solo)
 const TODOS = [
   'carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.mover', 'carros.confirmar_todas',
-  'reportes.resolver', 'catalogo.gestionar', 'exportar', 'agencias.gestionar', 'usuarios.gestionar',
+  'reportes.resolver', 'catalogo.gestionar', 'exportar', 'agencias.gestionar', 'usuarios.agencia', 'usuarios.gestionar',
 ];
+const GERENTE = ['carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.mover', 'reportes.resolver', 'catalogo.gestionar', 'exportar', 'usuarios.agencia'];
+const VALUADOR = ['carros.agregar', 'carros.editar', 'carros.mover'];
+const MOVER = ['carros.mover'];
 
+// ag = agencia principal; mas = otras agencias a su cargo
 export const USUARIOS_DEMO = [
-  { clave: 'admin', id: 'usadmin0', name: 'Administración', email: 'admin@demo.mx', puesto: 'Administrador (todos los permisos)', perms: TODOS, ag: 'uni', status: 'activo' },
-  { clave: 'laura', id: 'uslaura0', name: 'Laura Méndez', email: 'laura@demo.mx', puesto: 'Gerente de seminuevos, Universidad', perms: ['carros.agregar', 'carros.editar', 'carros.mover', 'reportes.resolver', 'catalogo.gestionar', 'exportar'], ag: 'uni', status: 'activo' },
-  { clave: 'carlos', id: 'uscarlos', name: 'Carlos Ruiz', email: 'carlos@demo.mx', puesto: 'Asesor de ventas, Ermita', perms: ['carros.mover'], ag: 'erm', status: 'activo' },
-  { clave: 'sofia', id: 'ussofia0', name: 'Sofía Herrera', email: 'sofia@demo.mx', puesto: 'Asesora de ventas, Texcoco', perms: ['carros.mover', 'carros.editar'], ag: 'tex', status: 'activo' },
-  { clave: 'jorge', id: 'usjorge0', name: 'Jorge Salinas', email: 'jorge@demo.mx', puesto: 'Encargado de patio, Ixtapaluca', perms: ['carros.mover'], ag: 'ixt', status: 'activo' },
-  { clave: 'pedro', id: 'uspedro0', name: 'Pedro Gómez', email: 'pedro@demo.mx', puesto: 'Se registró y espera aprobación', perms: [], ag: 'ixt', status: 'pendiente' },
+  { clave: 'admin', id: 'usadmin0', name: 'Administración', email: 'admin@demo.mx', role: 'director', puesto: 'Dirección (administra todo el grupo)', perms: TODOS, ag: 'uni', mas: [], status: 'activo' },
+  { clave: 'laura', id: 'uslaura0', name: 'Laura Méndez', email: 'laura@demo.mx', role: 'gerente', puesto: 'Gerente de Universidad y de la bodega', perms: GERENTE, ag: 'uni', mas: ['bod'], status: 'activo' },
+  { clave: 'miguel', id: 'usmiguel', name: 'Miguel Torres', email: 'miguel@demo.mx', role: 'gerente', puesto: 'Gerente de Ermita y Texcoco', perms: GERENTE, ag: 'erm', mas: ['tex'], status: 'activo' },
+  { clave: 'ana', id: 'usana000', name: 'Ana López', email: 'ana@demo.mx', role: 'valuador', puesto: 'Valuadora, Universidad', perms: VALUADOR, ag: 'uni', mas: [], status: 'activo' },
+  { clave: 'sofia', id: 'ussofia0', name: 'Sofía Herrera', email: 'sofia@demo.mx', role: 'valuador', puesto: 'Valuadora, Texcoco', perms: VALUADOR, ag: 'tex', mas: [], status: 'activo' },
+  { clave: 'carlos', id: 'uscarlos', name: 'Carlos Ruiz', email: 'carlos@demo.mx', role: 'vendedor', puesto: 'Asesor de ventas, Ermita', perms: MOVER, ag: 'erm', mas: [], status: 'activo' },
+  { clave: 'jorge', id: 'usjorge0', name: 'Jorge Salinas', email: 'jorge@demo.mx', role: 'patio', puesto: 'Patio y traslados, Ixtapaluca', perms: MOVER, ag: 'ixt', mas: [], status: 'activo' },
+  { clave: 'pedro', id: 'uspedro0', name: 'Pedro Gómez', email: 'pedro@demo.mx', role: 'vendedor', puesto: 'Se registró y espera aprobación', perms: [], ag: 'ixt', mas: [], status: 'pendiente' },
 ] as const;
 
 type ClaveUsuario = (typeof USUARIOS_DEMO)[number]['clave'];
@@ -81,7 +88,7 @@ export async function sentenciasDemo({ ahora, password, hash }: OpcionesDemo): P
   const id = (pref: string) => `${pref}${(++n).toString(36).padStart(6, '0')}`;
 
   const sql: string[] = [];
-  for (const t of ['photos', 'reports', 'car_events', 'movements', 'promos', 'cars', 'sessions', 'users', 'agencies']) sql.push(`DELETE FROM ${t};`);
+  for (const t of ['photos', 'reports', 'car_events', 'movements', 'promos', 'cars', 'sessions', 'user_events', 'user_agencies', 'users', 'agencies']) sql.push(`DELETE FROM ${t};`);
 
   for (const a of AGENCIAS_DEMO) {
     sql.push(
@@ -90,15 +97,28 @@ export async function sentenciasDemo({ ahora, password, hash }: OpcionesDemo): P
       ].map(q).join(', ')});`,
     );
   }
+  const NOMBRE_ROL: Record<string, string> = { director: 'Dirección', gerente: 'Gerente de agencia', valuador: 'Valuador', vendedor: 'Asesor de ventas', patio: 'Patio y traslados' };
   for (const u of USUARIOS_DEMO) {
     const aprobado = u.status === 'activo' && u.clave !== 'admin';
+    // Los gerentes los aprobó Dirección; al resto, el gerente de su agencia
+    const aprobo = u.role === 'gerente' ? US.admin : u.ag === 'erm' || u.ag === 'tex' ? US.miguel : u.ag === 'uni' ? US.laura : US.admin;
     sql.push(
-      `INSERT INTO users (id, name, email, phone, password_hash, status, permissions, agency_id, created_at, approved_by, approved_at) VALUES (${[
-        u.id, u.name, u.email, null, await hash(password), u.status, JSON.stringify(u.perms), AG[u.ag].id,
-        hace(u.clave === 'pedro' ? 5 : 24 * 120), aprobado ? US.admin.id : null, aprobado ? hace(24 * 119) : null,
+      `INSERT INTO users (id, name, email, phone, password_hash, status, permissions, agency_id, role, created_at, approved_by, approved_at) VALUES (${[
+        u.id, u.name, u.email, null, await hash(password), u.status, JSON.stringify(u.perms), AG[u.ag].id, u.role,
+        hace(u.clave === 'pedro' ? 5 : 24 * 120), aprobado ? aprobo.id : null, aprobado ? hace(24 * 119) : null,
       ].map(q).join(', ')});`,
     );
+    for (const a of [u.ag, ...u.mas]) sql.push(`INSERT INTO user_agencies (user_id, agency_id) VALUES (${q(u.id)}, ${q(AG[a].id)});`);
+    if (aprobado) {
+      sql.push(
+        `INSERT INTO user_events (id, user_id, actor_id, message, created_at) VALUES (${[id('u'), u.id, aprobo.id, `Aprobó la cuenta como ${NOMBRE_ROL[u.role]}.`, hace(24 * 119)].map(q).join(', ')});`,
+      );
+    }
   }
+  sql.push(
+    `INSERT INTO user_events (id, user_id, actor_id, message, created_at) VALUES (${[id('u'), US.laura.id, US.admin.id, 'Lo agregó a Bodega de seminuevos.', hace(24 * 60)].map(q).join(', ')});`,
+    `INSERT INTO user_events (id, user_id, actor_id, message, created_at) VALUES (${[id('u'), US.sofia.id, US.miguel.id, 'Cambió el puesto: Asesor de ventas → Valuador.', hace(24 * 40)].map(q).join(', ')});`,
+  );
 
   const coches = CARROS.map((f, i) => {
     const [condition, brand, model, version, year, color, mileage, transmission, price, status, ag, plates, notes] = f;
@@ -176,7 +196,8 @@ export async function sentenciasDemo({ ahora, password, hash }: OpcionesDemo): P
   for (const c of coches) {
     const primero = movs.filter((m) => m.car === c.id).sort((a, b) => a.at.localeCompare(b.at))[0];
     const origen = (Object.keys(AG) as ClaveAgencia[]).find((k) => AG[k].id === (primero?.from ?? c.agency_id))!;
-    const quien: ClaveUsuario = origen === 'uni' ? 'laura' : 'admin';
+    // Los carros los dan de alta los valuadores (o el gerente donde no hay valuador)
+    const quien: ClaveUsuario = origen === 'uni' ? 'ana' : origen === 'tex' ? 'sofia' : origen === 'erm' ? 'miguel' : 'admin';
     if (AG[origen].kind !== 'agencia') throw new Error(`El carro ${c.model} se daría de alta en ${AG[origen].name}`);
     ev(c, quien, 'creado', `Dio de alta el carro (${c.condition}) en ${AG[origen].name}.`, (ahora - Date.parse(c.created_at)) / 3_600_000);
   }
@@ -208,6 +229,24 @@ export async function sentenciasDemo({ ahora, password, hash }: OpcionesDemo): P
       ].map(q).join(', ')});`,
     );
   }
+  // Carros que se quitaron del inventario (para el registro de altas y bajas)
+  const quitados: [string, string, string, number, string, ClaveAgencia, ClaveUsuario, ClaveUsuario, string, number, number][] = [
+    // [marca, modelo, versión, año, color, agencia, dio de alta, quitó, motivo, horas alta, horas baja]
+    ['Chevrolet', 'Spark', 'LT', 2019, 'Azul', 'ixt', 'admin', 'admin', 'Se capturó dos veces (duplicado del N-02100).', 24 * 15, 24 * 15 - 2],
+    ['Nissan', 'March', 'Sense', 2018, 'Gris', 'tex', 'sofia', 'miguel', 'Se regresó al cliente: no se cerró la compra a cuenta.', 24 * 8, 24 * 6],
+  ];
+  for (const [brand, model, version, year, color, ag, alta, baja, motivo, hAlta, hBaja] of quitados) {
+    const cid = id('c');
+    const texto = normalizar([brand, model, version, year, color].join(' '));
+    sql.push(
+      `INSERT INTO cars (id, brand, model, version, year, color, status, condition, agency_id, home_agency_id, search_text, created_by, created_at, updated_at, deleted_at) VALUES (${[
+        cid, brand, model, version, year, color, 'disponible', 'seminuevo', AG[ag].id, AG[ag].id, texto, US[alta].id, hace(hAlta), hace(hBaja), hace(hBaja),
+      ].map(q).join(', ')});`,
+    );
+    eventos.push({ car: cid, user: US[alta].id, type: 'creado', message: `Dio de alta el carro (seminuevo) en ${AG[ag].name}.`, at: hace(hAlta) });
+    eventos.push({ car: cid, user: US[baja].id, type: 'eliminado', message: `Quitó el carro del inventario. Motivo: ${motivo}`, at: hace(hBaja) });
+  }
+
   for (const m of movs) {
     sql.push(
       `INSERT INTO movements (id, car_id, from_agency_id, to_agency_id, driver_id, driver_name, status, notes, started_by, started_at, closed_by, closed_at, close_notes, transfer) VALUES (${[

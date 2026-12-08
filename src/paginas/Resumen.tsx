@@ -76,7 +76,7 @@ export function Resumen({ tipo = '', incrustado = false }: { tipo?: '' | 'nuevo'
       {errorExportar && <MensajeError texto={errorExportar} />}
 
       {r.usuarios_pendientes > 0 && (
-        <Link to="/usuarios" className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900">
+        <Link to="/personal" className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900">
           <UserCheck className="size-5 shrink-0" />
           <span className="flex-1">
             <b>{r.usuarios_pendientes}</b> {r.usuarios_pendientes === 1 ? 'persona espera' : 'personas esperan'} aprobación para entrar.

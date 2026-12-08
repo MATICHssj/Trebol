@@ -1,4 +1,4 @@
-import { BadgePercent, CarFront, Sparkles, Download, House, LayoutDashboard, LogOut, Store, Map as IconoMapa, Menu, Plus, Route, ScanLine, Search, User, Users } from 'lucide-react';
+import { BadgePercent, CarFront, ClipboardList, Sparkles, Download, House, LayoutDashboard, LogOut, Store, Map as IconoMapa, Menu, Plus, Route, ScanLine, Search, User, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { DEMO, servidorDemo } from '../modo';
@@ -135,9 +135,14 @@ export function Marco() {
               Promociones
             </EnlaceLateral>
           )}
-          {puede('usuarios.gestionar') && (
-            <EnlaceLateral a="/usuarios" icono={<Users className="size-[18px]" />} extra={<Insignia n={pendientes} />}>
-              Usuarios y permisos
+          {(puede('usuarios.gestionar') || puede('usuarios.agencia')) && (
+            <EnlaceLateral a="/personal" icono={<Users className="size-[18px]" />} extra={<Insignia n={pendientes} />}>
+              Personal
+            </EnlaceLateral>
+          )}
+          {(puede('usuarios.gestionar') || puede('usuarios.agencia') || puede('carros.eliminar')) && (
+            <EnlaceLateral a="/altas-bajas" icono={<ClipboardList className="size-[18px]" />}>
+              Altas y bajas
             </EnlaceLateral>
           )}
           <EnlaceLateral a="/instalar" icono={<Download className="size-[18px]" />}>

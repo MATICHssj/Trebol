@@ -1,6 +1,8 @@
 import {
   ArrowRight,
   BadgePercent,
+  ClipboardList,
+  Users,
   CarFront,
   House,
   LayoutDashboard,
@@ -74,7 +76,7 @@ export function Portada() {
   const ofertas = lista.filter(conOferta);
   const lugares = agencias
     .filter((a) => a.kind === 'agencia' || a.kind === 'bodega')
-    .sort((a, b) => Number(b.id === yo?.agency_id) - Number(a.id === yo?.agency_id) || Number(a.kind === 'bodega') - Number(b.kind === 'bodega'));
+    .sort((a, b) => Number(!!yo?.agencias.includes(b.id)) - Number(!!yo?.agencias.includes(a.id)) || Number(a.kind === 'bodega') - Number(b.kind === 'bodega'));
   const deLugar = (id: string) => lista.filter((c) => !c.transito && c.agency_id === id);
   const qt = tipo ? `&tipo=${tipo}` : '';
   const primerNombre = yo?.name.split(' ')[0] ?? '';
@@ -169,6 +171,22 @@ export function Portada() {
               Resumen
             </Acceso>
           )}
+          {(puede('usuarios.gestionar') || puede('usuarios.agencia')) && (
+            <>
+              <Acceso a="/personal" color="bg-oro-400 text-marca-950" icono={<Users className="size-6" />}>
+                Personal{yo?.usuarios_pendientes ? ` (${yo.usuarios_pendientes})` : ''}
+              </Acceso>
+              <Acceso a="/altas-bajas" color="bg-red-100 text-red-700" icono={<ClipboardList className="size-6" />}>
+                Altas y bajas
+              </Acceso>
+              <Acceso a="/resumen" color="bg-slate-200 text-slate-700" icono={<LayoutDashboard className="size-6" />}>
+                Resumen
+              </Acceso>
+              <Acceso a="/ubicaciones" color="bg-marca-50 text-marca-700" icono={<MapPin className="size-6" />}>
+                Lugares
+              </Acceso>
+            </>
+          )}
         </section>
 
         {/* Nuevos / seminuevos */}
@@ -211,7 +229,7 @@ export function Portada() {
               <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
                 {lugares.map((a) => {
                   const cs = deLugar(a.id);
-                  const mia = a.id === yo?.agency_id;
+                  const mia = !!yo?.agencias.includes(a.id);
                   const llegan = lista.filter((c) => c.transito?.to_agency_id === a.id).length;
                   return (
                     <a

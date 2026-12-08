@@ -1,60 +1,136 @@
-import { Check, LoaderCircle, ShieldCheck, UserCheck, Users as IconoUsuarios, UserX } from 'lucide-react';
+import { Check, History, LoaderCircle, Lock, Search, UserCheck, Users as IconoUsuarios, UserX } from 'lucide-react';
 import { useState } from 'react';
-import { PERMISOS, PERMISOS_BASICOS, TODOS_LOS_PERMISOS, type Permiso } from '../../shared/permisos';
-import type { EstadoUsuario, Usuario } from '../../shared/tipos';
+import { PERMISOS, type Permiso } from '../../shared/permisos';
+import { nivelRol, nombreRol, rol as datosRol, ROLES, type Rol } from '../../shared/roles';
+import type { EstadoUsuario } from '../../shared/tipos';
 import { api } from '../api';
 import { Campo, Cargando, Encabezado, MensajeError, Modal, useConfirmar, Vacio } from '../componentes/ui';
 import { useAgencias } from '../datos';
 import { useSesion } from '../sesion';
-import { hace, useDatos } from '../util';
+import { fecha, hace, useDatos } from '../util';
 
-const NOMBRE_ESTADO: Record<EstadoUsuario, string> = {
-  pendiente: 'Pendiente',
-  activo: 'Activo',
-  desactivado: 'Desactivado',
-  rechazado: 'Rechazado',
+interface Persona {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  status: EstadoUsuario;
+  role: Rol;
+  permissions: Permiso[];
+  agency_id: string | null;
+  agencias: string[];
+  created_at: string;
+  last_login_at: string | null;
+  approved_by_name: string | null;
+  altas: number;
+  bajas: number;
+  editable: boolean;
+  motivo_no: string | null;
+}
+
+const SOLO_DIRECCION: Permiso[] = ['usuarios.gestionar', 'usuarios.agencia', 'agencias.gestionar'];
+
+const COLOR_ROL: Record<Rol, string> = {
+  director: 'bg-oro-400 text-marca-950',
+  gerente: 'bg-marca-700 text-white',
+  valuador: 'bg-trebol-500 text-white',
+  vendedor: 'bg-sky-100 text-sky-800',
+  patio: 'bg-slate-200 text-slate-700',
 };
 
-const ESTILO_ESTADO: Record<EstadoUsuario, string> = {
-  pendiente: 'bg-amber-100 text-amber-800',
-  activo: 'bg-marca-100 text-marca-800',
-  desactivado: 'bg-slate-200 text-slate-600',
-  rechazado: 'bg-red-100 text-red-700',
-};
+export function InsigniaRol({ rol }: { rol: string }) {
+  const r = datosRol(rol);
+  return <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold ${COLOR_ROL[r.clave]}`}>{r.nombre}</span>;
+}
+
+const iniciales = (n: string) =>
+  n
+    .split(' ')
+    .slice(0, 2)
+    .map((p) => p[0])
+    .join('')
+    .toUpperCase();
 
 export function Usuarios() {
   const { puede, yo, recargar: recargarYo } = useSesion();
-  const { datos, error, cargando, recargar } = useDatos(() => api<Usuario[]>('/usuarios'), []);
-  const [editando, setEditando] = useState<Usuario | null>(null);
-  const [aprobando, setAprobando] = useState(false);
-  const editar = (u: Usuario, aprobar = false) => {
-    setAprobando(aprobar);
-    setEditando(u);
-  };
+  const agencias = useAgencias().filter((a) => a.kind === 'agencia' || a.kind === 'bodega');
+  const { datos, error, cargando, recargar } = useDatos(() => api<Persona[]>('/usuarios'), []);
+  const [abierta, setAbierta] = useState<{ p: Persona; aprobar?: boolean } | null>(null);
+  const [q, setQ] = useState('');
+  const [filtroAg, setFiltroAg] = useState('');
+  const [filtroRol, setFiltroRol] = useState<'' | Rol>('');
+  const director = puede('usuarios.gestionar');
 
-  if (!puede('usuarios.gestionar')) {
+  if (!director && !puede('usuarios.agencia')) {
     return (
       <>
-        <Encabezado titulo="Usuarios y permisos" atras />
-        <MensajeError texto="Solo un administrador puede ver esta sección." />
+        <Encabezado titulo="Personal" atras />
+        <MensajeError texto="Solo gerentes y Dirección pueden ver al personal." />
       </>
     );
   }
   if (cargando && !datos) return <Cargando />;
 
-  const pendientes = datos?.filter((u) => u.status === 'pendiente') ?? [];
-  const activos = datos?.filter((u) => u.status === 'activo') ?? [];
-  const otros = datos?.filter((u) => u.status !== 'pendiente' && u.status !== 'activo') ?? [];
+  const nombreAg = (id: string) => agencias.find((a) => a.id === id)?.name ?? '—';
+  const misAgencias = (yo?.agencias ?? []).map(nombreAg).join(', ');
+  const texto = q.trim().toLowerCase();
+  const lista = (datos ?? []).filter(
+    (u) =>
+      (!texto || u.name.toLowerCase().includes(texto) || u.email.toLowerCase().includes(texto)) &&
+      (!filtroAg || u.agencias.includes(filtroAg)) &&
+      (!filtroRol || u.role === filtroRol),
+  );
+  const pendientes = lista.filter((u) => u.status === 'pendiente');
+  const activos = lista.filter((u) => u.status === 'activo');
+  const otros = lista.filter((u) => u.status !== 'pendiente' && u.status !== 'activo');
 
   const alGuardar = () => {
-    setEditando(null);
+    setAbierta(null);
     recargar(true);
     recargarYo();
   };
 
   return (
     <div className="space-y-5">
-      <Encabezado titulo="Usuarios y permisos" subtitulo="Aprueba cuentas nuevas y decide qué puede hacer cada persona." />
+      <Encabezado
+        titulo="Personal"
+        subtitulo={
+          director
+            ? 'Todo el personal del grupo. Como Dirección puedes cambiar a cualquiera, incluidos los gerentes.'
+            : `Todo el personal de la app. Puedes administrar a quien esté en tus agencias (${misAgencias || 'ninguna'}) y agregar gente a ellas.`
+        }
+      />
+
+      <div className="tarjeta space-y-2.5 p-3">
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
+          <input className="entrada h-11 pl-9" placeholder="Buscar por nombre o correo" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar persona" />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <select className="entrada h-10 w-auto min-w-0 flex-1 py-0 text-sm" value={filtroAg} onChange={(e) => setFiltroAg(e.target.value)} aria-label="Agencia">
+            <option value="">Todas las agencias</option>
+            {agencias.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+          <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+            {[{ clave: '' as const, nombre: 'Todos' }, ...ROLES].map((r) => (
+              <button
+                key={r.clave}
+                onClick={() => setFiltroRol(r.clave)}
+                className={`h-10 shrink-0 rounded-full px-3 text-sm font-medium ring-1 ring-inset ${
+                  filtroRol === r.clave ? 'bg-marca-800 text-white ring-marca-800' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'
+                }`}
+              >
+                {r.clave ? r.nombre.replace(' de agencia', '').replace('Asesor de ventas', 'Asesores') : r.nombre}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {error && <MensajeError texto={error} reintentar={() => recargar()} />}
 
       {pendientes.length > 0 && (
@@ -64,22 +140,28 @@ export function Usuarios() {
           </h2>
           <div className="space-y-2">
             {pendientes.map((u) => (
-              <TarjetaPendiente key={u.id} usuario={u} aprobar={() => editar({ ...u, status: 'activo', permissions: PERMISOS_BASICOS }, true)} alCambiar={alGuardar} />
+              <TarjetaPendiente
+                key={u.id}
+                usuario={u}
+                agencia={u.agencias.map(nombreAg).join(', ')}
+                aprobar={() => setAbierta({ p: { ...u, status: 'activo' }, aprobar: true })}
+                alCambiar={alGuardar}
+              />
             ))}
           </div>
         </section>
       )}
 
-      <Lista titulo={`Activos (${activos.length})`} usuarios={activos} editar={editar} yoId={yo?.id} />
-      {otros.length > 0 && <Lista titulo={`Desactivados y rechazados (${otros.length})`} usuarios={otros} editar={editar} yoId={yo?.id} />}
-      {datos?.length === 0 && <Vacio icono={<IconoUsuarios className="size-7" />} titulo="Sin usuarios" />}
+      <Lista titulo={`Activos (${activos.length})`} personas={activos} abrir={(p) => setAbierta({ p })} yoId={yo?.id} nombreAg={nombreAg} />
+      {otros.length > 0 && <Lista titulo={`Desactivados y rechazados (${otros.length})`} personas={otros} abrir={(p) => setAbierta({ p })} yoId={yo?.id} nombreAg={nombreAg} />}
+      {lista.length === 0 && <Vacio icono={<IconoUsuarios className="size-7" />} titulo="Nadie coincide con esos filtros" />}
 
-      {editando && <ModalPermisos usuario={editando} aprobando={aprobando} cerrar={() => setEditando(null)} hecho={alGuardar} />}
+      {abierta && <ModalPersona persona={abierta.p} aprobando={!!abierta.aprobar} cerrar={() => setAbierta(null)} hecho={alGuardar} />}
     </div>
   );
 }
 
-function TarjetaPendiente({ usuario: u, aprobar, alCambiar }: { usuario: Usuario; aprobar: () => void; alCambiar: () => void }) {
+function TarjetaPendiente({ usuario: u, agencia, aprobar, alCambiar }: { usuario: Persona; agencia: string; aprobar: () => void; alCambiar: () => void }) {
   const [rechazando, setRechazando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { preguntar, dialogo } = useConfirmar();
@@ -104,17 +186,23 @@ function TarjetaPendiente({ usuario: u, aprobar, alCambiar }: { usuario: Usuario
           {u.phone ? ` · ${u.phone}` : ''}
         </div>
         <div className="text-xs text-slate-500">
-          {u.agency_name ? `Dice trabajar en ${u.agency_name} · ` : ''}se registró {hace(u.created_at)}
+          {agencia ? `Pide entrar a ${agencia} · ` : ''}se registró {hace(u.created_at)}
         </div>
       </div>
-      <div className="flex gap-2">
-        <button className="btn-secundario flex-1" onClick={rechazar} disabled={rechazando}>
-          <UserX className="size-4" /> Rechazar
-        </button>
-        <button className="btn-primario flex-1" onClick={aprobar}>
-          <Check className="size-4" /> Aprobar
-        </button>
-      </div>
+      {u.editable ? (
+        <div className="flex gap-2">
+          <button className="btn-secundario flex-1" onClick={rechazar} disabled={rechazando}>
+            <UserX className="size-4" /> Rechazar
+          </button>
+          <button className="btn-primario flex-1" onClick={aprobar}>
+            <Check className="size-4" /> Aprobar
+          </button>
+        </div>
+      ) : (
+        <p className="flex items-center gap-1.5 text-xs text-slate-500">
+          <Lock className="size-3.5" /> {u.motivo_no}
+        </p>
+      )}
       {error && (
         <div className="basis-full">
           <MensajeError texto={error} />
@@ -124,58 +212,69 @@ function TarjetaPendiente({ usuario: u, aprobar, alCambiar }: { usuario: Usuario
   );
 }
 
-function Lista({ titulo, usuarios, editar, yoId }: { titulo: string; usuarios: Usuario[]; editar: (u: Usuario) => void; yoId?: string }) {
-  if (!usuarios.length) return null;
+function Lista({ titulo, personas, abrir, yoId, nombreAg }: { titulo: string; personas: Persona[]; abrir: (p: Persona) => void; yoId?: string; nombreAg: (id: string) => string }) {
+  if (!personas.length) return null;
   return (
     <section>
       <h2 className="mb-2 text-sm font-semibold text-slate-600">{titulo}</h2>
       <div className="tarjeta divide-y divide-slate-100 overflow-hidden">
-        {usuarios.map((u) => {
-          const admin = u.permissions.includes('usuarios.gestionar');
-          return (
-            <button key={u.id} onClick={() => editar(u)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50">
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-slate-100 text-sm font-bold text-slate-600">
-                {u.name
-                  .split(' ')
-                  .slice(0, 2)
-                  .map((p) => p[0])
-                  .join('')
-                  .toUpperCase()}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="truncate font-medium text-slate-900">{u.name}</span>
-                  {u.id === yoId && <span className="text-xs text-slate-500">(tú)</span>}
-                  {admin && <ShieldCheck className="size-4 shrink-0 text-marca-600" aria-label="Administrador" />}
-                </div>
-                <div className="truncate text-xs text-slate-500">
-                  {u.agency_name ?? 'Sin agencia'} · {u.permissions.length} de {PERMISOS.length} permisos
-                </div>
+        {personas.map((u) => (
+          <button key={u.id} onClick={() => abrir(u)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50">
+            <span className={`grid size-10 shrink-0 place-items-center rounded-full text-sm font-bold ${COLOR_ROL[u.role] ?? 'bg-slate-100 text-slate-600'}`}>{iniciales(u.name)}</span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="truncate font-semibold text-slate-900">{u.name}</span>
+                {u.id === yoId && <span className="text-xs text-slate-500">(tú)</span>}
+                <InsigniaRol rol={u.role} />
               </div>
-              {u.status !== 'activo' && <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ESTILO_ESTADO[u.status]}`}>{NOMBRE_ESTADO[u.status]}</span>}
-            </button>
-          );
-        })}
+              <div className="truncate text-xs text-slate-500">
+                {u.agencias.length ? u.agencias.map(nombreAg).join(', ') : 'Sin agencia'}
+                {u.altas > 0 && ` · ${u.altas} ${u.altas === 1 ? 'alta' : 'altas'}`}
+                {u.bajas > 0 && ` · ${u.bajas} ${u.bajas === 1 ? 'baja' : 'bajas'}`}
+              </div>
+            </div>
+            {!u.editable && <Lock className="size-4 shrink-0 text-slate-300" aria-label="Solo lectura" />}
+            {u.status !== 'activo' && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600">{u.status === 'rechazado' ? 'Rechazado' : 'Desactivado'}</span>}
+          </button>
+        ))}
       </div>
     </section>
   );
 }
 
-function ModalPermisos({ usuario, aprobando, cerrar, hecho }: { usuario: Usuario; aprobando: boolean; cerrar: () => void; hecho: () => void }) {
-  const agencias = useAgencias().filter((a) => a.kind === 'agencia' || a.kind === 'bodega');
-  const [permisos, setPermisos] = useState<Permiso[]>(usuario.permissions);
-  const [status, setStatus] = useState<EstadoUsuario>(usuario.status);
-  const [agencia, setAgencia] = useState(usuario.agency_id ?? '');
+function ModalPersona({ persona: u, aprobando, cerrar, hecho }: { persona: Persona; aprobando: boolean; cerrar: () => void; hecho: () => void }) {
+  const { yo, puede } = useSesion();
+  const director = puede('usuarios.gestionar');
+  const todas = useAgencias().filter((a) => a.kind === 'agencia' || a.kind === 'bodega');
+  const [role, setRole] = useState<Rol>(u.role);
+  const [permisos, setPermisos] = useState<Permiso[]>(aprobando ? datosRol(u.role).permisos : u.permissions);
+  const [agencias, setAgencias] = useState<string[]>(u.agencias);
+  const [principal, setPrincipal] = useState(u.agency_id ?? '');
+  const [status, setStatus] = useState<EstadoUsuario>(u.status);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [verHistorial, setVerHistorial] = useState(false);
+  const historial = useDatos(() => (verHistorial ? api<{ id: string; message: string; created_at: string; actor_name: string | null }[]>(`/usuarios/${u.id}/historial`) : Promise.resolve([])), [verHistorial]);
 
-  const alternar = (p: Permiso) => setPermisos((x) => (x.includes(p) ? x.filter((y) => y !== p) : [...x, p]));
+  const editable = u.editable;
+  const puedeDar = (p: Permiso) => director || (!!yo?.permissions.includes(p) && !SOLO_DIRECCION.includes(p));
+  const puedeTocarAgencia = (id: string) => director || !!yo?.agencias.includes(id);
+  const rolesPosibles = ROLES.filter((r) => director || nivelRol(r.clave) < nivelRol('gerente'));
+
+  function cambiarRol(r: Rol) {
+    setRole(r);
+    // Al cambiar de puesto se ponen sus permisos base (lo que no puedo dar se queda como estaba)
+    const base = datosRol(r).permisos;
+    setPermisos((x) => [...new Set([...x.filter((p) => !puedeDar(p)), ...base.filter(puedeDar)])]);
+  }
+  const alternarAg = (id: string) => setAgencias((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]));
+  const alternarP = (p: Permiso) => setPermisos((x) => (x.includes(p) ? x.filter((y) => y !== p) : [...x, p]));
 
   async function guardar() {
     setGuardando(true);
     setError(null);
     try {
-      await api(`/usuarios/${usuario.id}`, { method: 'PUT', body: { status, permissions: permisos, agency_id: agencia || null } });
+      await api(`/usuarios/${u.id}`, { method: 'PUT', body: { role, permissions: permisos, agencias, agency_id: principal || null, status } });
       hecho();
     } catch (e) {
       setError((e as Error).message);
@@ -185,58 +284,120 @@ function ModalPermisos({ usuario, aprobando, cerrar, hecho }: { usuario: Usuario
   }
 
   return (
-    <Modal titulo={aprobando ? `Aprobar a ${usuario.name}` : usuario.name} abierto cerrar={cerrar}>
-      <p className="-mt-2 mb-4 text-sm text-slate-500">{usuario.email}</p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Campo etiqueta="Agencia">
-          <select className="entrada" value={agencia} onChange={(e) => setAgencia(e.target.value)}>
-            <option value="">Sin agencia</option>
-            {agencias.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
+    <Modal titulo={aprobando ? `Aprobar a ${u.name}` : u.name} abierto cerrar={cerrar}>
+      <div className="-mt-2 mb-4 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+        {u.email} <InsigniaRol rol={u.role} />
+      </div>
+      {!editable && (
+        <p className="mb-4 flex items-start gap-2 rounded-xl bg-slate-100 p-3 text-sm text-slate-600">
+          <Lock className="mt-0.5 size-4 shrink-0" /> {u.motivo_no}
+        </p>
+      )}
+
+      <fieldset disabled={!editable} className="space-y-4">
+        <Campo etiqueta="Puesto">
+          <select className="entrada" value={role} onChange={(e) => cambiarRol(e.target.value as Rol)}>
+            {(editable ? rolesPosibles : ROLES).map((r) => (
+              <option key={r.clave} value={r.clave}>
+                {r.nombre}
               </option>
             ))}
           </select>
+          <span className="mt-1 block text-xs text-slate-500">{datosRol(role).detalle}</span>
         </Campo>
-        <Campo etiqueta="Cuenta">
-          <select className="entrada" value={status} onChange={(e) => setStatus(e.target.value as EstadoUsuario)}>
-            <option value="activo">Activa (puede entrar)</option>
-            <option value="desactivado">Desactivada</option>
-            {usuario.status === 'pendiente' && <option value="pendiente">Pendiente</option>}
-            {(usuario.status === 'pendiente' || usuario.status === 'rechazado') && <option value="rechazado">Rechazada</option>}
-          </select>
-        </Campo>
+
+        <div>
+          <span className="etiqueta">Agencias donde trabaja</span>
+          <div className="flex flex-wrap gap-2">
+            {todas.map((a) => {
+              const activa = agencias.includes(a.id);
+              const tocable = editable && puedeTocarAgencia(a.id);
+              return (
+                <button
+                  key={a.id}
+                  type="button"
+                  disabled={!tocable}
+                  onClick={() => alternarAg(a.id)}
+                  aria-pressed={activa}
+                  className={`h-9 rounded-full px-3 text-sm font-medium ring-1 ring-inset transition disabled:cursor-not-allowed ${
+                    activa ? 'bg-marca-700 text-white ring-marca-700' : 'bg-white text-slate-700 ring-slate-300'
+                  } ${!tocable ? 'opacity-50' : ''}`}
+                >
+                  {activa ? '✓ ' : ''}
+                  {a.name}
+                </button>
+              );
+            })}
+          </div>
+          {!director && editable && <p className="mt-1 text-xs text-slate-500">Solo puedes poner o quitar tus agencias.</p>}
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Campo etiqueta="Agencia principal">
+            <select className="entrada" value={principal} onChange={(e) => setPrincipal(e.target.value)}>
+              <option value="">La primera de sus agencias</option>
+              {todas
+                .filter((a) => agencias.includes(a.id))
+                .map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+            </select>
+          </Campo>
+          <Campo etiqueta="Cuenta">
+            <select className="entrada" value={status} onChange={(e) => setStatus(e.target.value as EstadoUsuario)}>
+              <option value="activo">Activa (puede entrar)</option>
+              <option value="desactivado">Desactivada</option>
+              {u.status === 'pendiente' && <option value="rechazado">Rechazada</option>}
+            </select>
+          </Campo>
+        </div>
+
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <span className="text-sm font-semibold text-slate-800">Permisos</span>
+            <span className="text-xs text-slate-500">Vienen del puesto; puedes ajustarlos</span>
+          </div>
+          <div className="space-y-1.5">
+            {PERMISOS.map((p) => {
+              const activo = permisos.includes(p.clave);
+              const tocable = editable && puedeDar(p.clave);
+              return (
+                <label
+                  key={p.clave}
+                  className={`flex items-start gap-3 rounded-xl p-2.5 ring-1 ring-inset transition ${activo ? 'bg-marca-50 ring-marca-200' : 'ring-slate-200'} ${tocable ? 'cursor-pointer' : 'opacity-60'}`}
+                >
+                  <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-marca-700" checked={activo} disabled={!tocable} onChange={() => alternarP(p.clave)} />
+                  <span>
+                    <span className="block text-sm font-semibold text-slate-900">{p.nombre}</span>
+                    <span className="block text-xs text-slate-500">{p.detalle}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      </fieldset>
+
+      <div className="mt-4">
+        <button type="button" className="inline-flex items-center gap-1.5 text-sm font-semibold text-marca-700" onClick={() => setVerHistorial(!verHistorial)}>
+          <History className="size-4" /> {verHistorial ? 'Ocultar historial' : 'Ver historial de cambios'}
+        </button>
+        {verHistorial && (
+          <ul className="mt-2 space-y-2 text-sm">
+            {historial.cargando && <li className="text-slate-500">Cargando…</li>}
+            {historial.datos?.length === 0 && <li className="text-slate-500">Sin cambios registrados.</li>}
+            {historial.datos?.map((e) => (
+              <li key={e.id} className="rounded-lg bg-slate-50 p-2.5">
+                <b>{e.actor_name ?? 'Alguien'}</b>: {e.message}
+                <span className="block text-xs text-slate-500">{fecha(e.created_at)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
-      <div className="mt-5 mb-2 flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-slate-800">Permisos</h3>
-        <div className="flex gap-3 text-xs font-semibold">
-          <button className="text-marca-700 hover:underline" onClick={() => setPermisos([...TODOS_LOS_PERMISOS])}>
-            Todos
-          </button>
-          <button className="text-slate-500 hover:underline" onClick={() => setPermisos([])}>
-            Ninguno
-          </button>
-        </div>
-      </div>
-      <p className="mb-3 text-xs text-slate-500">Todas las cuentas activas pueden buscar y ver los carros. Marca lo que además puede hacer.</p>
-      <div className="space-y-1.5">
-        {PERMISOS.map((p) => {
-          const activo = permisos.includes(p.clave);
-          return (
-            <label
-              key={p.clave}
-              className={`flex cursor-pointer items-start gap-3 rounded-xl p-3 ring-1 ring-inset transition ${activo ? 'bg-marca-50 ring-marca-200' : 'ring-slate-200 hover:bg-slate-50'}`}
-            >
-              <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-marca-700" checked={activo} onChange={() => alternar(p.clave)} />
-              <span>
-                <span className="block text-sm font-semibold text-slate-900">{p.nombre}</span>
-                <span className="block text-xs text-slate-500">{p.detalle}</span>
-              </span>
-            </label>
-          );
-        })}
-      </div>
       {error && (
         <div className="mt-3">
           <MensajeError texto={error} />
@@ -244,13 +405,17 @@ function ModalPermisos({ usuario, aprobando, cerrar, hecho }: { usuario: Usuario
       )}
       <div className="mt-5 flex gap-2">
         <button className="btn-secundario flex-1" onClick={cerrar}>
-          Cancelar
+          {editable ? 'Cancelar' : 'Cerrar'}
         </button>
-        <button className="btn-primario flex-1" onClick={guardar} disabled={guardando}>
-          {guardando && <LoaderCircle className="size-4 animate-spin" />}
-          {aprobando ? 'Aprobar' : 'Guardar'}
-        </button>
+        {editable && (
+          <button className="btn-primario flex-1" onClick={guardar} disabled={guardando}>
+            {guardando && <LoaderCircle className="size-4 animate-spin" />}
+            {aprobando ? 'Aprobar' : 'Guardar'}
+          </button>
+        )}
       </div>
     </Modal>
   );
 }
+
+export { nombreRol };

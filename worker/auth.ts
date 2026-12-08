@@ -83,17 +83,20 @@ export async function requiereSesion(c: Context<App>, next: Next) {
   const token = tokenDe(c);
   if (!token) error(401, 'Inicia sesión para continuar');
   const fila = await c.env.DB.prepare(
-    `SELECT u.id, u.name, u.email, u.phone, u.status, u.permissions, u.agency_id, a.name AS agency_name
+    `SELECT u.id, u.name, u.email, u.phone, u.status, u.permissions, u.agency_id, a.name AS agency_name, u.role,
+            (SELECT GROUP_CONCAT(agency_id) FROM user_agencies ua WHERE ua.user_id = u.id) AS agencias
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        LEFT JOIN agencies a ON a.id = u.agency_id
       WHERE s.token_hash = ? AND s.expires_at > ?`,
   )
     .bind(await sha256Hex(token), ahora())
-    .first<Omit<UsuarioSesion, 'permissions'> & { permissions: string }>();
+    .first<Omit<UsuarioSesion, 'permissions' | 'agencias'> & { permissions: string; agencias: string | null }>();
   if (!fila) error(401, 'Tu sesión expiró. Vuelve a iniciar sesión');
   if (fila.status !== 'activo') error(403, 'Tu cuenta no está activa');
-  c.set('user', { ...fila, permissions: leerPermisos(fila.permissions) });
+  const agencias = new Set((fila.agencias ?? '').split(',').filter(Boolean));
+  if (fila.agency_id) agencias.add(fila.agency_id);
+  c.set('user', { ...fila, permissions: leerPermisos(fila.permissions), agencias: [...agencias] });
   c.set('tokenHash', await sha256Hex(token));
   await next();
 }

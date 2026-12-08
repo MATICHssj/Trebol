@@ -19,7 +19,9 @@ App para saber **dónde está cada carro**, **quién lo movió** y **en qué est
 - **Avisos de ubicación**: si alguien ve un carro en otro lugar, avisa sin cambiar nada; el carro queda como «ubicación en duda» hasta que un encargado confirma o descarta el aviso.
 - **Códigos QR**: cada carro tiene una etiqueta imprimible. Al escanearla (desde la app o con la cámara del celular) se abre su ficha.
 - **Historial por carro**: alta, salidas, llegadas, cambios de estado, precio y datos, con quién y cuándo.
-- **Cuentas con registro y aprobación**: cualquiera se registra; un administrador aprueba y marca los permisos de cada persona.
+- **Puestos y personal por agencia**: Dirección, Gerente de agencia, Valuador, Asesor de ventas y Patio y traslados, cada uno con permisos base ajustables. Los gerentes (que pueden llevar varias agencias) ven a todo el personal, aprueban solicitudes de sus agencias, ponen o quitan puestos y agregan o quitan gente de sus agencias; no pueden tocar a otros gerentes. Dirección administra a todos. Cada cambio queda en el historial de la persona.
+- **Altas y bajas**: quién dio de alta cada carro (por omisión, los valuadores) y quién lo quitó, con motivo obligatorio; los carros quitados se pueden devolver al inventario.
+- **Cuentas con registro y aprobación**: cualquiera se registra eligiendo su agencia; el gerente de esa agencia (o Dirección) la aprueba y le asigna puesto.
 - **Permisos a la medida**: agregar, editar, eliminar, mover carros, exportar, gestionar agencias y gestionar usuarios.
 - **Resumen**: carros por agencia y estado, carros en camino (con aviso si llevan más de un día) y actividad reciente.
 - **Exportar a Excel**: inventario completo y bitácora de movimientos (.xlsx).

@@ -13,6 +13,9 @@ export interface UsuarioSesion {
   permissions: Permiso[];
   agency_id: string | null;
   agency_name: string | null;
+  role: string;
+  /** Todas las agencias a las que pertenece (la principal incluida) */
+  agencias: string[];
 }
 
 export type App = {

@@ -10,6 +10,10 @@ export interface Yo {
   permissions: Permiso[];
   agency_id: string | null;
   agency_name: string | null;
+  /** Puesto: director, gerente, valuador, vendedor o patio */
+  role: string;
+  /** Agencias a las que pertenece */
+  agencias: string[];
   usuarios_pendientes: number;
 }
 

@@ -189,7 +189,7 @@ export function CarroDetalle() {
             </Link>
             {puede('carros.eliminar') && (
               <button onClick={() => setModal('eliminar')} className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-red-700 hover:bg-red-50">
-                <Trash2 className="size-4" /> Eliminar del inventario
+                <Trash2 className="size-4" /> Quitar del inventario
               </button>
             )}
           </section>
@@ -230,11 +230,12 @@ export function CarroDetalle() {
         abierto={modal === 'eliminar'}
         cerrar={cerrar}
         hecho={() => navegar('/', { replace: true })}
-        titulo="Eliminar carro"
-        texto="El carro dejará de aparecer en el inventario. Úsalo solo si se dio de alta por error; si se vendió, mejor cambia su estado a «Vendido»."
-        boton="Eliminar"
+        titulo="Quitar del inventario"
+        texto="El carro dejará de aparecer en el inventario y quedará en el registro de altas y bajas con tu nombre y el motivo. Si se vendió, mejor cambia su estado a «Vendido»."
+        boton="Quitar"
         ruta={`/carros/${c.id}`}
         metodo="DELETE"
+        conMotivo="¿Por qué se quita? *"
         peligro
       />
       {fotoGrande && (
@@ -916,6 +917,8 @@ function ModalConfirmar(props: {
   metodo?: string;
   peligro?: boolean;
   conNota?: boolean;
+  /** Pide un motivo obligatorio (se manda como `motivo`) */
+  conMotivo?: string;
 }) {
   const [enviando, setEnviando] = useState(false);
   const [nota, setNota] = useState('');
@@ -924,7 +927,15 @@ function ModalConfirmar(props: {
     setEnviando(true);
     setError(null);
     try {
-      await api(props.ruta, { method: props.metodo ?? 'POST', body: { ...props.cuerpo, ...(props.conNota ? { notes: nota } : {}) } });
+      if (props.conMotivo && !nota.trim()) {
+        setError('Escribe el motivo.');
+        setEnviando(false);
+        return;
+      }
+      await api(props.ruta, {
+        method: props.metodo ?? 'POST',
+        body: { ...props.cuerpo, ...(props.conMotivo ? { motivo: nota } : props.conNota ? { notes: nota } : {}) },
+      });
       setNota('');
       props.hecho();
     } catch (e) {
@@ -937,10 +948,16 @@ function ModalConfirmar(props: {
   return (
     <Modal titulo={props.titulo} abierto={props.abierto} cerrar={props.cerrar}>
       <p className="text-sm text-slate-600">{props.texto}</p>
-      {props.conNota && (
+      {(props.conNota || props.conMotivo) && (
         <div className="mt-4">
-          <Campo etiqueta="Nota (opcional)">
-            <input className="entrada" value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Ej. Llegó sin detalles" />
+          <Campo etiqueta={props.conMotivo ?? 'Nota (opcional)'}>
+            <input
+              className="entrada"
+              value={nota}
+              required={!!props.conMotivo}
+              onChange={(e) => setNota(e.target.value)}
+              placeholder={props.conMotivo ? 'Ej. Se capturó dos veces, se regresó al cliente…' : 'Ej. Llegó sin detalles'}
+            />
           </Campo>
         </div>
       )}

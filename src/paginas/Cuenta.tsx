@@ -4,11 +4,14 @@ import { PERMISOS } from '../../shared/permisos';
 import { api } from '../api';
 import { Campo, Encabezado, MensajeError } from '../componentes/ui';
 import { useAgencias } from '../datos';
+import { nombreRol } from '../../shared/roles';
 import { useSesion } from '../sesion';
+import { InsigniaRol } from './Usuarios';
 
 export function Cuenta() {
   const { yo, salir, recargar } = useSesion();
-  const agencias = useAgencias().filter((a) => a.kind === 'agencia' || a.kind === 'bodega');
+  // Solo puede elegir como principal una de sus agencias (las asigna su gerente o Dirección)
+  const agencias = useAgencias().filter((a) => (a.kind === 'agencia' || a.kind === 'bodega') && (!yo?.agencias.length || yo.agencias.includes(a.id)));
   const [f, setF] = useState({ name: yo?.name ?? '', phone: yo?.phone ?? '', agency_id: yo?.agency_id ?? '' });
   const [p, setP] = useState({ actual: '', nueva: '' });
   const [msg, setMsg] = useState<{ datos?: string; password?: string; error?: string; errorP?: string }>({});
@@ -47,7 +50,15 @@ export function Cuenta() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <Encabezado titulo="Mi cuenta" subtitulo={yo.email} />
+      <Encabezado
+        titulo="Mi cuenta"
+        subtitulo={
+          <span className="inline-flex flex-wrap items-center gap-2">
+            {yo.email} <InsigniaRol rol={yo.role} />
+            {agencias.length > 0 && <span>· {agencias.map((a) => a.name).join(', ')}</span>}
+          </span>
+        }
+      />
 
       <form onSubmit={guardarDatos} className="tarjeta space-y-4 p-5">
         <h2 className="font-semibold text-slate-900">Mis datos</h2>
@@ -78,7 +89,7 @@ export function Cuenta() {
 
       <section className="tarjeta p-5">
         <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900">
-          <ShieldCheck className="size-4 text-marca-600" /> Lo que puedo hacer
+          <ShieldCheck className="size-4 text-marca-600" /> Lo que puedo hacer como {nombreRol(yo.role)}
         </h2>
         <ul className="space-y-1.5 text-sm">
           <li className="text-slate-700">✓ Buscar y ver carros</li>
@@ -88,7 +99,7 @@ export function Cuenta() {
             </li>
           ))}
         </ul>
-        <p className="mt-3 text-xs text-slate-500">Si necesitas otro permiso, pídeselo a un administrador.</p>
+        <p className="mt-3 text-xs text-slate-500">Si necesitas otro permiso o cambiar de agencia, pídeselo a tu gerente o a Dirección.</p>
       </section>
 
       <form onSubmit={cambiarPassword} className="tarjeta space-y-4 p-5">

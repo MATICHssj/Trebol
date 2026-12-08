@@ -20,6 +20,7 @@ import { Resumen } from './paginas/Resumen';
 import { Promociones } from './paginas/Promociones';
 import { Catalogo, FichaPublica } from './publico/Publico';
 import { Usuarios } from './paginas/Usuarios';
+import { AltasBajas } from './paginas/AltasBajas';
 import { DEMO, ponerServidorDemo } from './modo';
 import { ProveedorApartado } from './espacio';
 import { ProveedorSesion, useSesion } from './sesion';
@@ -77,7 +78,9 @@ function Aplicacion() {
         <Route path="escanear" element={<Suspense fallback={<Cargando />}><Escanear /></Suspense>} />
         <Route path="movimientos" element={<Movimientos />} />
         <Route path="resumen" element={<Resumen />} />
-        <Route path="usuarios" element={<Usuarios />} />
+        <Route path="personal" element={<Usuarios />} />
+        <Route path="usuarios" element={<Navigate to="/personal" replace />} />
+        <Route path="altas-bajas" element={<AltasBajas />} />
         <Route path="ubicaciones" element={<Ubicaciones />} />
         <Route path="ubicaciones/nueva" element={<UbicacionFormulario />} />
         <Route path="ubicaciones/:id/editar" element={<UbicacionFormulario />} />

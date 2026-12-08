@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { agencias } from './rutas/agencias';
-import { carros, fotosPublicas, movimientos, reportes } from './rutas/carros';
+import { altasBajas, carros, fotosPublicas, movimientos, reportes } from './rutas/carros';
 import { cuentas } from './rutas/cuentas';
 import { espacio } from './rutas/espacio';
 import { promociones, publico } from './rutas/publico';
@@ -23,6 +23,7 @@ app.route('/agencias', agencias);
 app.route('/carros', carros);
 app.route('/reportes', reportes);
 app.route('/movimientos', movimientos);
+app.route('/altas-bajas', altasBajas);
 app.route('/espacio', espacio);
 app.route('/publico', publico);
 app.route('/promociones', promociones);

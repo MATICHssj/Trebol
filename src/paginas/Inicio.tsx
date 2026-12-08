@@ -37,7 +37,7 @@ function Selector() {
   const { agencia, tipo, cambiar } = useApartado();
   const agencias = useAgencias().filter((a) => a.kind === 'agencia' || a.kind === 'bodega');
   // La agencia de la persona va primero, después de General.
-  const ordenadas = [...agencias].sort((a, b) => Number(b.id === yo?.agency_id) - Number(a.id === yo?.agency_id));
+  const ordenadas = [...agencias].sort((a, b) => Number(!!yo?.agencias.includes(b.id)) - Number(!!yo?.agencias.includes(a.id)));
   const opciones = [{ id: 'general', name: 'General' }, ...ordenadas];
   return (
     <div className="space-y-3">
@@ -60,7 +60,7 @@ function Selector() {
                 </svg>
               ) : null}
               {a.name}
-              {a.id === yo?.agency_id && <span className={`text-[10px] font-bold uppercase ${activa ? 'text-trebol-300' : 'text-trebol-600'}`}>· mía</span>}
+              {yo?.agencias.includes(a.id) && <span className={`text-[10px] font-bold uppercase ${activa ? 'text-trebol-300' : 'text-trebol-600'}`}>· mía</span>}
             </button>
           );
         })}

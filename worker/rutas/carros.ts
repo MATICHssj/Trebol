@@ -10,6 +10,7 @@ export const carros = new Hono<App>();
 export const fotosPublicas = new Hono<App>();
 export const reportes = new Hono<App>();
 export const movimientos = new Hono<App>();
+export const altasBajas = new Hono<App>();
 
 const MAX_FOTO = 1_800_000; // bytes; D1 permite valores de hasta ~2 MB
 const MAX_FOTOS_POR_CARRO = 12;
@@ -257,6 +258,7 @@ fotosPublicas.get('/:id', async (c) => {
 carros.use('*', requiereSesion);
 reportes.use('*', requiereSesion);
 movimientos.use('*', requiereSesion);
+altasBajas.use('*', requiereSesion);
 
 carros.get('/', async (c) => {
   const q = c.req.query('q') ?? '';
@@ -491,11 +493,14 @@ carros.delete('/:id', async (c) => {
   exigir(c, 'carros.eliminar');
   const id = c.req.param('id');
   const antes = await buscarCarro(c.env.DB, id);
+  const b = await c.req.json<Record<string, unknown>>().catch(() => ({}) as Record<string, unknown>);
+  const motivo = texto(b.motivo, 300);
+  if (!motivo) error(400, 'Escribe por qué se quita el carro del inventario.');
   const t = ahora();
   const sentencias = [
     c.env.DB.prepare('UPDATE cars SET deleted_at = ?, transit_id = NULL, updated_at = ? WHERE id = ?').bind(t, t, id),
     c.env.DB.prepare("UPDATE reports SET status = 'descartado', resolved_by = ?, resolved_at = ?, resolution = 'Carro eliminado' WHERE car_id = ? AND status = 'abierto'").bind(c.var.user.id, t, id),
-    evento(c.env.DB, id, c.var.user.id, 'eliminado', 'Eliminó el carro del inventario.'),
+    evento(c.env.DB, id, c.var.user.id, 'eliminado', `Quitó el carro del inventario. Motivo: ${motivo}`),
   ];
   if (antes.t_id) {
     sentencias.push(
@@ -508,6 +513,58 @@ carros.delete('/:id', async (c) => {
   }
   await c.env.DB.batch(sentencias);
   return c.json({ ok: true });
+});
+
+/** Devuelve al inventario un carro que se quitó (por error, por ejemplo). */
+carros.post('/:id/restaurar', async (c) => {
+  exigir(c, 'carros.eliminar');
+  const id = c.req.param('id');
+  const r = await c.env.DB.prepare('UPDATE cars SET deleted_at = NULL, updated_at = ? WHERE id = ? AND deleted_at IS NOT NULL').bind(ahora(), id).run();
+  if (!r.meta.changes) error(404, 'Ese carro no está entre los quitados.');
+  await evento(c.env.DB, id, c.var.user.id, 'restaurado', 'Devolvió el carro al inventario.').run();
+  return c.json({ ok: true });
+});
+
+/** Registro de altas y bajas: quién dio de alta cada carro y quién lo quitó (y por qué). */
+altasBajas.get('/', async (c) => {
+  const u = c.var.user;
+  if (!['usuarios.gestionar', 'usuarios.agencia', 'carros.eliminar'].some((p) => u.permissions.includes(p as never))) {
+    error(403, 'Solo gerentes y Dirección pueden ver el registro de altas y bajas.');
+  }
+  const tipo = c.req.query('tipo');
+  const tipos = tipo === 'alta' ? ['creado'] : tipo === 'baja' ? ['eliminado'] : ['creado', 'eliminado', 'restaurado'];
+  const where = [`e.type IN (${tipos.map(() => '?').join(',')})`];
+  const params: unknown[] = [...tipos];
+  const agencia = c.req.query('agencia');
+  if (agencia) {
+    where.push('(c.home_agency_id = ? OR c.agency_id = ?)');
+    params.push(agencia, agencia);
+  }
+  const persona = c.req.query('persona');
+  if (persona) {
+    where.push('e.user_id = ?');
+    params.push(persona);
+  }
+  const dias = Number(c.req.query('dias') ?? 0);
+  if (dias > 0) {
+    where.push('e.created_at >= ?');
+    params.push(new Date(Date.now() - dias * 86_400_000).toISOString());
+  }
+  const { results } = await c.env.DB.prepare(
+    `SELECT e.id, e.type, e.message, e.created_at, e.car_id, u.name AS user_name, u.role AS user_role,
+            c.brand, c.model, c.year, c.version, c.color, c.plates, c.vin, c.stock_number, c.condition, c.status,
+            (c.deleted_at IS NOT NULL) AS quitado, COALESCE(ha.name, a.name) AS agency_name
+       FROM car_events e
+       JOIN cars c ON c.id = e.car_id
+       LEFT JOIN users u ON u.id = e.user_id
+       LEFT JOIN agencies a ON a.id = c.agency_id
+       LEFT JOIN agencies ha ON ha.id = c.home_agency_id
+      WHERE ${where.join(' AND ')}
+      ORDER BY e.created_at DESC LIMIT 500`,
+  )
+    .bind(...params)
+    .all<Record<string, unknown>>();
+  return c.json(results.map((r) => ({ ...r, quitado: !!r.quitado })));
 });
 
 // ---------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-import { BadgePercent, ChevronRight, Download, FileSpreadsheet, LayoutDashboard, QrCode, Store, LoaderCircle, LogOut, Map as IconoMapa, Plus, ScanLine, User, Users } from 'lucide-react';
+import { BadgePercent, ChevronRight, ClipboardList, Download, FileSpreadsheet, LayoutDashboard, QrCode, Store, LoaderCircle, LogOut, Map as IconoMapa, Plus, ScanLine, User, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Encabezado, MensajeError } from '../componentes/ui';
@@ -58,13 +58,18 @@ export function Mas() {
             Exportar inventario a Excel
           </Fila>
         )}
-        {puede('usuarios.gestionar') && (
+        {(puede('usuarios.gestionar') || puede('usuarios.agencia')) && (
           <Fila
-            a="/usuarios"
+            a="/personal"
             icono={<Users className="size-[18px]" />}
             extra={pendientes > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{pendientes}</span>}
           >
-            Usuarios y permisos
+            Personal
+          </Fila>
+        )}
+        {(puede('usuarios.gestionar') || puede('usuarios.agencia') || puede('carros.eliminar')) && (
+          <Fila a="/altas-bajas" icono={<ClipboardList className="size-[18px]" />}>
+            Altas y bajas
           </Fila>
         )}
         <Fila a="/catalogo" icono={<Store className="size-[18px]" />}>

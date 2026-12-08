@@ -5,6 +5,8 @@ import type { Permiso } from './permisos';
 export interface Quien {
   id: string;
   agency_id: string | null;
+  /** Todas las agencias a las que pertenece */
+  agencias?: string[];
   permissions: Permiso[];
 }
 
@@ -31,7 +33,7 @@ export function motivoNoConfirmar(u: Quien, t: DatosTraslado): string | null {
   if (t.driver_id === u.id && !p.includes('usuarios.gestionar')) {
     return `Tú lo llevas: la llegada la confirma quien lo recibe en ${t.to_agency_name}.`;
   }
-  if (u.agency_id === t.to_agency_id || p.includes('carros.confirmar_todas')) return null;
+  if (u.agency_id === t.to_agency_id || u.agencias?.includes(t.to_agency_id) || p.includes('carros.confirmar_todas')) return null;
   return `Solo alguien de ${t.to_agency_name} (o con permiso para confirmar en cualquier agencia) puede confirmar la llegada.`;
 }
 

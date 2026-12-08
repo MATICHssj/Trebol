@@ -42,12 +42,13 @@ cuentas.post('/auth/registro', async (c) => {
   const hay = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM users').first<{ n: number }>();
   const primera = (hay?.n ?? 0) === 0;
 
-  await c.env.DB.prepare(
-    `INSERT INTO users (id, name, email, phone, password_hash, status, permissions, agency_id, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  )
-    .bind(
-      nuevoId(),
+  const id = nuevoId();
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      `INSERT INTO users (id, name, email, phone, password_hash, status, permissions, agency_id, role, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(
+      id,
       name,
       email,
       phone,
@@ -55,9 +56,12 @@ cuentas.post('/auth/registro', async (c) => {
       primera ? 'activo' : 'pendiente',
       JSON.stringify(primera ? TODOS_LOS_PERMISOS : []),
       agency,
+      primera ? 'director' : 'vendedor',
       ahora(),
-    )
-    .run();
+    ),
+    // La agencia que eligió al registrarse: su gerente es quien aprueba la cuenta.
+    ...(agency ? [c.env.DB.prepare('INSERT INTO user_agencies (user_id, agency_id) VALUES (?, ?)').bind(id, agency)] : []),
+  ]);
 
   return c.json({ status: primera ? 'activo' : 'pendiente' }, 201);
 });
@@ -86,9 +90,23 @@ cuentas.use('/yo', requiereSesion);
 cuentas.use('/yo/*', requiereSesion);
 
 cuentas.get('/yo', async (c) => {
-  const pendientes = c.var.user.permissions.includes('usuarios.gestionar')
-    ? ((await c.env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE status = 'pendiente'").first<{ n: number }>())?.n ?? 0)
-    : 0;
+  const u = c.var.user;
+  // Dirección ve todas las solicitudes; un gerente, las de sus agencias (o sin agencia).
+  let pendientes = 0;
+  if (u.permissions.includes('usuarios.gestionar')) {
+    pendientes = (await c.env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE status = 'pendiente'").first<{ n: number }>())?.n ?? 0;
+  } else if (u.permissions.includes('usuarios.agencia') && u.agencias.length) {
+    pendientes =
+      (
+        await c.env.DB.prepare(
+          `SELECT COUNT(*) AS n FROM users p WHERE p.status = 'pendiente'
+             AND (NOT EXISTS (SELECT 1 FROM user_agencies x WHERE x.user_id = p.id)
+                  OR EXISTS (SELECT 1 FROM user_agencies x WHERE x.user_id = p.id AND x.agency_id IN (${u.agencias.map(() => '?').join(',')})))`,
+        )
+          .bind(...u.agencias)
+          .first<{ n: number }>()
+      )?.n ?? 0;
+  }
   return c.json({ ...c.var.user, usuarios_pendientes: pendientes });
 });
 
@@ -97,6 +115,10 @@ cuentas.put('/yo', async (c) => {
   const name = texto(b.name, 120);
   if (!name) error(400, 'Escribe tu nombre');
   const agency = await agenciaValida(c.env.DB, b.agency_id);
+  // Solo puede elegir como principal una de las agencias a las que ya pertenece.
+  if (agency && c.var.user.agencias.length && !c.var.user.agencias.includes(agency)) {
+    error(403, 'Solo puedes elegir una de tus agencias. Pídele a tu gerente que te agregue a otra.');
+  }
   await c.env.DB.prepare('UPDATE users SET name = ?, phone = ?, agency_id = ? WHERE id = ?')
     .bind(name, texto(b.phone, 40), agency, c.var.user.id)
     .run();
