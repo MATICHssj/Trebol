@@ -9,9 +9,14 @@ resumen.use('/exportar', requiereSesion);
 
 resumen.get('/resumen', async (c) => {
   const db = c.env.DB;
+  // Opcional: solo nuevos o solo seminuevos
+  const tipo = c.req.query('tipo');
+  const t = tipo === 'nuevo' || tipo === 'seminuevo' ? tipo : null;
+  const ft = t ? ' AND c.condition = ?' : '';
+  const pt = t ? [t] : [];
   const [estados, transito, agencias, transitos, actividad, pendientes, avisos] = await db.batch<Record<string, unknown>>([
-    db.prepare('SELECT status, COUNT(*) AS n FROM cars WHERE deleted_at IS NULL GROUP BY status'),
-    db.prepare('SELECT COUNT(*) AS n FROM cars WHERE deleted_at IS NULL AND transit_id IS NOT NULL'),
+    db.prepare(`SELECT status, COUNT(*) AS n FROM cars c WHERE deleted_at IS NULL${ft} GROUP BY status`).bind(...pt),
+    db.prepare(`SELECT COUNT(*) AS n FROM cars c WHERE deleted_at IS NULL AND transit_id IS NOT NULL${ft}`).bind(...pt),
     db.prepare(
       `SELECT a.id, a.name, a.kind, a.lat, a.lng,
               SUM(CASE WHEN c.id IS NOT NULL AND c.status != 'vendido' THEN 1 ELSE 0 END) AS total,
@@ -20,21 +25,22 @@ resumen.get('/resumen', async (c) => {
               SUM(CASE WHEN c.status = 'vendido' THEN 1 ELSE 0 END) AS vendido,
               SUM(CASE WHEN c.status = 'taller' THEN 1 ELSE 0 END) AS taller,
               (SELECT COUNT(*) FROM movements m JOIN cars mc ON mc.id = m.car_id
-                WHERE m.to_agency_id = a.id AND m.status = 'transito' AND mc.deleted_at IS NULL) AS llegando
+                WHERE m.to_agency_id = a.id AND m.status = 'transito' AND mc.deleted_at IS NULL${t ? ' AND mc.condition = ?' : ''}) AS llegando
          FROM agencies a
-         LEFT JOIN cars c ON c.agency_id = a.id AND c.deleted_at IS NULL AND c.transit_id IS NULL
+         LEFT JOIN cars c ON c.agency_id = a.id AND c.deleted_at IS NULL AND c.transit_id IS NULL${ft}
         WHERE a.active = 1
         GROUP BY a.id ORDER BY CASE a.kind WHEN 'agencia' THEN 0 WHEN 'bodega' THEN 1 WHEN 'taller' THEN 2 ELSE 3 END, a.name`,
-    ),
-    db.prepare(`${SELECT_CARRO} WHERE c.deleted_at IS NULL AND c.transit_id IS NOT NULL ORDER BY m.started_at`),
+    ).bind(...pt, ...pt),
+    db.prepare(`${SELECT_CARRO} WHERE c.deleted_at IS NULL AND c.transit_id IS NOT NULL${ft} ORDER BY m.started_at`).bind(...pt),
     db.prepare(
       `SELECT e.id, e.type, e.message, e.created_at, u.name AS user_name, e.car_id,
               c.brand, c.model, c.year
          FROM car_events e
          JOIN cars c ON c.id = e.car_id
          LEFT JOIN users u ON u.id = e.user_id
+        WHERE 1 = 1${ft}
         ORDER BY e.created_at DESC LIMIT 20`,
-    ),
+    ).bind(...pt),
     db.prepare("SELECT COUNT(*) AS n FROM users WHERE status = 'pendiente'"),
     db.prepare(
       `SELECT r.id, r.car_id, r.agency_id, ra.name AS agency_name, r.notes, r.status, r.created_by, cu.name AS created_by_name,
@@ -44,8 +50,8 @@ resumen.get('/resumen', async (c) => {
          LEFT JOIN agencies ra ON ra.id = r.agency_id
          LEFT JOIN agencies ca ON ca.id = c.agency_id
          LEFT JOIN users cu ON cu.id = r.created_by
-        WHERE r.status = 'abierto' ORDER BY r.created_at DESC LIMIT 30`,
-    ),
+        WHERE r.status = 'abierto'${ft} ORDER BY r.created_at DESC LIMIT 30`,
+    ).bind(...pt),
   ]);
 
   const por_estado = { disponible: 0, apartado: 0, vendido: 0, taller: 0 } as Record<string, number>;

@@ -1,4 +1,4 @@
-import { ChevronRight, Download, FileSpreadsheet, LoaderCircle, LogOut, Map as IconoMapa, Plus, ScanLine, User, Users } from 'lucide-react';
+import { ChevronRight, Download, FileSpreadsheet, LayoutDashboard, LoaderCircle, LogOut, Map as IconoMapa, Plus, ScanLine, User, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Encabezado, MensajeError } from '../componentes/ui';
@@ -67,6 +67,9 @@ export function Mas() {
             Usuarios y permisos
           </Fila>
         )}
+        <Fila a="/resumen" icono={<LayoutDashboard className="size-[18px]" />}>
+          Resumen general
+        </Fila>
         <Fila a="/ubicaciones" icono={<IconoMapa className="size-[18px]" />}>
           Agencias y talleres
         </Fila>

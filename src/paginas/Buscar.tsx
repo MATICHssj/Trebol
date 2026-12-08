@@ -40,6 +40,11 @@ export function TarjetaCarro({ carro }: { carro: Carro }) {
           <InsigniaEstado estado={carro.status} />
         </div>
         <p className="truncate text-[13px] text-slate-500">{detalles.join(' · ') || 'Sin detalles'}</p>
+        {carro.home_agency_name && (carro.transito || carro.home_agency_id !== carro.agency_id) && (
+          <p className="truncate text-xs text-slate-500">
+            Es de <b className="font-semibold text-slate-700">{carro.home_agency_name}</b>
+          </p>
+        )}
         {carro.reportes_abiertos > 0 && (
           <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-orange-700">
             <CircleAlert className="size-3.5" /> Ubicación en duda
@@ -62,6 +67,8 @@ export function Buscar() {
   const agencia = params.get('agencia') ?? '';
   const estado = params.get('estado') ?? 'activos';
   const tipo = params.get('tipo') ?? '';
+  const de = params.get('de') ?? '';
+  const ubicacionExtra = params.get('ubicacion') ?? '';
   const qDiferida = useDebounce(q, 250);
 
   const poner = (k: string, v: string) => {
@@ -75,15 +82,18 @@ export function Buscar() {
     () => {
       const p = new URLSearchParams({ q: qDiferida, estado });
       if (tipo) p.set('tipo', tipo);
+      if (de) p.set('de', de);
+      if (ubicacionExtra) p.set('ubicacion', ubicacionExtra);
       if (agencia === 'transito' || agencia === 'revisar') p.set('ubicacion', agencia);
       else if (agencia) p.set('agencia', agencia);
       return api<Carro[]>(`/carros?${p}`);
     },
-    [qDiferida, agencia, estado, tipo],
+    [qDiferida, agencia, estado, tipo, de, ubicacionExtra],
     30_000,
   );
 
-  const hayFiltros = q || agencia || tipo || estado !== 'activos';
+  const hayFiltros = q || agencia || tipo || de || ubicacionExtra || estado !== 'activos';
+  const nombreDe = agencias.find((a) => a.id === de)?.name;
 
   return (
     <div>
@@ -160,6 +170,26 @@ export function Buscar() {
         </div>
       </div>
 
+      {de && (
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-marca-100 py-1 pr-1 pl-3 text-sm font-medium text-marca-900">
+            Carros de {nombreDe ?? 'la agencia'}
+            {ubicacionExtra === 'fuera' ? ' que están fuera' : ''}
+            <button
+              className="grid size-6 place-items-center rounded-full hover:bg-marca-200"
+              onClick={() => {
+                const p = new URLSearchParams(params);
+                p.delete('de');
+                p.delete('ubicacion');
+                setParams(p, { replace: true });
+              }}
+              aria-label="Quitar filtro de agencia"
+            >
+              <X className="size-3.5" />
+            </button>
+          </span>
+        </div>
+      )}
       {error && <MensajeError texto={error} reintentar={() => recargar()} />}
       {cargando && !datos ? (
         <Cargando />

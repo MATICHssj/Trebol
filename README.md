@@ -2,6 +2,8 @@
 
 App para saber **dónde está cada carro**, **quién lo movió** y **en qué estado está**, en un grupo de agencias de seminuevos.
 
+- **Apartados**: al entrar, cada persona ve el apartado de su agencia: lo que hay en piso (separado en nuevos y seminuevos), lo que viene llegando, sus carros que están fuera (en taller, en otra agencia o en camino), los de otras agencias que tiene y lo que salió. Puede cambiar a otra agencia o al apartado **General** del grupo, y filtrar todo a **Nuevos** o **Seminuevos**.
+- **De quién es vs. dónde está**: cada carro tiene su agencia responsable aparte del lugar donde está. Un traslado puede ser **traspaso** (al llegar pasa a la otra agencia) o solo de visita.
 - **Mapa de agencias y talleres**: cada lugar del grupo (agencias, talleres, bodegas u otros) en el mapa, con cuántos carros tiene, cuántos van llegando y botones de «Cómo llegar» (Google Maps y Waze).
 - **Registrar lugares desde Maps**: se pega el enlace de Google Maps (también los cortos `maps.app.goo.gl`), se busca la dirección, se usa la ubicación actual o se toca el mapa.
 - **Talleres**: al mandar un carro a un taller se puede marcar «En taller» en el mismo paso; al regresar, «Disponible».

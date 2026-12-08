@@ -73,7 +73,7 @@ function Tarjeta({ a, elegida, elegir }: { a: Agencia; elegida: boolean; elegir:
         </div>
       </div>
       <div className="mt-3 flex flex-wrap gap-2" onClick={(e) => e.stopPropagation()}>
-        <Link to={`/?agencia=${a.id}&estado=todos`} className="btn-primario px-3 py-1.5 text-xs">
+        <Link to={`/buscar?agencia=${a.id}&estado=todos`} className="btn-primario px-3 py-1.5 text-xs">
           <CarFront className="size-4" /> Ver sus carros
         </Link>
         <BotonesLlegar lugar={a} chico />

@@ -86,6 +86,7 @@ export function CarroDetalle() {
   const refrescar = () => recargar(true);
 
   const datosFicha: [string, ReactNode][] = [
+    ['Es de (agencia)', c.home_agency_name],
     ['No. inventario', c.stock_number],
     ['Placas', c.plates],
     ['VIN', c.vin && <span className="font-mono text-[13px] break-all">{c.vin}</span>],
@@ -277,6 +278,17 @@ function TarjetaUbicacion({ carro: c, abrir }: { carro: TCarro; abrir: (m: Modal
             </div>
           </dl>
           {t.notes && <p className="mt-1 text-sm text-slate-600">“{t.notes}”</p>}
+          <p className="mt-1 text-sm text-slate-700">
+            {t.transfer ? (
+              <>
+                <b className="text-violet-800">Traspaso:</b> al llegar será de {t.to_agency_name}.
+              </>
+            ) : (
+              <>
+                Sigue siendo de <b>{c.home_agency_name ?? '—'}</b>.
+              </>
+            )}
+          </p>
           {t.to_agency_lat !== null && (
             <div className="mt-2 flex flex-wrap gap-2">
               <BotonesLlegar lugar={{ lat: t.to_agency_lat, lng: t.to_agency_lng }} chico />
@@ -322,6 +334,11 @@ function TarjetaUbicacion({ carro: c, abrir }: { carro: TCarro; abrir: (m: Modal
         <div className="min-w-0">
           <div className={`text-xs font-bold tracking-wider uppercase ${taller ? 'text-orange-700' : 'text-trebol-700'}`}>Está en {c.agency_kind && c.agency_kind !== 'agencia' ? `· ${nombreTipo(c.agency_kind)}` : ''}</div>
           <div className="truncate text-lg font-bold text-slate-900">{c.agency_name ?? 'Sin agencia'}</div>
+          {c.home_agency_name && c.home_agency_id !== c.agency_id && (
+            <div className="text-sm text-slate-600">
+              Es de <b>{c.home_agency_name}</b>
+            </div>
+          )}
         </div>
       </div>
       {c.agency_lat !== null && (
@@ -576,6 +593,7 @@ function ModalSalida({ carro, abierto, cerrar, hecho, refrescar }: { carro: TCar
   const personas = useDirectorio();
   const [destino, setDestino] = useState('');
   const [cambiarEstado, setCambiarEstado] = useState(true);
+  const [traspaso, setTraspaso] = useState(false);
   const lugarDestino = agencias.find((a) => a.id === destino);
   // Al mandarlo a un taller se sugiere "En taller"; al regresar de un taller a una agencia, "Disponible".
   const estadoSugerido =
@@ -584,6 +602,7 @@ function ModalSalida({ carro, abierto, cerrar, hecho, refrescar }: { carro: TCar
       : carro.agency_kind === 'taller' && lugarDestino && lugarDestino.kind !== 'taller' && carro.status === 'taller'
         ? 'disponible'
         : null;
+  const puedeTraspaso = !!lugarDestino && (lugarDestino.kind === 'agencia' || lugarDestino.kind === 'bodega') && lugarDestino.id !== carro.home_agency_id;
   const [chofer, setChofer] = useState<string>('yo');
   const [otro, setOtro] = useState('');
   const [notas, setNotas] = useState('');
@@ -603,6 +622,7 @@ function ModalSalida({ carro, abierto, cerrar, hecho, refrescar }: { carro: TCar
           driver_name: chofer === 'otro' ? otro : null,
           notes: notas,
           estado: estadoSugerido && cambiarEstado ? estadoSugerido : null,
+          traspaso: puedeTraspaso && traspaso,
         },
       });
       setDestino('');
@@ -634,6 +654,17 @@ function ModalSalida({ carro, abierto, cerrar, hecho, refrescar }: { carro: TCar
             <OpcionesUbicacion lista={agencias} excluir={carro.agency_id} />
           </select>
         </Campo>
+        {puedeTraspaso && (
+          <label className="flex items-start gap-3 rounded-xl bg-violet-50 p-3 text-sm text-slate-800 ring-1 ring-violet-200">
+            <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-violet-700" checked={traspaso} onChange={(e) => setTraspaso(e.target.checked)} />
+            <span>
+              <b>Traspaso:</b> se queda en {lugarDestino?.name} y pasa a ser de esa agencia.
+              <span className="block text-xs text-slate-500">
+                Déjalo sin marcar si solo va de visita (prueba de manejo, exhibición): seguirá siendo de {carro.home_agency_name ?? 'su agencia'}.
+              </span>
+            </span>
+          </label>
+        )}
         {estadoSugerido && (
           <label className="flex items-start gap-3 rounded-xl bg-orange-50 p-3 text-sm text-slate-800 ring-1 ring-orange-200">
             <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-orange-600" checked={cambiarEstado} onChange={(e) => setCambiarEstado(e.target.checked)} />

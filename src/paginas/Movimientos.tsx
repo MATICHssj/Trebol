@@ -55,6 +55,7 @@ function Fila({ m }: { m: Movimiento }) {
         <span>{m.from_agency_name ?? '—'}</span>
         <ArrowRight className="size-4 text-slate-400" />
         <span>{m.to_agency_name}</span>
+        {!!m.transfer && <span className="ml-1 rounded bg-violet-100 px-1.5 py-0.5 text-[11px] font-bold text-violet-800 uppercase">Traspaso</span>}
       </div>
       <dl className="mt-2 grid gap-x-4 gap-y-1 text-[13px] sm:grid-cols-2">
         <div>

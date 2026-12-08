@@ -11,12 +11,14 @@ import { Cuenta } from './paginas/Cuenta';
 import { Entrar, Registro } from './paginas/Acceso';
 import { Instalar } from './paginas/Instalar';
 import { Mas } from './paginas/Mas';
+import { Inicio } from './paginas/Inicio';
 import { Movimientos } from './paginas/Movimientos';
 import { UbicacionFormulario } from './paginas/UbicacionFormulario';
 import { Ubicaciones } from './paginas/Ubicaciones';
 import { Resumen } from './paginas/Resumen';
 import { Usuarios } from './paginas/Usuarios';
 import { DEMO, ponerServidorDemo } from './modo';
+import { ProveedorApartado } from './espacio';
 import { ProveedorSesion, useSesion } from './sesion';
 
 const Escanear = lazy(() => import('./paginas/Escanear').then((m) => ({ default: m.Escanear })));
@@ -42,11 +44,13 @@ function Aplicacion() {
   }
 
   return (
+    <ProveedorApartado>
     <Routes>
       <Route path="/c/:id" element={<RedireccionQR />} />
       <Route path="/registro" element={<Navigate to="/" replace />} />
       <Route element={<Marco />}>
-        <Route index element={<Buscar />} />
+        <Route index element={<Inicio />} />
+        <Route path="buscar" element={<Buscar />} />
         <Route path="carros/nuevo" element={<CarroFormulario />} />
         <Route path="carros/:id" element={<CarroDetalle />} />
         <Route path="carros/:id/editar" element={<CarroFormulario />} />
@@ -65,6 +69,7 @@ function Aplicacion() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
+    </ProveedorApartado>
   );
 }
 

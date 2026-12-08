@@ -1,4 +1,4 @@
-import { Download, LayoutDashboard, LogOut, Map as IconoMapa, Menu, Plus, Route, ScanLine, Search, User, Users } from 'lucide-react';
+import { Download, House, LayoutDashboard, LogOut, Map as IconoMapa, Menu, Plus, Route, ScanLine, Search, User, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { DEMO, servidorDemo } from '../modo';
@@ -100,7 +100,10 @@ export function Marco() {
           <Logo claro />
         </div>
         <nav className="relative flex flex-col gap-1">
-          <EnlaceLateral a="/" icono={<Search className="size-[18px]" />}>
+          <EnlaceLateral a="/" icono={<House className="size-[18px]" />}>
+            Inicio
+          </EnlaceLateral>
+          <EnlaceLateral a="/buscar" icono={<Search className="size-[18px]" />}>
             Buscar carros
           </EnlaceLateral>
           {puede('carros.agregar') && (
@@ -118,7 +121,7 @@ export function Marco() {
             Movimientos
           </EnlaceLateral>
           <EnlaceLateral a="/resumen" icono={<LayoutDashboard className="size-[18px]" />}>
-            Resumen
+            Resumen general
           </EnlaceLateral>
           <div className="my-3 border-t border-white/15" />
           {puede('usuarios.gestionar') && (
@@ -160,7 +163,10 @@ export function Marco() {
 
         {/* Pestañas inferiores (celular) */}
         <nav className="no-imprimir pb-seguro fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white/95 backdrop-blur md:hidden">
-          <Pestana a="/" icono={<Search className="size-5" />}>
+          <Pestana a="/" icono={<House className="size-5" />}>
+            Inicio
+          </Pestana>
+          <Pestana a="/buscar" icono={<Search className="size-5" />}>
             Buscar
           </Pestana>
           <Pestana a="/ubicaciones" icono={<IconoMapa className="size-5" />}>
@@ -168,9 +174,6 @@ export function Marco() {
           </Pestana>
           <Pestana a="/movimientos" icono={<Route className="size-5" />}>
             Movimientos
-          </Pestana>
-          <Pestana a="/resumen" icono={<LayoutDashboard className="size-5" />}>
-            Resumen
           </Pestana>
           <Pestana a="/mas" icono={<Menu className="size-5" />} punto={pendientes > 0}>
             Más

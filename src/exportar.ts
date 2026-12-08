@@ -29,6 +29,7 @@ const fechaExcel = (iso: string | null) => (iso ? new Date(iso) : null);
 
 const columnasInventario = [
   { header: encabezado('Ubicación'), width: 22, value: (c: Carro) => (c.transito ? `En camino a ${c.transito.to_agency_name}` : (c.agency_name ?? '')) },
+  { header: encabezado('Es de'), width: 18, value: (c: Carro) => c.home_agency_name ?? '' },
   { header: encabezado('Tipo'), width: 11, value: (c: Carro) => (c.condition === 'nuevo' ? 'Nuevo' : 'Seminuevo') },
   { header: encabezado('Estado'), width: 12, value: (c: Carro) => nombreEstado(c.status) },
   { header: encabezado('Marca'), width: 14, value: (c: Carro) => c.brand },

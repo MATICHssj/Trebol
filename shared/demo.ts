@@ -120,24 +120,25 @@ export async function sentenciasDemo({ ahora, password, hash }: OpcionesDemo): P
   const ev = (car: (typeof coches)[number], u: ClaveUsuario, type: string, message: string, horas: number) =>
     eventos.push({ car: car.id, user: US[u].id, type, message, at: hace(horas) });
 
-  type Mov = { id: string; car: string; from: string; to: string; driver: string | null; driver_name: string | null; status: string; notes: string | null; by: string; at: string; closed_by: string | null; closed_at: string | null; close_notes: string | null };
+  type Mov = { id: string; car: string; from: string; to: string; driver: string | null; driver_name: string | null; status: string; notes: string | null; by: string; at: string; closed_by: string | null; closed_at: string | null; close_notes: string | null; transfer: number };
   const movs: Mov[] = [];
 
-  function trasladoPasado(c: (typeof coches)[number], de: ClaveAgencia, a: ClaveAgencia, chofer: ClaveUsuario, registra: ClaveUsuario, recibe: ClaveUsuario, horas: number, duracion: number) {
-    movs.push({ id: id('m'), car: c.id, from: AG[de].id, to: AG[a].id, driver: US[chofer].id, driver_name: null, status: 'entregado', notes: null, by: US[registra].id, at: hace(horas), closed_by: US[recibe].id, closed_at: hace(horas - duracion), close_notes: null });
-    ev(c, registra, 'salida', `Registró la salida de ${AG[de].name} hacia ${AG[a].name}. Lo lleva ${US[chofer].name}.`, horas);
+  function trasladoPasado(c: (typeof coches)[number], de: ClaveAgencia, a: ClaveAgencia, chofer: ClaveUsuario, registra: ClaveUsuario, recibe: ClaveUsuario, horas: number, duracion: number, traspaso = false) {
+    movs.push({ id: id('m'), car: c.id, from: AG[de].id, to: AG[a].id, driver: US[chofer].id, driver_name: null, status: 'entregado', notes: null, by: US[registra].id, at: hace(horas), closed_by: US[recibe].id, closed_at: hace(horas - duracion), close_notes: null, transfer: traspaso ? 1 : 0 });
+    ev(c, registra, 'salida', `Registró la salida de ${AG[de].name} hacia ${AG[a].name}${traspaso ? ' como traspaso (al llegar será de esa agencia)' : ''}. Lo lleva ${US[chofer].name}.`, horas);
     ev(c, recibe, 'llegada', `Confirmó que llegó a ${AG[a].name}. Lo trajo ${US[chofer].name}.`, horas - duracion);
+    if (traspaso) ev(c, recibe, 'traspaso', `Traspaso: ahora es de ${AG[a].name} (antes de ${AG[de].name}).`, horas - duracion - 0.01);
   }
   function trasladoCancelado(c: (typeof coches)[number], de: ClaveAgencia, a: ClaveAgencia, chofer: ClaveUsuario, registra: ClaveUsuario, horas: number) {
-    movs.push({ id: id('m'), car: c.id, from: AG[de].id, to: AG[a].id, driver: US[chofer].id, driver_name: null, status: 'cancelado', notes: 'Para prueba de manejo', by: US[registra].id, at: hace(horas), closed_by: US[registra].id, closed_at: hace(horas - 0.3), close_notes: 'El cliente ya no vino' });
+    movs.push({ id: id('m'), car: c.id, from: AG[de].id, to: AG[a].id, driver: US[chofer].id, driver_name: null, status: 'cancelado', notes: 'Para prueba de manejo', by: US[registra].id, at: hace(horas), closed_by: US[registra].id, closed_at: hace(horas - 0.3), close_notes: 'El cliente ya no vino', transfer: 0 });
     ev(c, registra, 'salida', `Registró la salida de ${AG[de].name} hacia ${AG[a].name}. Lo lleva ${US[chofer].name}. Nota: Para prueba de manejo`, horas);
     ev(c, registra, 'cancelado', `Canceló el traslado a ${AG[a].name}. El carro sigue en ${AG[de].name}.`, horas - 0.3);
   }
-  function enCamino(c: (typeof coches)[number], a: ClaveAgencia, registra: ClaveUsuario, chofer: ClaveUsuario | null, nombreLibre: string | null, horas: number, nota: string | null) {
-    const m: Mov = { id: id('m'), car: c.id, from: c.agency_id, to: AG[a].id, driver: chofer ? US[chofer].id : null, driver_name: nombreLibre, status: 'transito', notes: nota, by: US[registra].id, at: hace(horas), closed_by: null, closed_at: null, close_notes: null };
+  function enCamino(c: (typeof coches)[number], a: ClaveAgencia, registra: ClaveUsuario, chofer: ClaveUsuario | null, nombreLibre: string | null, horas: number, nota: string | null, traspaso = false) {
+    const m: Mov = { id: id('m'), car: c.id, from: c.agency_id, to: AG[a].id, driver: chofer ? US[chofer].id : null, driver_name: nombreLibre, status: 'transito', notes: nota, by: US[registra].id, at: hace(horas), closed_by: null, closed_at: null, close_notes: null, transfer: traspaso ? 1 : 0 };
     movs.push(m);
     c.transit_id = m.id;
-    ev(c, registra, 'salida', `Registró la salida de ${AG[c.ag].name} hacia ${AG[a].name}. Lo lleva ${chofer ? US[chofer].name : nombreLibre}.${nota ? ` Nota: ${nota}` : ''}`, horas);
+    ev(c, registra, 'salida', `Registró la salida de ${AG[c.ag].name} hacia ${AG[a].name}${traspaso ? ' como traspaso (al llegar será de esa agencia)' : ''}. Lo lleva ${chofer ? US[chofer].name : nombreLibre}.${nota ? ` Nota: ${nota}` : ''}`, horas);
   }
 
   // Historial de traslados ya cerrados
@@ -147,9 +148,9 @@ export async function sentenciasDemo({ ahora, password, hash }: OpcionesDemo): P
   const trax = porModelo('Trax');
   const mazda = porModelo('3');
   const jetta = porModelo('Jetta');
-  trasladoPasado(versa, 'uni', 'erm', 'carlos', 'laura', 'carlos', 24 * 30, 1.2);
-  trasladoPasado(trax, 'ixt', 'tex', 'jorge', 'jorge', 'sofia', 24 * 18, 2.5);
-  trasladoPasado(mazda, 'uni', 'ixt', 'jorge', 'laura', 'jorge', 24 * 9, 1.8);
+  trasladoPasado(versa, 'uni', 'erm', 'carlos', 'laura', 'carlos', 24 * 30, 1.2, true);
+  trasladoPasado(trax, 'ixt', 'tex', 'jorge', 'jorge', 'sofia', 24 * 18, 2.5, true);
+  trasladoPasado(mazda, 'uni', 'ixt', 'jorge', 'laura', 'jorge', 24 * 9, 1.8, true);
   trasladoPasado(corolla, 'uni', 'tex', 'sofia', 'laura', 'sofia', 24 * 4, 1.5);
   trasladoPasado(corolla, 'tex', 'uni', 'sofia', 'sofia', 'laura', 24 * 2, 1.4);
   trasladoCancelado(aveo, 'uni', 'erm', 'carlos', 'laura', 30);
@@ -168,8 +169,8 @@ export async function sentenciasDemo({ ahora, password, hash }: OpcionesDemo): P
 
   // Traslados en curso
   enCamino(porModelo('Blazer'), 'erm', 'laura', 'carlos', null, 1.3, 'Cliente lo quiere ver hoy en Ermita.');
-  enCamino(porModelo('Equinox', 'seminuevo'), 'uni', 'carlos', 'jorge', null, 4.5, null);
-  enCamino(porModelo('Montana'), 'ixt', 'sofia', null, 'Grúa de traslados', 31, 'Va en grúa con otras unidades.');
+  enCamino(porModelo('Equinox', 'seminuevo'), 'uni', 'carlos', 'jorge', null, 4.5, null, true);
+  enCamino(porModelo('Montana'), 'ixt', 'sofia', null, 'Grúa de traslados', 31, 'Va en grúa con otras unidades.', true);
 
   // Alta de cada carro (en la agencia de origen de su primer traslado)
   for (const c of coches) {
@@ -189,20 +190,28 @@ export async function sentenciasDemo({ ahora, password, hash }: OpcionesDemo): P
     ev(a.car, a.por, 'reporte', a.ag ? `Avisó que lo vio en ${AG[a.ag].name}, aunque la app decía ${AG[a.car.ag].name}. Nota: ${a.notas}` : `Avisó que no lo encuentra en ${AG[a.car.ag].name}. Nota: ${a.notas}`, a.horas);
   }
 
+  const responsable = new Map<string, string>();
+  for (const c of coches) {
+    const propios = movs.filter((m) => m.car === c.id).sort((a, b) => a.at.localeCompare(b.at));
+    let home = propios[0]?.from ?? c.agency_id;
+    for (const m of propios) if (m.transfer && m.status === 'entregado') home = m.to;
+    responsable.set(c.id, home);
+  }
+
   for (const c of coches) {
     const ult = eventos.filter((e) => e.car === c.id).sort((a, b) => b.at.localeCompare(a.at))[0];
     c.updated_at = ult?.at ?? c.created_at;
     sql.push(
-      `INSERT INTO cars (id, stock_number, vin, plates, brand, model, version, year, color, mileage, transmission, price, status, condition, notes, agency_id, transit_id, search_text, created_by, created_at, updated_at) VALUES (${[
+      `INSERT INTO cars (id, stock_number, vin, plates, brand, model, version, year, color, mileage, transmission, price, status, condition, notes, agency_id, home_agency_id, transit_id, search_text, created_by, created_at, updated_at) VALUES (${[
         c.id, c.stock, c.vin, c.plates, c.brand, c.model, c.version, c.year, c.color, c.mileage, c.transmission, c.price, c.status, c.condition,
-        c.notes, c.agency_id, c.transit_id, c.search_text, US.admin.id, c.created_at, c.updated_at,
+        c.notes, c.agency_id, responsable.get(c.id), c.transit_id, c.search_text, US.admin.id, c.created_at, c.updated_at,
       ].map(q).join(', ')});`,
     );
   }
   for (const m of movs) {
     sql.push(
-      `INSERT INTO movements (id, car_id, from_agency_id, to_agency_id, driver_id, driver_name, status, notes, started_by, started_at, closed_by, closed_at, close_notes) VALUES (${[
-        m.id, m.car, m.from, m.to, m.driver, m.driver_name, m.status, m.notes, m.by, m.at, m.closed_by, m.closed_at, m.close_notes,
+      `INSERT INTO movements (id, car_id, from_agency_id, to_agency_id, driver_id, driver_name, status, notes, started_by, started_at, closed_by, closed_at, close_notes, transfer) VALUES (${[
+        m.id, m.car, m.from, m.to, m.driver, m.driver_name, m.status, m.notes, m.by, m.at, m.closed_by, m.closed_at, m.close_notes, m.transfer,
       ].map(q).join(', ')});`,
     );
   }

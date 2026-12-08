@@ -21,6 +21,7 @@ const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp'];
 export const SELECT_CARRO = `
   SELECT c.id, c.stock_number, c.vin, c.plates, c.brand, c.model, c.version, c.year, c.color,
          c.mileage, c.transmission, c.price, c.status, c.condition, c.notes, c.agency_id, a.name AS agency_name,
+         c.home_agency_id, ha.name AS home_agency_name,
          a.kind AS agency_kind, a.lat AS agency_lat, a.lng AS agency_lng,
          c.cover_photo_id, c.created_at, c.updated_at, c.created_by,
          (SELECT COUNT(*) FROM reports r WHERE r.car_id = c.id AND r.status = 'abierto') AS reportes_abiertos,
@@ -28,9 +29,10 @@ export const SELECT_CARRO = `
          ta.kind AS t_to_agency_kind, ta.lat AS t_to_agency_lat, ta.lng AS t_to_agency_lng,
          fa.name AS t_from_agency_name, m.driver_id AS t_driver_id,
          COALESCE(du.name, m.driver_name) AS t_driver_name, m.started_at AS t_started_at,
-         m.started_by AS t_started_by_id, su.name AS t_started_by_name, m.notes AS t_notes
+         m.started_by AS t_started_by_id, su.name AS t_started_by_name, m.notes AS t_notes, m.transfer AS t_transfer
     FROM cars c
     LEFT JOIN agencies a  ON a.id = c.agency_id
+    LEFT JOIN agencies ha ON ha.id = c.home_agency_id
     LEFT JOIN movements m ON m.id = c.transit_id
     LEFT JOIN agencies ta ON ta.id = m.to_agency_id
     LEFT JOIN agencies fa ON fa.id = m.from_agency_id
@@ -52,6 +54,7 @@ type FilaCarro = Omit<Carro, 'transito'> & {
   t_started_by_id: string | null;
   t_started_by_name: string | null;
   t_notes: string | null;
+  t_transfer: number | null;
 };
 
 export function aCarro(f: FilaCarro): Carro {
@@ -69,6 +72,7 @@ export function aCarro(f: FilaCarro): Carro {
     t_started_by_id,
     t_started_by_name,
     t_notes,
+    t_transfer,
     created_by: _cb,
     ...resto
   } = f;
@@ -89,6 +93,7 @@ export function aCarro(f: FilaCarro): Carro {
           started_by_id: t_started_by_id,
           started_by_name: t_started_by_name,
           notes: t_notes,
+          transfer: !!t_transfer,
         }
       : null,
   };
@@ -116,6 +121,13 @@ async function buscarCarro(db: D1Database, id: string): Promise<FilaCarro> {
 async function nombreAgencia(db: D1Database, id: string): Promise<string> {
   const a = await db.prepare('SELECT name FROM agencies WHERE id = ? AND active = 1').bind(id).first<{ name: string }>();
   if (!a) error(400, 'La agencia elegida no existe o está desactivada');
+  return a.name;
+}
+
+/** La agencia responsable de un carro debe ser una agencia o bodega activa. */
+async function agenciaResponsable(db: D1Database, id: string): Promise<string> {
+  const a = await db.prepare("SELECT name FROM agencies WHERE id = ? AND active = 1 AND kind IN ('agencia', 'bodega')").bind(id).first<{ name: string }>();
+  if (!a) error(400, 'La agencia responsable debe ser una agencia o bodega activa');
   return a.name;
 }
 
@@ -268,7 +280,13 @@ carros.get('/', async (c) => {
     where.push('c.agency_id = ? AND c.transit_id IS NULL');
     params.push(agencia);
   }
+  const de = c.req.query('de');
+  if (de) {
+    where.push('c.home_agency_id = ?');
+    params.push(de);
+  }
   if (ubicacion === 'transito') where.push('c.transit_id IS NOT NULL');
+  if (ubicacion === 'fuera') where.push('(c.transit_id IS NOT NULL OR c.agency_id IS NOT c.home_agency_id)');
   if (ubicacion === 'revisar') where.push("c.id IN (SELECT car_id FROM reports WHERE status = 'abierto')");
   if (tipo) {
     where.push('c.condition = ?');
@@ -332,6 +350,10 @@ carros.post('/', async (c) => {
   const agencyId = texto(b.agency_id, 40);
   if (!agencyId) error(400, 'Elige en qué agencia está el carro');
   const agencia = await nombreAgencia(c.env.DB, agencyId);
+  const lugar = await c.env.DB.prepare('SELECT kind FROM agencies WHERE id = ?').bind(agencyId).first<{ kind: string }>();
+  const homeId = texto(b.home_agency_id, 40) ?? (lugar?.kind === 'agencia' || lugar?.kind === 'bodega' ? agencyId : c.var.user.agency_id);
+  if (!homeId) error(400, 'Elige de qué agencia es el carro');
+  await agenciaResponsable(c.env.DB, homeId);
 
   // Aviso de duplicados: mismo VIN o mismas placas ya en el inventario.
   if (campos.vin || campos.plates) {
@@ -348,8 +370,8 @@ carros.post('/', async (c) => {
   await c.env.DB.batch([
     c.env.DB.prepare(
       `INSERT INTO cars (id, stock_number, vin, plates, brand, model, version, year, color, mileage, transmission,
-                         price, status, condition, notes, agency_id, search_text, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                         price, status, condition, notes, agency_id, home_agency_id, search_text, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
       id,
       campos.stock_number,
@@ -367,6 +389,7 @@ carros.post('/', async (c) => {
       campos.condition,
       campos.notes,
       agencyId,
+      homeId,
       textoBusqueda(campos),
       c.var.user.id,
       t,
@@ -419,13 +442,23 @@ carros.put('/:id', async (c) => {
     );
   }
 
+  let homeId = antes.home_agency_id;
+  const nuevaHome = texto(b.home_agency_id, 40);
+  if (nuevaHome && nuevaHome !== antes.home_agency_id) {
+    const nombre = await agenciaResponsable(c.env.DB, nuevaHome);
+    homeId = nuevaHome;
+    sentencias.push(
+      evento(c.env.DB, id, c.var.user.id, 'traspaso', `Cambió la agencia responsable: ${antes.home_agency_name ?? '—'} → ${nombre}.`),
+    );
+  }
+
   if (!sentencias.length) return c.json({ ok: true, sinCambios: true });
 
   sentencias.unshift(
     c.env.DB.prepare(
       `UPDATE cars SET stock_number = ?, vin = ?, plates = ?, brand = ?, model = ?, version = ?, year = ?, color = ?,
                        mileage = ?, transmission = ?, price = ?, status = ?, condition = ?, notes = ?, agency_id = ?,
-                       search_text = ?, updated_at = ?
+                       home_agency_id = ?, search_text = ?, updated_at = ?
         WHERE id = ?`,
     ).bind(
       campos.stock_number,
@@ -443,6 +476,7 @@ carros.put('/:id', async (c) => {
       campos.condition,
       campos.notes,
       agencyId,
+      homeId,
       textoBusqueda(campos),
       ahora(),
       id,
@@ -519,6 +553,8 @@ carros.post('/:id/salida', async (c) => {
   }
 
   const notas = texto(b.notes, 500);
+  const destinoTipo = (await c.env.DB.prepare('SELECT kind FROM agencies WHERE id = ?').bind(destino).first<{ kind: string }>())?.kind;
+  const traspaso = b.traspaso === true && (destinoTipo === 'agencia' || destinoTipo === 'bodega') && destino !== carro.home_agency_id ? 1 : 0;
   const nuevoEstado = b.estado === undefined || b.estado === null || b.estado === '' ? null : estadoValido(b.estado);
   if (nuevoEstado && nuevoEstado !== carro.status && !c.var.user.permissions.includes('carros.editar') && nuevoEstado !== 'taller' && nuevoEstado !== 'disponible') {
     error(403, 'No tienes permiso para cambiar el estado del carro.');
@@ -537,16 +573,16 @@ carros.post('/:id/salida', async (c) => {
     c.env.DB,
     [
       c.env.DB.prepare(
-        `INSERT INTO movements (id, car_id, from_agency_id, to_agency_id, driver_id, driver_name, status, notes, started_by, started_at)
-         VALUES (?, ?, ?, ?, ?, ?, 'transito', ?, ?, ?)`,
-      ).bind(movId, id, carro.agency_id, destino, driverId, driverName, notas, c.var.user.id, t),
+        `INSERT INTO movements (id, car_id, from_agency_id, to_agency_id, driver_id, driver_name, status, notes, started_by, started_at, transfer)
+         VALUES (?, ?, ?, ?, ?, ?, 'transito', ?, ?, ?, ?)`,
+      ).bind(movId, id, carro.agency_id, destino, driverId, driverName, notas, c.var.user.id, t, traspaso),
       c.env.DB.prepare('UPDATE cars SET transit_id = ?, updated_at = ? WHERE id = ?').bind(movId, t, id),
       evento(
         c.env.DB,
         id,
         c.var.user.id,
         'salida',
-        `Registró la salida ${desde}hacia ${nombreDestino}. Lo lleva ${nombreChofer}.${notas ? ` Nota: ${notas}` : ''}`,
+        `Registró la salida ${desde}hacia ${nombreDestino}${traspaso ? ' como traspaso (al llegar será de esa agencia)' : ''}. Lo lleva ${nombreChofer}.${notas ? ` Nota: ${notas}` : ''}`,
       ),
       ...cambioEstado,
     ],
@@ -604,6 +640,12 @@ carros.post('/:id/llegada', async (c) => {
         'llegada',
         `Confirmó que llegó a ${carro.t_to_agency_name}. Lo trajo ${carro.t_driver_name ?? 'alguien'}.${notas ? ` Nota: ${notas}` : ''}`,
       ),
+      ...(carro.t_transfer
+        ? [
+            c.env.DB.prepare('UPDATE cars SET home_agency_id = ? WHERE id = ?').bind(carro.t_to_agency_id, id),
+            evento(c.env.DB, id, c.var.user.id, 'traspaso', `Traspaso: ahora es de ${carro.t_to_agency_name} (antes de ${carro.home_agency_name ?? '—'}).`),
+          ]
+        : []),
     ],
     () => explicarCierre(c.env.DB, carro.t_id!),
   );
@@ -710,6 +752,9 @@ reportes.put('/:rid', async (c) => {
 
   if (!r.agency_id) error(400, 'Este aviso no dice dónde está el carro. Corrige la ubicación editando el carro y luego ciérralo.');
   const sentencias: D1PreparedStatement[] = [];
+  if (carro.t_id && carro.t_transfer && carro.t_to_agency_id === r.agency_id) {
+    sentencias.push(c.env.DB.prepare('UPDATE cars SET home_agency_id = ? WHERE id = ?').bind(r.agency_id, r.car_id));
+  }
   if (carro.t_id) {
     const llego = carro.t_to_agency_id === r.agency_id;
     sentencias.push(
@@ -780,7 +825,7 @@ movimientos.get('/', async (c) => {
     `SELECT m.id, m.car_id, c.brand, c.model, c.year, c.plates AS car_plates, c.stock_number AS car_stock, c.color AS car_color,
             m.status, fa.name AS from_agency_name, ta.name AS to_agency_name,
             COALESCE(du.name, m.driver_name) AS driver_name, su.name AS started_by_name, m.started_at,
-            cu.name AS closed_by_name, m.closed_at, m.notes, m.close_notes
+            cu.name AS closed_by_name, m.closed_at, m.notes, m.close_notes, m.transfer
        FROM movements m
        JOIN cars c ON c.id = m.car_id
        LEFT JOIN agencies fa ON fa.id = m.from_agency_id

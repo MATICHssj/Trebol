@@ -1,6 +1,6 @@
 import { Camera, LoaderCircle, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { CONDICIONES, ESTADOS_CARRO, TRANSMISIONES, type CarroDetalle } from '../../shared/tipos';
 import { api } from '../api';
 import { OpcionesUbicacion } from '../componentes/Ubicaciones';
@@ -20,13 +20,13 @@ const MODELOS_CHEVROLET = [
 const COLORES = ['Blanco', 'Negro', 'Gris', 'Plata', 'Rojo', 'Azul', 'Verde', 'Beige', 'Café', 'Vino', 'Naranja', 'Amarillo', 'Dorado'];
 
 type Form = Record<
-  'stock_number' | 'vin' | 'plates' | 'brand' | 'model' | 'version' | 'year' | 'color' | 'mileage' | 'transmission' | 'price' | 'status' | 'condition' | 'notes' | 'agency_id',
+  'stock_number' | 'vin' | 'plates' | 'brand' | 'model' | 'version' | 'year' | 'color' | 'mileage' | 'transmission' | 'price' | 'status' | 'condition' | 'notes' | 'agency_id' | 'home_agency_id',
   string
 >;
 
 const VACIO: Form = {
   stock_number: '', vin: '', plates: '', brand: 'Chevrolet', model: '', version: '', year: '', color: '', mileage: '',
-  transmission: '', price: '', status: 'disponible', condition: 'nuevo', notes: '', agency_id: '',
+  transmission: '', price: '', status: 'disponible', condition: 'nuevo', notes: '', agency_id: '', home_agency_id: '',
 };
 
 function Seccion({ titulo, children, nota }: { titulo: string; children: ReactNode; nota?: string }) {
@@ -45,7 +45,12 @@ export function CarroFormulario() {
   const navegar = useNavigate();
   const { yo, puede } = useSesion();
   const agencias = useAgencias();
-  const [f, setF] = useState<Form>({ ...VACIO, agency_id: yo?.agency_id ?? '' });
+  const [params] = useSearchParams();
+  const [f, setF] = useState<Form>(() => {
+    const ag = params.get('agencia') ?? yo?.agency_id ?? '';
+    const tipo = params.get('tipo');
+    return { ...VACIO, agency_id: ag, home_agency_id: '', condition: tipo === 'seminuevo' ? 'seminuevo' : 'nuevo' };
+  });
   const [enTransito, setEnTransito] = useState(false);
   const [cargando, setCargando] = useState(editando);
   const [error, setError] = useState<string | null>(null);
@@ -61,7 +66,7 @@ export function CarroFormulario() {
         setF({
           stock_number: s(c.stock_number), vin: s(c.vin), plates: s(c.plates), brand: s(c.brand), model: s(c.model),
           version: s(c.version), year: s(c.year), color: s(c.color), mileage: s(c.mileage), transmission: s(c.transmission),
-          price: s(c.price), status: c.status, condition: c.condition, notes: s(c.notes), agency_id: s(c.agency_id),
+          price: s(c.price), status: c.status, condition: c.condition, notes: s(c.notes), agency_id: s(c.agency_id), home_agency_id: s(c.home_agency_id),
         });
         setEnTransito(!!c.transito);
       })
@@ -149,6 +154,18 @@ export function CarroFormulario() {
               Elegir agencia o taller…
             </option>
             <OpcionesUbicacion lista={agencias} />
+          </select>
+        </Campo>
+        <Campo etiqueta="Es de (agencia responsable)" ayuda="La agencia que lo tiene en su inventario, aunque esté prestado o en un taller.">
+          <select className="entrada" value={f.home_agency_id} onChange={cambiar('home_agency_id')}>
+            <option value="">Igual que donde está</option>
+            {agencias
+              .filter((a) => a.kind === 'agencia' || a.kind === 'bodega')
+              .map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
           </select>
         </Campo>
         <Campo etiqueta="Estado">

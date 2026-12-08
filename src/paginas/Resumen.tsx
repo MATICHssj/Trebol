@@ -30,9 +30,11 @@ function Seccion({ titulo, children, extra }: { titulo: string; children: ReactN
   );
 }
 
-export function Resumen() {
+/** Resumen de todo el grupo. Dentro de Inicio se muestra sin encabezado y filtrado a nuevos o seminuevos. */
+export function Resumen({ tipo = '', incrustado = false }: { tipo?: '' | 'nuevo' | 'seminuevo'; incrustado?: boolean }) {
   const { puede } = useSesion();
-  const { datos: r, error, cargando, recargar } = useDatos(() => api<TResumen>('/resumen'), [], 30_000);
+  const { datos: r, error, cargando, recargar } = useDatos(() => api<TResumen>(`/resumen${tipo ? `?tipo=${tipo}` : ''}`), [tipo], 30_000);
+  const qt = tipo ? `&tipo=${tipo}` : '';
   const [exportando, setExportando] = useState(false);
   const [errorExportar, setErrorExportar] = useState<string | null>(null);
   const navegar = useNavigate();
@@ -59,7 +61,7 @@ export function Resumen() {
   return (
     <div className="space-y-4">
       <Encabezado
-        titulo="Resumen"
+        titulo={incrustado ? (tipo === 'nuevo' ? 'Nuevos del grupo' : tipo === 'seminuevo' ? 'Seminuevos del grupo' : 'Todo el grupo') : 'Resumen'}
         subtitulo="Cómo está el inventario en todas las agencias, en este momento."
         acciones={
           puede('exportar') && (
@@ -84,12 +86,12 @@ export function Resumen() {
       )}
 
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-        <Cifra valor={enInventario} nombre="En inventario" color="text-slate-900" a="/" />
-        <Cifra valor={r.por_estado.disponible ?? 0} nombre="Disponibles" color="text-trebol-700" a="/?estado=disponible" />
-        <Cifra valor={r.por_estado.apartado ?? 0} nombre="Apartados" color="text-amber-700" a="/?estado=apartado" />
-        <Cifra valor={r.por_estado.taller ?? 0} nombre="En taller" color="text-orange-700" a="/?estado=taller" />
-        <Cifra valor={r.en_transito} nombre="En camino" color="text-violet-700" a="/?agencia=transito&estado=todos" />
-        <Cifra valor={r.por_estado.vendido ?? 0} nombre="Vendidos" color="text-slate-500" a="/?estado=vendido" />
+        <Cifra valor={enInventario} nombre="En inventario" color="text-slate-900" a={`/buscar${tipo ? `?tipo=${tipo}` : ''}`} />
+        <Cifra valor={r.por_estado.disponible ?? 0} nombre="Disponibles" color="text-trebol-700" a={`/buscar?estado=disponible${qt}`} />
+        <Cifra valor={r.por_estado.apartado ?? 0} nombre="Apartados" color="text-amber-700" a={`/buscar?estado=apartado${qt}`} />
+        <Cifra valor={r.por_estado.taller ?? 0} nombre="En taller" color="text-orange-700" a={`/buscar?estado=taller${qt}`} />
+        <Cifra valor={r.en_transito} nombre="En camino" color="text-violet-700" a={`/buscar?agencia=transito&estado=todos${qt}`} />
+        <Cifra valor={r.por_estado.vendido ?? 0} nombre="Vendidos" color="text-slate-500" a={`/buscar?estado=vendido${qt}`} />
       </div>
 
       {r.reportes.length > 0 && (
@@ -130,7 +132,7 @@ export function Resumen() {
             ubicaciones={r.por_agencia.map(
               (a) => ({ ...a, carros: a.total, disponibles: a.disponible, en_taller: a.taller, active: 1 }) as unknown as Agencia,
             )}
-            alElegir={(id) => navegar(`/?agencia=${id}&estado=todos`)}
+            alElegir={(id) => navegar(`/buscar?agencia=${id}&estado=todos${qt}`)}
             className="h-72 rounded-xl md:h-80"
           />
         </div>
@@ -154,7 +156,7 @@ export function Resumen() {
                 {r.por_agencia.map((a) => (
                   <tr key={a.id} className="hover:bg-slate-50">
                     <td className="px-4 py-2.5">
-                      <Link to={`/?agencia=${a.id}&estado=todos`} className="inline-flex items-center gap-1.5 font-medium text-slate-900 hover:underline">
+                      <Link to={`/buscar?agencia=${a.id}&estado=todos${qt}`} className="inline-flex items-center gap-1.5 font-medium text-slate-900 hover:underline">
                         <span className={a.kind === 'taller' ? 'text-orange-600' : a.kind === 'agencia' ? 'text-marca-700' : 'text-slate-500'}>
                           <IconoUbicacion tipo={a.kind} className="size-4" />
                         </span>

@@ -65,6 +65,8 @@ export interface Transito {
   started_by_id: string | null;
   started_by_name: string | null;
   notes: string | null;
+  /** Traspaso: al llegar, el carro pasa a ser de la agencia destino. */
+  transfer: boolean;
 }
 
 export interface Carro {
@@ -88,6 +90,9 @@ export interface Carro {
   agency_kind: TipoUbicacion | null;
   agency_lat: number | null;
   agency_lng: number | null;
+  /** De qué agencia es el carro (su inventario), aunque esté en otro lugar. */
+  home_agency_id: string | null;
+  home_agency_name: string | null;
   cover_photo_id: string | null;
   created_at: string;
   updated_at: string;
@@ -149,6 +154,7 @@ export interface Movimiento {
   closed_at: string | null;
   notes: string | null;
   close_notes: string | null;
+  transfer: number;
 }
 
 export interface Resumen {
