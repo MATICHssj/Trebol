@@ -14,7 +14,8 @@ resumen.get('/resumen', async (c) => {
   const t = tipo === 'nuevo' || tipo === 'seminuevo' ? tipo : null;
   const ft = t ? ' AND c.condition = ?' : '';
   const pt = t ? [t] : [];
-  const [estados, transito, agencias, transitos, actividad, pendientes, avisos] = await db.batch<Record<string, unknown>>([
+  const dia = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+  const [estados, transito, agencias, transitos, actividad, pendientes, avisos, antiguedad] = await db.batch<Record<string, unknown>>([
     db.prepare(`SELECT status, COUNT(*) AS n FROM cars c WHERE deleted_at IS NULL${ft} GROUP BY status`).bind(...pt),
     db.prepare(`SELECT COUNT(*) AS n FROM cars c WHERE deleted_at IS NULL AND transit_id IS NOT NULL${ft}`).bind(...pt),
     db.prepare(
@@ -52,6 +53,12 @@ resumen.get('/resumen', async (c) => {
          LEFT JOIN users cu ON cu.id = r.created_by
         WHERE r.status = 'abierto'${ft} ORDER BY r.created_at DESC LIMIT 30`,
     ).bind(...pt),
+    // Antigüedad del inventario (días desde el alta), sin vendidos
+    db.prepare(
+      `SELECT SUM(created_at > ?) AS hasta30, SUM(created_at <= ? AND created_at > ?) AS de31a60,
+              SUM(created_at <= ? AND created_at > ?) AS de61a90, SUM(created_at <= ?) AS mas90
+         FROM cars c WHERE deleted_at IS NULL AND status != 'vendido'${ft}`,
+    ).bind(dia(30), dia(30), dia(60), dia(60), dia(90), dia(90), ...pt),
   ]);
 
   const por_estado = { disponible: 0, apartado: 0, vendido: 0, taller: 0 } as Record<string, number>;
@@ -92,6 +99,12 @@ resumen.get('/resumen', async (c) => {
       car_en_transito: !!car_en_transito,
     })),
     usuarios_pendientes: c.var.user.permissions.includes('usuarios.gestionar') ? (pendientes.results[0]?.n ?? 0) : 0,
+    antiguedad: {
+      hasta30: Number(antiguedad.results[0]?.hasta30 ?? 0),
+      de31a60: Number(antiguedad.results[0]?.de31a60 ?? 0),
+      de61a90: Number(antiguedad.results[0]?.de61a90 ?? 0),
+      mas90: Number(antiguedad.results[0]?.mas90 ?? 0),
+    },
   });
 });
 

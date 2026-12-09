@@ -1,4 +1,4 @@
-import { BadgePercent, ChevronRight, ClipboardList, Download, FileSpreadsheet, LayoutDashboard, QrCode, Store, LoaderCircle, LogOut, Map as IconoMapa, Plus, ScanLine, User, Users } from 'lucide-react';
+import { BadgePercent, ChevronRight, ClipboardList, Download, FileSpreadsheet, History, House, LayoutDashboard, ListChecks, QrCode, Store, LoaderCircle, LogOut, Map as IconoMapa, Plus, ScanLine, User, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Encabezado, MensajeError } from '../componentes/ui';
@@ -48,6 +48,17 @@ export function Mas() {
     <div className="space-y-4">
       <Encabezado titulo={yo?.name ?? 'Más'} subtitulo={yo?.agency_name ?? 'Sin agencia asignada'} />
       <div className="tarjeta divide-y divide-slate-100 overflow-hidden">
+        <Fila a="/agencia/mia" icono={<House className="size-[18px]" />}>
+          Mi agencia
+        </Fila>
+        {puede('carros.mover') && (
+          <Fila a="/conteo/mia" icono={<ListChecks className="size-[18px]" />}>
+            Conteo de patio
+          </Fila>
+        )}
+        <Fila a="/actividad" icono={<History className="size-[18px]" />}>
+          Registro de actividad
+        </Fila>
         {puede('carros.agregar') && (
           <Fila a="/carros/nuevo" icono={<Plus className="size-[18px]" />}>
             Agregar carro
@@ -95,8 +106,11 @@ export function Mas() {
       </div>
       {error && <MensajeError texto={error} />}
       <div className="tarjeta divide-y divide-slate-100 overflow-hidden">
+        <Fila a={yo ? `/personas/${yo.id}` : '/cuenta'} icono={<User className="size-[18px]" />}>
+          Mi ficha y lo que he hecho
+        </Fila>
         <Fila a="/cuenta" icono={<User className="size-[18px]" />}>
-          Mi cuenta
+          Mi cuenta y contraseña
         </Fila>
         <Fila a="/instalar" icono={<Download className="size-[18px]" />}>
           Instalar la app

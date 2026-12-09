@@ -104,6 +104,10 @@ export interface Carro {
   updated_at: string;
   transito: Transito | null;
   reportes_abiertos: number;
+  /** Última vez que alguien lo vio físicamente (conteo de patio o llegada confirmada) */
+  seen_at: string | null;
+  seen_by_name: string | null;
+  seen_agency_name: string | null;
 }
 
 export interface Evento {
@@ -111,6 +115,7 @@ export interface Evento {
   type: string;
   message: string;
   created_at: string;
+  user_id?: string | null;
   user_name: string | null;
 }
 
@@ -138,6 +143,7 @@ export interface CarroDetalle extends Carro {
   historial: Evento[];
   reportes: Reporte[];
   created_by_name: string | null;
+  created_by_id: string | null;
 }
 
 export type EstadoTraslado = 'transito' | 'entregado' | 'cancelado';
@@ -153,6 +159,13 @@ export interface Movimiento {
   status: EstadoTraslado;
   from_agency_name: string | null;
   to_agency_name: string;
+  from_agency_id?: string | null;
+  from_agency_kind?: string | null;
+  to_agency_id?: string;
+  to_agency_kind?: string | null;
+  driver_id?: string | null;
+  started_by_id?: string | null;
+  closed_by_id?: string | null;
   driver_name: string | null;
   started_by_name: string | null;
   started_at: string;
@@ -184,6 +197,8 @@ export interface Resumen {
   actividad: (Evento & { car_id: string; car_label: string })[];
   reportes: (Reporte & { car_id: string; car_label: string; car_agency_name: string | null; car_en_transito: boolean })[];
   usuarios_pendientes: number;
+  /** Carros en inventario por días desde su alta */
+  antiguedad: { hasta30: number; de31a60: number; de61a90: number; mas90: number };
 }
 
 /** Lo que ve un cliente en el catálogo: sin placas, VIN, notas ni historial. */
@@ -218,4 +233,53 @@ export interface Promocion {
   until: string | null;
   active: number;
   created_at: string;
+}
+
+/** Una línea del registro de actividad: algo que le pasó a un carro, un cambio a una persona o un conteo de patio. */
+export interface EntradaRegistro {
+  fuente: 'carro' | 'personal' | 'conteo';
+  id: string;
+  tipo: string;
+  message: string;
+  created_at: string;
+  user_id: string | null;
+  user_name: string | null;
+  user_role: string | null;
+  car_id: string | null;
+  car_label: string | null;
+  condition: Condicion | null;
+  quitado: number;
+  agency_name: string | null;
+  persona_id: string | null;
+  persona_name: string | null;
+  agency_id: string | null;
+  cover_photo_id: string | null;
+  color: string | null;
+}
+
+/** Algo que le toca hacer a la persona hoy. */
+export interface Pendiente {
+  clave: string;
+  /** urgente (rojo), atencion (ámbar), info (azul) */
+  nivel: 'urgente' | 'atencion' | 'info';
+  icono: 'llegada' | 'llevas' | 'demora' | 'aviso' | 'cuentas' | 'foto' | 'precio' | 'antiguo' | 'conteo';
+  titulo: string;
+  detalle: string;
+  enlace: string;
+  n: number;
+}
+
+export interface Conteo {
+  id: string;
+  agency_id: string;
+  agency_name: string;
+  user_id: string;
+  user_name: string | null;
+  started_at: string;
+  created_at: string;
+  expected: number;
+  found: number;
+  missing: number;
+  extra: number;
+  notes: string | null;
 }

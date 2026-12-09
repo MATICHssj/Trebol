@@ -1,0 +1,58 @@
+import { CalendarClock, ChevronRight, CircleAlert, CircleCheck, ImageOff, ListChecks, PackageCheck, Tag, Truck, UserCheck } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Link } from 'react-router';
+import type { Pendiente } from '../../shared/tipos';
+import { api } from '../api';
+import { useDatos } from '../util';
+
+const ICONO: Record<Pendiente['icono'], ReactNode> = {
+  llegada: <PackageCheck className="size-5" />,
+  llevas: <Truck className="size-5" />,
+  demora: <CalendarClock className="size-5" />,
+  aviso: <CircleAlert className="size-5" />,
+  cuentas: <UserCheck className="size-5" />,
+  foto: <ImageOff className="size-5" />,
+  precio: <Tag className="size-5" />,
+  antiguo: <CalendarClock className="size-5" />,
+  conteo: <ListChecks className="size-5" />,
+};
+
+const ESTILO: Record<Pendiente['nivel'], { tarjeta: string; icono: string }> = {
+  urgente: { tarjeta: 'bg-white ring-red-200', icono: 'bg-red-600 text-white' },
+  atencion: { tarjeta: 'bg-white ring-amber-200', icono: 'bg-amber-500 text-white' },
+  info: { tarjeta: 'bg-white ring-slate-200', icono: 'bg-marca-100 text-marca-800' },
+};
+
+/** «Lo que te toca hoy»: llegadas por confirmar, carros que llevas, avisos, cuentas por aprobar, datos por completar, conteos… */
+export function Pendientes() {
+  const { datos } = useDatos(() => api<Pendiente[]>('/pendientes'), [], 30_000);
+  if (!datos) return null;
+  if (!datos.length) {
+    return (
+      <p className="flex items-center gap-2 rounded-2xl bg-trebol-50 px-4 py-3 text-sm font-medium text-trebol-800 ring-1 ring-trebol-200">
+        <CircleCheck className="size-5 shrink-0" /> Estás al día: no tienes nada pendiente.
+      </p>
+    );
+  }
+  const urgentes = datos.filter((p) => p.nivel === 'urgente').length;
+  return (
+    <section aria-labelledby="titulo-pendientes">
+      <h2 id="titulo-pendientes" className="mb-2 flex items-center gap-2 text-lg font-extrabold tracking-tight text-slate-900">
+        Lo que te toca hoy
+        {urgentes > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white tabular-nums">{urgentes}</span>}
+      </h2>
+      <div className="grid gap-2 md:grid-cols-2">
+        {datos.map((p) => (
+          <Link key={p.clave} to={p.enlace} className={`flex min-w-0 items-center gap-3 rounded-2xl p-3 ring-1 transition hover:shadow-md ${ESTILO[p.nivel].tarjeta}`}>
+            <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${ESTILO[p.nivel].icono}`}>{ICONO[p.icono]}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] leading-snug font-semibold text-slate-900">{p.titulo}</span>
+              <span className="line-clamp-2 block text-[13px] text-slate-600">{p.detalle}</span>
+            </span>
+            <ChevronRight className="size-4 shrink-0 text-slate-400" />
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}

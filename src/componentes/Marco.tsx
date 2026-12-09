@@ -1,4 +1,4 @@
-import { BadgePercent, CarFront, ClipboardList, Sparkles, Download, House, LayoutDashboard, LogOut, Store, Map as IconoMapa, Menu, Plus, Route, ScanLine, Search, User, Users } from 'lucide-react';
+import { BadgePercent, CarFront, ClipboardList, Sparkles, Download, History, House, LayoutDashboard, ListChecks, LogOut, Store, Map as IconoMapa, Menu, Plus, Route, ScanLine, Search, User, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { DEMO, servidorDemo } from '../modo';
@@ -13,14 +13,16 @@ function Insignia({ n }: { n: number }) {
   return <span className="ml-auto rounded-full bg-red-500 px-1.5 py-0.5 text-[11px] leading-none font-bold text-white">{n}</span>;
 }
 
-function EnlaceLateral({ a, icono, children, extra }: { a: string; icono: ReactNode; children: ReactNode; extra?: ReactNode }) {
+function EnlaceLateral({ a, icono, children, extra, activoEn }: { a: string; icono: ReactNode; children: ReactNode; extra?: ReactNode; activoEn?: string }) {
+  // activoEn: también se marca en esa sección (p. ej. «Mi agencia» lleva a /agencia/mia y se queda marcado en /agencia)
+  const { pathname } = useLocation();
   return (
     <NavLink
       to={a}
       end={a === '/'}
       className={({ isActive }) =>
         `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-          isActive ? 'bg-white text-marca-900 shadow-sm' : 'text-white/80 hover:bg-white/10 hover:text-white'
+          isActive || (activoEn && pathname.startsWith(activoEn)) ? 'bg-white text-marca-900 shadow-sm' : 'text-white/80 hover:bg-white/10 hover:text-white'
         }`
       }
     >
@@ -106,7 +108,7 @@ export function Marco() {
           <EnlaceLateral a="/buscar" icono={<CarFront className="size-[18px]" />}>
             Inventario
           </EnlaceLateral>
-          <EnlaceLateral a="/agencia" icono={<House className="size-[18px]" />}>
+          <EnlaceLateral a="/agencia/mia" activoEn="/agencia" icono={<House className="size-[18px]" />}>
             Mi agencia
           </EnlaceLateral>
           {puede('carros.agregar') && (
@@ -122,6 +124,14 @@ export function Marco() {
           </EnlaceLateral>
           <EnlaceLateral a="/movimientos" icono={<Route className="size-[18px]" />}>
             Movimientos
+          </EnlaceLateral>
+          {puede('carros.mover') && (
+            <EnlaceLateral a="/conteo/mia" activoEn="/conteo" icono={<ListChecks className="size-[18px]" />}>
+              Conteo de patio
+            </EnlaceLateral>
+          )}
+          <EnlaceLateral a="/actividad" icono={<History className="size-[18px]" />}>
+            Registro de actividad
           </EnlaceLateral>
           <EnlaceLateral a="/resumen" icono={<LayoutDashboard className="size-[18px]" />}>
             Resumen general
@@ -153,7 +163,9 @@ export function Marco() {
           </EnlaceLateral>
         </nav>
         <div className="relative mt-auto rounded-xl bg-white/10 p-3 text-white">
-          <div className="truncate text-sm font-semibold">{yo?.name}</div>
+          <NavLink to={yo ? `/personas/${yo.id}` : '/cuenta'} className="block truncate text-sm font-semibold hover:underline">
+            {yo?.name}
+          </NavLink>
           <div className="truncate text-xs text-white/70">{yo?.agency_name ?? 'Sin agencia asignada'}</div>
           <button onClick={salir} className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-white/80 hover:text-white">
             <LogOut className="size-3.5" /> Cerrar sesión

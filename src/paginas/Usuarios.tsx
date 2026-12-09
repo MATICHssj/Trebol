@@ -1,5 +1,6 @@
 import { Check, History, LoaderCircle, Lock, Search, UserCheck, Users as IconoUsuarios, UserX } from 'lucide-react';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { PERMISOS, type Permiso } from '../../shared/permisos';
 import {
   administraPersonal,
@@ -88,7 +89,8 @@ export function Usuarios() {
   const agencias = useAgencias().filter((a) => a.kind === 'agencia' || a.kind === 'bodega');
   const { datos, error, cargando, recargar } = useDatos(() => api<Persona[]>('/usuarios'), []);
   const [abierta, setAbierta] = useState<{ p: Persona; aprobar?: boolean } | null>(null);
-  const [q, setQ] = useState('');
+  const [params] = useSearchParams();
+  const [q, setQ] = useState(params.get('q') ?? '');
   const [filtroAg, setFiltroAg] = useState('');
   const [filtroRol, setFiltroRol] = useState('');
 

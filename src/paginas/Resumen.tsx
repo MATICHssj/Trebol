@@ -94,6 +94,46 @@ export function Resumen({ tipo = '', incrustado = false }: { tipo?: '' | 'nuevo'
         <Cifra valor={r.por_estado.vendido ?? 0} nombre="Vendidos" color="text-slate-500" a={`/buscar?estado=vendido${qt}`} />
       </div>
 
+      {/* Días en inventario: cuánto tiempo llevan los carros desde que se dieron de alta */}
+      <section className="tarjeta p-4">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 className="font-semibold text-slate-900">Días en inventario</h2>
+          <Link to={`/buscar?agrupar=antiguedad${qt}`} className="text-sm font-semibold text-marca-700 hover:underline">
+            Ver por antigüedad
+          </Link>
+        </div>
+        {(() => {
+          const a = r.antiguedad;
+          const total = a.hasta30 + a.de31a60 + a.de61a90 + a.mas90 || 1;
+          const tramos = [
+            { n: a.hasta30, t: 'Hasta 30 días', c: 'bg-trebol-500', enlace: `/buscar?agrupar=antiguedad${qt}` },
+            { n: a.de31a60, t: '31 a 60', c: 'bg-sky-500', enlace: `/buscar?agrupar=antiguedad&dias=31${qt}` },
+            { n: a.de61a90, t: '61 a 90', c: 'bg-amber-500', enlace: `/buscar?agrupar=antiguedad&dias=61${qt}` },
+            { n: a.mas90, t: 'Más de 90', c: 'bg-red-500', enlace: `/buscar?agrupar=antiguedad&dias=90${qt}` },
+          ];
+          return (
+            <>
+              <div className="flex h-3 overflow-hidden rounded-full bg-slate-100" aria-hidden>
+                {tramos.map((x) => (x.n ? <div key={x.t} className={x.c} style={{ width: `${(x.n / total) * 100}%` }} /> : null))}
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {tramos.map((x) => (
+                  <Link key={x.t} to={x.enlace} className="flex items-center gap-2 rounded-xl p-2 hover:bg-slate-50">
+                    <span className={`size-2.5 shrink-0 rounded-full ${x.c}`} />
+                    <span className="text-sm text-slate-600">
+                      <b className="text-base text-slate-900 tabular-nums">{x.n}</b> {x.t}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+              {a.mas90 > 0 && (
+                <p className="mt-2 text-xs text-slate-500">Los de más de 90 días conviene ofertarlos o moverlos a otra agencia donde se vendan mejor.</p>
+              )}
+            </>
+          );
+        })()}
+      </section>
+
       {r.reportes.length > 0 && (
         <section className="overflow-hidden rounded-2xl border border-orange-200 bg-orange-50">
           <div className="flex items-center gap-2 px-4 pt-3 pb-2 text-sm font-semibold text-orange-900">

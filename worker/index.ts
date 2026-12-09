@@ -5,6 +5,7 @@ import { altasBajas, carros, fotosPublicas, movimientos, reportes } from './ruta
 import { cuentas } from './rutas/cuentas';
 import { espacio } from './rutas/espacio';
 import { promociones, publico } from './rutas/publico';
+import { registro } from './rutas/registro';
 import { resumen } from './rutas/resumen';
 import { usuarios } from './rutas/usuarios';
 import type { App } from './tipos';
@@ -28,6 +29,7 @@ app.route('/espacio', espacio);
 app.route('/publico', publico);
 app.route('/promociones', promociones);
 app.route('/', resumen);
+app.route('/', registro);
 
 app.notFound((c) => c.json({ error: 'Ruta no encontrada' }, 404));
 

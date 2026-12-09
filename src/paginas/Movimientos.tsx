@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router';
 import { HORAS_DEMORA } from '../../shared/reglas';
 import type { EstadoTraslado, Movimiento } from '../../shared/tipos';
 import { api } from '../api';
-import { Cargando, Encabezado, MensajeError, Vacio } from '../componentes/ui';
+import { Cargando, EnlaceLugar, EnlacePersona, Encabezado, MensajeError, Vacio } from '../componentes/ui';
 import { useAgencias, useDirectorio } from '../datos';
 import { fecha, hace, horasDesde, useDatos, useDebounce } from '../util';
 
@@ -52,27 +52,29 @@ function Fila({ m }: { m: Movimiento }) {
         </span>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-1.5 text-[15px] font-semibold text-slate-800">
-        <span>{m.from_agency_name ?? '—'}</span>
+        <EnlaceLugar id={m.from_agency_id} kind={m.from_agency_kind} nombre={m.from_agency_name} />
         <ArrowRight className="size-4 text-slate-400" />
-        <span>{m.to_agency_name}</span>
+        <EnlaceLugar id={m.to_agency_id} kind={m.to_agency_kind} nombre={m.to_agency_name} />
         {!!m.transfer && <span className="ml-1 rounded bg-violet-100 px-1.5 py-0.5 text-[11px] font-bold text-violet-800 uppercase">Traspaso</span>}
       </div>
       <dl className="mt-2 grid gap-x-4 gap-y-1 text-[13px] sm:grid-cols-2">
         <div>
           <dt className="inline text-slate-500">Lo llevó: </dt>
-          <dd className="inline font-medium text-slate-800">{m.driver_name ?? '—'}</dd>
+          <dd className="inline font-medium text-slate-800">
+            <EnlacePersona id={m.driver_id} nombre={m.driver_name ?? '—'} />
+          </dd>
         </div>
         <div>
           <dt className="inline text-slate-500">Registró la salida: </dt>
           <dd className="inline text-slate-800">
-            {m.started_by_name ?? '—'} · {fecha(m.started_at)}
+            <EnlacePersona id={m.started_by_id} nombre={m.started_by_name ?? '—'} /> · {fecha(m.started_at)}
           </dd>
         </div>
         {m.status !== 'transito' && (
           <div className="sm:col-span-2">
             <dt className="inline text-slate-500">{m.status === 'entregado' ? 'Recibió: ' : 'Canceló: '}</dt>
             <dd className="inline text-slate-800">
-              {m.closed_by_name ?? '—'}
+              <EnlacePersona id={m.closed_by_id} nombre={m.closed_by_name ?? '—'} />
               {m.closed_at && ` · ${fecha(m.closed_at)}`}
               {m.status === 'entregado' && m.closed_at && <span className="text-slate-500"> · tardó {duracion(m.started_at, m.closed_at)}</span>}
             </dd>

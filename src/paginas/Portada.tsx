@@ -1,4 +1,6 @@
 import {
+  History,
+  ListChecks,
   ArrowRight,
   BadgePercent,
   ClipboardList,
@@ -28,6 +30,7 @@ import { useApartado } from '../espacio';
 import { useSesion } from '../sesion';
 import { enlaceLugar, esMia, tituloCarro, useDatos } from '../util';
 import { PrecioCarro, Renglon } from './Buscar';
+import { Pendientes } from '../componentes/Pendientes';
 
 function saludo() {
   const h = new Date().getHours();
@@ -134,6 +137,9 @@ export function Portada() {
           <button className="btn-primario hidden h-12 px-5 sm:inline-flex">Buscar</button>
         </form>
 
+        {/* Lo que le toca a la persona hoy */}
+        <Pendientes />
+
         {/* Accesos rápidos */}
         <section className="grid grid-cols-4 gap-1 sm:grid-cols-8">
           <Acceso a="/buscar" color="bg-marca-700 text-white" icono={<CarFront className="size-6" />}>
@@ -160,6 +166,14 @@ export function Portada() {
           <Acceso a="/movimientos" color="bg-violet-100 text-violet-800" icono={<Route className="size-6" />}>
             Movimientos
           </Acceso>
+          {puede('carros.mover') && (
+            <Acceso a="/conteo/mia" color="bg-sky-600 text-white" icono={<ListChecks className="size-6" />}>
+              Conteo de patio
+            </Acceso>
+          )}
+          <Acceso a="/actividad" color="bg-slate-800 text-oro-300" icono={<History className="size-6" />}>
+            Registro
+          </Acceso>
           <Acceso a="/catalogo" color="bg-oro-100 text-oro-700" icono={<Store className="size-6" />}>
             Catálogo clientes
           </Acceso>
@@ -182,9 +196,6 @@ export function Portada() {
               </Acceso>
               <Acceso a="/resumen" color="bg-slate-200 text-slate-700" icono={<LayoutDashboard className="size-6" />}>
                 Resumen
-              </Acceso>
-              <Acceso a="/ubicaciones" color="bg-marca-50 text-marca-700" icono={<MapPin className="size-6" />}>
-                Lugares
               </Acceso>
             </>
           )}

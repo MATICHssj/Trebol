@@ -20,18 +20,24 @@ import {
   Trash2,
   Truck,
   Undo2,
+  Share2,
+  MessageCircle,
+  Copy,
+  ListChecks,
 } from 'lucide-react';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { HORAS_DEMORA, motivoNoCancelar, motivoNoConfirmar, type DatosTraslado } from '../../shared/reglas';
 import { ESTADOS_CARRO, type CarroDetalle as TCarro, type EstadoCarro, type Reporte } from '../../shared/tipos';
 import { api, ErrorApi, urlFoto } from '../api';
-import { Campo, Cargando, Encabezado, FotoCarro, InsigniaCondicion, InsigniaEstado, MensajeError, Modal, useConfirmar } from '../componentes/ui';
+import { Campo, Cargando, EnlaceLugar, EnlacePersona, Encabezado, FotoCarro, InsigniaCondicion, InsigniaDias, InsigniaEstado, MensajeError, Modal, useConfirmar } from '../componentes/ui';
 import { IconoUbicacion, nombreTipo, OpcionesUbicacion } from '../componentes/Ubicaciones';
 import { useAgencias, useDirectorio } from '../datos';
 import { BotonesLlegar } from './Ubicaciones';
 import { useSesion } from '../sesion';
 import { fecha, hace, horasDesde, numero, precio, reducirImagen, tituloCarro, useDatos } from '../util';
+import { enlacePublico } from '../publico/Publico';
+import { DEMO } from '../modo';
 
 const ICONO_EVENTO: Record<string, ReactNode> = {
   creado: <CarFront className="size-3.5" />,
@@ -43,6 +49,7 @@ const ICONO_EVENTO: Record<string, ReactNode> = {
   editado: <Pencil className="size-3.5" />,
   estado: <Star className="size-3.5" />,
   eliminado: <Trash2 className="size-3.5" />,
+  conteo: <ListChecks className="size-3.5" />,
 };
 
 const COLOR_EVENTO: Record<string, string> = {
@@ -52,6 +59,7 @@ const COLOR_EVENTO: Record<string, string> = {
   creado: 'bg-violet-100 text-violet-700',
   reporte: 'bg-orange-100 text-orange-700',
   ubicacion: 'bg-orange-100 text-orange-700',
+  conteo: 'bg-sky-100 text-sky-700',
 };
 
 type ModalAbierto = 'salida' | 'llegada' | 'cancelar' | 'eliminar' | 'aviso' | null;
@@ -89,7 +97,16 @@ export function CarroDetalle() {
   const refrescar = () => recargar(true);
 
   const datosFicha: [string, ReactNode][] = [
-    ['Es de (agencia)', c.home_agency_name],
+    ['Es de (agencia)', c.home_agency_name && <EnlaceLugar id={c.home_agency_id} nombre={c.home_agency_name} />],
+    [
+      'En inventario',
+      c.status === 'vendido' ? null : (
+        <span className="inline-flex flex-wrap items-center gap-1.5">
+          <InsigniaDias desde={c.created_at} />
+          <span className="text-sm font-normal text-slate-500">desde el {FECHA_CORTA.format(new Date(c.created_at))}</span>
+        </span>
+      ),
+    ],
     ['No. inventario', c.stock_number],
     ['Placas', c.plates],
     ['VIN', c.vin && <span className="font-mono text-[13px] break-all">{c.vin}</span>],
@@ -114,12 +131,15 @@ export function CarroDetalle() {
         }
         atras
         acciones={
-          puedeCarro('carros.editar', c.condition) && (
-            <Link to={`/carros/${c.id}/editar`} className="btn-secundario px-3" aria-label="Editar">
-              <Pencil className="size-4" />
-              <span className="hidden sm:inline">Editar</span>
-            </Link>
-          )
+          <>
+            <BotonCompartir carro={c} />
+            {puedeCarro('carros.editar', c.condition) && (
+              <Link to={`/carros/${c.id}/editar`} className="btn-secundario px-3" aria-label="Editar">
+                <Pencil className="size-4" />
+                <span className="hidden sm:inline">Editar</span>
+              </Link>
+            )}
+          </>
         }
       />
 
@@ -141,6 +161,18 @@ export function CarroDetalle() {
                 </div>
               ))}
             </dl>
+            <p className="mt-3 flex items-start gap-1.5 text-xs text-slate-500">
+              <Eye className="mt-px size-3.5 shrink-0" />
+              {c.seen_at ? (
+                <span>
+                  Visto en patio {hace(c.seen_at)}
+                  {c.seen_agency_name ? ` en ${c.seen_agency_name}` : ''}
+                  {c.seen_by_name ? ` por ${c.seen_by_name}` : ''} (conteo de patio o llegada confirmada).
+                </span>
+              ) : (
+                <span>Nadie lo ha confirmado en un conteo de patio todavía.</span>
+              )}
+            </p>
             {c.notes && (
               <div className="mt-4 rounded-xl bg-amber-50/70 p-3 text-sm whitespace-pre-line text-slate-800 ring-1 ring-amber-100">
                 <div className="mb-1 text-xs font-semibold text-amber-800">Notas</div>
@@ -168,7 +200,7 @@ export function CarroDetalle() {
                     </span>
                     <div className="min-w-0 pt-0.5 text-sm">
                       <p className="text-slate-800">
-                        <b className="font-semibold">{e.user_name ?? 'Alguien'}</b> {e.message.charAt(0).toLowerCase() + e.message.slice(1)}
+                        <EnlacePersona id={e.user_id} nombre={e.user_name} className="font-semibold" /> {e.message.charAt(0).toLowerCase() + e.message.slice(1)}
                       </p>
                       <p className="text-xs text-slate-500">
                         {hace(e.created_at) === fecha(e.created_at) ? fecha(e.created_at) : `${hace(e.created_at)} · ${fecha(e.created_at)}`}
@@ -194,7 +226,12 @@ export function CarroDetalle() {
             )}
           </section>
           <p className="px-1 text-xs text-slate-500">
-            Dado de alta {c.created_by_name ? `por ${c.created_by_name} ` : ''}el {fecha(c.created_at)}
+            Dado de alta {c.created_by_name && (
+              <>
+                por <EnlacePersona id={c.created_by_id} nombre={c.created_by_name} />{' '}
+              </>
+            )}
+            el {fecha(c.created_at)}
           </p>
         </div>
       </div>
@@ -264,16 +301,20 @@ function TarjetaUbicacion({ carro: c, abrir }: { carro: TCarro; abrir: (m: Modal
           <div className="mt-2 flex flex-wrap items-center gap-x-2 text-lg font-bold text-slate-900">
             <span className="text-slate-500">{t.from_agency_name ?? '—'}</span>
             <ArrowRight className="size-5 text-violet-600" />
-            <span>{t.to_agency_name}</span>
+            <EnlaceLugar id={t.to_agency_id} kind={t.to_agency_kind} nombre={t.to_agency_name} />
           </div>
           <dl className="mt-2 grid gap-1 text-sm text-slate-700 sm:grid-cols-2">
             <div>
               <dt className="inline text-slate-500">Lo lleva: </dt>
-              <dd className="inline font-semibold">{t.driver_name ?? 'alguien'}</dd>
+              <dd className="inline font-semibold">
+                <EnlacePersona id={t.driver_id} nombre={t.driver_name ?? 'alguien'} />
+              </dd>
             </div>
             <div>
               <dt className="inline text-slate-500">Registró la salida: </dt>
-              <dd className="inline font-semibold">{t.started_by_name ?? '—'}</dd>
+              <dd className="inline font-semibold">
+                <EnlacePersona id={t.started_by_id} nombre={t.started_by_name ?? '—'} />
+              </dd>
             </div>
             <div className="sm:col-span-2">
               <dt className="inline text-slate-500">Salió: </dt>
@@ -338,10 +379,12 @@ function TarjetaUbicacion({ carro: c, abrir }: { carro: TCarro; abrir: (m: Modal
         </span>
         <div className="min-w-0">
           <div className={`text-xs font-bold tracking-wider uppercase ${taller ? 'text-orange-700' : 'text-trebol-700'}`}>Está en {c.agency_kind && c.agency_kind !== 'agencia' ? `· ${nombreTipo(c.agency_kind)}` : ''}</div>
-          <div className="truncate text-lg font-bold text-slate-900">{c.agency_name ?? 'Sin agencia'}</div>
+          <div className="truncate text-lg font-bold text-slate-900">
+            {c.agency_id ? <EnlaceLugar id={c.agency_id} kind={c.agency_kind} nombre={c.agency_name} /> : 'Sin agencia'}
+          </div>
           {c.home_agency_name && c.home_agency_id !== c.agency_id && (
             <div className="text-sm text-slate-600">
-              Es de <b>{c.home_agency_name}</b>
+              Es de <EnlaceLugar id={c.home_agency_id} nombre={c.home_agency_name} className="font-bold" />
             </div>
           )}
         </div>
@@ -976,5 +1019,64 @@ function ModalConfirmar(props: {
         </button>
       </div>
     </Modal>
+  );
+}
+
+const FECHA_CORTA = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', timeZone: 'America/Mexico_City' });
+
+/** Compartir el carro con un cliente o un compañero: WhatsApp, el menú de compartir del teléfono o copiar el texto. */
+function BotonCompartir({ carro: c }: { carro: TCarro }) {
+  const [abierto, setAbierto] = useState(false);
+  const [copiado, setCopiado] = useState(false);
+  const oferta = c.sale_price !== null && c.price !== null && c.sale_price < c.price;
+  const lineas = [
+    `${tituloCarro(c)}${c.version ? ` ${c.version}` : ''} (${c.condition === 'nuevo' ? 'nuevo' : 'seminuevo'})`,
+    [c.color, c.mileage !== null && c.condition === 'seminuevo' ? `${numero(c.mileage)} km` : null, c.transmission].filter(Boolean).join(' · '),
+    c.price !== null ? (oferta ? `Precio: ${precio(c.sale_price)} (antes ${precio(c.price)})` : `Precio: ${precio(c.price)}`) : null,
+    c.promo_text ? `Promoción: ${c.promo_text}` : null,
+    c.agency_name && !c.transito ? `Está en ${c.agency_kind === 'agencia' ? 'la agencia ' : ''}${c.agency_name}` : null,
+    // El enlace público solo sirve en la versión real
+    !DEMO && c.published ? enlacePublico(`/c/${c.id}`) : null,
+  ].filter(Boolean);
+  const textoCompartir = lineas.join('\n');
+
+  async function compartir() {
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: tituloCarro(c), text: textoCompartir });
+        return;
+      } catch {
+        /* canceló o no se pudo: se muestran las opciones */
+      }
+    }
+    setAbierto(true);
+  }
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(textoCompartir);
+      setCopiado(true);
+    } catch {
+      setCopiado(false);
+    }
+  }
+  return (
+    <>
+      <button className="btn-secundario px-3" onClick={compartir} aria-label="Compartir">
+        <Share2 className="size-4" />
+        <span className="hidden sm:inline">Compartir</span>
+      </button>
+      <Modal titulo="Compartir este carro" abierto={abierto} cerrar={() => setAbierto(false)}>
+        <pre className="rounded-xl bg-slate-50 p-3 text-sm whitespace-pre-wrap text-slate-800 ring-1 ring-slate-200">{textoCompartir}</pre>
+        {!c.published && <p className="mt-2 text-xs text-slate-500">No está publicado en el catálogo para clientes, así que el texto va sin enlace.</p>}
+        <div className="mt-4 flex gap-2">
+          <a className="btn-primario flex-1 bg-[#25D366] hover:bg-[#1ebe5b]" href={`https://wa.me/?text=${encodeURIComponent(textoCompartir)}`} target="_blank" rel="noopener noreferrer">
+            <MessageCircle className="size-4" /> WhatsApp
+          </a>
+          <button className="btn-secundario flex-1" onClick={copiar}>
+            <Copy className="size-4" /> {copiado ? '¡Copiado!' : 'Copiar texto'}
+          </button>
+        </div>
+      </Modal>
+    </>
   );
 }

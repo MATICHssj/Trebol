@@ -91,7 +91,7 @@ export async function sentenciasDemo({ ahora, password, hash }: OpcionesDemo): P
   const id = (pref: string) => `${pref}${(++n).toString(36).padStart(6, '0')}`;
 
   const sql: string[] = [];
-  for (const t of ['photos', 'reports', 'car_events', 'movements', 'promos', 'cars', 'sessions', 'user_events', 'user_agencies', 'users', 'agencies']) sql.push(`DELETE FROM ${t};`);
+  for (const t of ['count_items', 'counts', 'photos', 'reports', 'car_events', 'movements', 'promos', 'cars', 'sessions', 'user_events', 'user_agencies', 'users', 'agencies']) sql.push(`DELETE FROM ${t};`);
 
   for (const a of AGENCIAS_DEMO) {
     sql.push(
@@ -142,7 +142,7 @@ export async function sentenciasDemo({ ahora, password, hash }: OpcionesDemo): P
       id: id('c'), condition, brand, model, version, year, color, mileage, transmission, price, status, ag, plates, notes, stock, vin,
       agency_id: AG[ag].id as string, transit_id: null as string | null,
       search_text: `${texto} ${texto.replace(/[-.]/g, '')}`,
-      created_at: hace(condition === 'nuevo' ? 24 * (20 - (i % 12)) : 24 * (95 - i * 3)),
+      created_at: hace(condition === 'nuevo' ? 24 * (20 - (i % 12)) : 24 * (170 - i * 6)),
       updated_at: '',
     };
   });
@@ -288,8 +288,8 @@ export async function sentenciasDemo({ ahora, password, hash }: OpcionesDemo): P
       `UPDATE cars SET sale_price = ${q(oferta)}, promo_text = ${q(promo)}, promo_until = ${q(dias === null ? null : enDias(dias))}, public_description = ${q(desc)} WHERE id = ${q(c.id)};`,
     );
   }
-  // El Jetta (apartado) y el Beat (en preparación) no se publican todavía
-  sql.push(`UPDATE cars SET published = 0 WHERE id IN (${q(porModelo('Beat').id)});`);
+  // El Jetta (apartado) y el Beat (en preparación) no se publican todavía; al Beat aún no le ponen precio
+  sql.push(`UPDATE cars SET published = 0, price = NULL WHERE id IN (${q(porModelo('Beat').id)});`);
   const promos: [string, string, string | null, number | null][] = [
     ['Bonos de hasta $20,000 en SUVs nuevas', 'Pregunta por Groove y Captiva en cualquiera de nuestras agencias.', 'nuevo', 24],
     ['Seminuevos con enganche desde 10%', 'Llévate tu seminuevo con planes a tu medida. Sujeto a aprobación de crédito.', 'seminuevo', 30],
@@ -304,6 +304,37 @@ export async function sentenciasDemo({ ahora, password, hash }: OpcionesDemo): P
     sql.push(
       `INSERT INTO reports (id, car_id, agency_id, notes, status, created_by, created_at) VALUES (${[id('r'), a.car.id, a.ag ? AG[a.ag].id : null, a.notas, 'abierto', US[a.por].id, hace(a.horas)].map(q).join(', ')});`,
     );
+  }
+
+  // Conteos de patio de ejemplo: Ixtapaluca hace 2 días (todo cuadró) y Ermita hace 9 días (faltó uno).
+  // En Universidad nunca se ha hecho uno: la app se lo recuerda a su gente.
+  const conteos: [ClaveAgencia, ClaveUsuario, number, string | null][] = [
+    ['ixt', 'jorge', 50, null],
+    ['erm', 'miguel', 24 * 9, 'El estacionamiento de atrás estaba cerrado.'],
+  ];
+  for (const [ag, quien, horas, notas] of conteos) {
+    const aqui = coches.filter((c) => c.agency_id === AG[ag].id && !c.transit_id);
+    const faltante = ag === 'erm' ? aqui[aqui.length - 1] : null;
+    const vistos = aqui.filter((c) => c !== faltante);
+    const kid = id('k');
+    const at = hace(horas);
+    sql.push(
+      `INSERT INTO counts (id, agency_id, user_id, started_at, created_at, expected, found, missing, extra, notes) VALUES (${[
+        kid, AG[ag].id, US[quien].id, hace(horas + 0.5), at, aqui.length, vistos.length, faltante ? 1 : 0, 0, notas,
+      ].map(q).join(', ')});`,
+    );
+    for (const c of vistos) {
+      sql.push(`INSERT INTO count_items (count_id, car_id, result) VALUES (${q(kid)}, ${q(c.id)}, 'encontrado');`);
+      sql.push(`UPDATE cars SET seen_at = ${q(at)}, seen_by = ${q(US[quien].id)}, seen_agency_id = ${q(AG[ag].id)} WHERE id = ${q(c.id)};`);
+    }
+    if (faltante) {
+      sql.push(`INSERT INTO count_items (count_id, car_id, result) VALUES (${q(kid)}, ${q(faltante.id)}, 'faltante');`);
+      sql.push(
+        `INSERT INTO car_events (id, car_id, user_id, type, message, created_at) VALUES (${[
+          id('e'), faltante.id, US[quien].id, 'conteo', `En el conteo de patio de ${AG[ag].name} no se encontró.`, at,
+        ].map(q).join(', ')});`,
+      );
+    }
   }
   return sql;
 }

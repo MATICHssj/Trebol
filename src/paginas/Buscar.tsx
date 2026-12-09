@@ -4,10 +4,10 @@ import { Link, useSearchParams } from 'react-router';
 import type { Carro } from '../../shared/tipos';
 import { api } from '../api';
 import { OpcionesUbicacion } from '../componentes/Ubicaciones';
-import { Cargando, FotoCarro, InsigniaCondicion, InsigniaEstado, MensajeError, Ubicacion, Vacio } from '../componentes/ui';
+import { Cargando, FotoCarro, InsigniaCondicion, InsigniaDias, InsigniaEstado, MensajeError, Ubicacion, Vacio } from '../componentes/ui';
 import { useAgencias } from '../datos';
 import { useSesion } from '../sesion';
-import { numero, precio, useDatos, useDebounce } from '../util';
+import { diasDesde, numero, precio, rangoAntiguedad, useDatos, useDebounce } from '../util';
 
 const FILTROS_ESTADO = [
   { valor: 'activos', nombre: 'En inventario' },
@@ -49,10 +49,13 @@ export function TarjetaCarro({ carro }: { carro: Carro }) {
       </div>
       <div className="flex min-w-0 flex-1 flex-col py-0.5">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="truncate font-semibold text-slate-900">
+          <h3 className="min-w-0 truncate font-semibold text-slate-900">
             {carro.brand} {carro.model} <span className="font-normal text-slate-500">{carro.year}</span>
           </h3>
-          <InsigniaEstado estado={carro.status} />
+          <span className="flex shrink-0 items-center gap-1">
+            {carro.status !== 'vendido' && <InsigniaDias desde={carro.created_at} minimo={61} />}
+            <InsigniaEstado estado={carro.status} />
+          </span>
         </div>
         <p className="truncate text-[13px] text-slate-500">{detalles.join(' · ') || 'Sin detalles'}</p>
         {carro.home_agency_name && (carro.transito || carro.home_agency_id !== carro.agency_id) && (
@@ -75,7 +78,7 @@ export function TarjetaCarro({ carro }: { carro: Carro }) {
 }
 
 /** Renglón sencillo del inventario. */
-export function Renglon({ c, conModelo }: { c: Carro; conModelo?: boolean }) {
+export function Renglon({ c, conModelo, conDias }: { c: Carro; conModelo?: boolean; conDias?: boolean }) {
   const lugar = c.transito ? (
     <span className="inline-flex items-center gap-1 text-violet-700">
       <Truck className="size-3.5" /> Hacia {c.transito.to_agency_name}
@@ -107,7 +110,10 @@ export function Renglon({ c, conModelo }: { c: Carro; conModelo?: boolean }) {
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
           <PrecioCarro carro={c} />
-          <InsigniaEstado estado={c.status} />
+          <span className="flex items-center gap-1">
+            {c.status !== 'vendido' && <InsigniaDias desde={c.created_at} minimo={conDias ? 0 : 61} />}
+            <InsigniaEstado estado={c.status} />
+          </span>
         </div>
         <ChevronRight className="hidden size-4 shrink-0 text-slate-300 sm:block" />
       </Link>
@@ -125,9 +131,11 @@ export function Buscar() {
   const tipo = params.get('tipo') ?? '';
   const de = params.get('de') ?? '';
   const ubicacionExtra = params.get('ubicacion') ?? '';
-  const agrupar = params.get('agrupar') === 'agencia' ? 'agencia' : 'modelo';
+  const agrupar = params.get('agrupar') === 'agencia' ? 'agencia' : params.get('agrupar') === 'antiguedad' ? 'antiguedad' : 'modelo';
+  const falta = params.get('falta') ?? '';
+  const dias = params.get('dias') ?? '';
   const qDiferida = useDebounce(q, 250);
-  const [verFiltros, setVerFiltros] = useState(estado !== 'activos' || agencia === 'transito' || agencia === 'revisar');
+  const [verFiltros, setVerFiltros] = useState(estado !== 'activos' || agencia === 'transito' || agencia === 'revisar' || !!falta || !!dias || agrupar !== 'modelo');
 
   const poner = (k: string, v: string) => {
     const p = new URLSearchParams(params);
@@ -141,12 +149,14 @@ export function Buscar() {
     () => {
       const p = new URLSearchParams({ q: qDiferida, estado });
       if (de) p.set('de', de);
+      if (falta) p.set('falta', falta);
+      if (dias) p.set('dias', dias);
       if (ubicacionExtra) p.set('ubicacion', ubicacionExtra);
       if (agencia === 'transito' || agencia === 'revisar') p.set('ubicacion', agencia);
       else if (agencia) p.set('agencia', agencia);
       return api<Carro[]>(`/carros?${p}`);
     },
-    [qDiferida, agencia, estado, de, ubicacionExtra],
+    [qDiferida, agencia, estado, de, ubicacionExtra, falta, dias],
     30_000,
   );
 
@@ -160,8 +170,18 @@ export function Buscar() {
     const m = new Map<string, Carro[]>();
     const orden = [...lista].sort((a, b) => `${a.brand} ${a.model}`.localeCompare(`${b.brand} ${b.model}`, 'es') || (b.year ?? 0) - (a.year ?? 0));
     const llave = (c: Carro) =>
-      agrupar === 'modelo' ? `${c.brand} ${c.model}` : c.transito ? 'En camino' : c.agency_kind === 'taller' ? `Taller: ${c.agency_name}` : (c.agency_name ?? 'Sin agencia');
-    for (const c of orden) m.set(llave(c), [...(m.get(llave(c)) ?? []), c]);
+      agrupar === 'antiguedad'
+        ? rangoAntiguedad(diasDesde(c.created_at)).nombre
+        : agrupar === 'modelo'
+          ? `${c.brand} ${c.model}`
+          : c.transito
+            ? 'En camino'
+            : c.agency_kind === 'taller'
+              ? `Taller: ${c.agency_name}`
+              : (c.agency_name ?? 'Sin agencia');
+    // Por antigüedad: los que llevan más tiempo primero
+    const base = agrupar === 'antiguedad' ? [...lista].sort((a, b) => a.created_at.localeCompare(b.created_at)) : orden;
+    for (const c of base) m.set(llave(c), [...(m.get(llave(c)) ?? []), c]);
     const entradas = [...m.entries()];
     if (agrupar === 'agencia') {
       const peso = (k: string) => (k === yo?.agency_name ? 0 : k === 'En camino' ? 3 : k.startsWith('Taller: ') ? 2 : 1);
@@ -170,9 +190,9 @@ export function Buscar() {
     return entradas;
   }, [lista, agrupar, yo?.agency_name]);
 
-  const hayFiltros = q || agencia || tipo || de || ubicacionExtra || estado !== 'activos';
+  const hayFiltros = q || agencia || tipo || de || ubicacionExtra || falta || dias || estado !== 'activos';
   const nombreDe = agencias.find((a) => a.id === de)?.name;
-  const filtrosActivos = (estado !== 'activos' ? 1 : 0) + (agencia === 'transito' || agencia === 'revisar' ? 1 : 0);
+  const filtrosActivos = (estado !== 'activos' ? 1 : 0) + (agencia === 'transito' || agencia === 'revisar' ? 1 : 0) + (falta ? 1 : 0) + (dias ? 1 : 0);
 
   return (
     <div>
@@ -268,6 +288,7 @@ export function Buscar() {
                 {[
                   ['modelo', 'Modelo'],
                   ['agencia', 'Agencia'],
+                  ['antiguedad', 'Días en inventario'],
                 ].map(([v, n]) => (
                   <button
                     key={v}
@@ -314,6 +335,26 @@ export function Buscar() {
                     {n}
                   </button>
                 ))}
+                {(
+                  [
+                    ['falta', 'foto', 'Sin foto'],
+                    ['falta', 'precio', 'Sin precio'],
+                    ['dias', '90', 'Más de 90 días'],
+                  ] as const
+                ).map(([k, v, n]) => {
+                  const activo = (k === 'falta' ? falta : dias) === v;
+                  return (
+                    <button
+                      key={n}
+                      onClick={() => poner(k, activo ? '' : v)}
+                      className={`h-9 rounded-full px-3 text-sm font-medium ring-1 ring-inset transition ${
+                        activo ? 'bg-marca-800 text-white ring-marca-800' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -371,7 +412,7 @@ export function Buscar() {
               </h2>
               <ul className="tarjeta divide-y divide-slate-100 overflow-hidden">
                 {carros.map((c) => (
-                  <Renglon key={c.id} c={c} conModelo={agrupar === 'agencia'} />
+                  <Renglon key={c.id} c={c} conModelo={agrupar !== 'modelo'} conDias={agrupar === 'antiguedad'} />
                 ))}
               </ul>
             </section>

@@ -1,9 +1,9 @@
 import { ArrowLeft, CircleAlert, LoaderCircle, MapPin, Truck, Wrench, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import type { Carro, EstadoCarro } from '../../shared/tipos';
 import { urlFoto } from '../api';
-import { colorHex, hace, nombreEstado } from '../util';
+import { colorHex, diasDesde, enlaceLugar, hace, nombreEstado, rangoAntiguedad } from '../util';
 
 export function Cargando({ texto = 'Cargando…' }: { texto?: string }) {
   return (
@@ -197,6 +197,40 @@ export function InsigniaCondicion({ condicion }: { condicion: 'nuevo' | 'seminue
   return (
     <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide uppercase ${ESTILO_CONDICION[condicion]}`}>
       {condicion === 'nuevo' ? 'Nuevo' : 'Seminuevo'}
+    </span>
+  );
+}
+
+/** Nombre de una persona que abre su ficha (qué ha hecho, cómo contactarla). */
+export function EnlacePersona({ id, nombre, className = '' }: { id: string | null | undefined; nombre: string | null | undefined; className?: string }) {
+  const texto = nombre ?? 'Alguien';
+  if (!id) return <span className={className}>{texto}</span>;
+  return (
+    <Link to={`/personas/${id}`} className={`underline decoration-slate-300 underline-offset-2 hover:decoration-current ${className}`} onClick={(e) => e.stopPropagation()}>
+      {texto}
+    </Link>
+  );
+}
+
+/** Nombre de un lugar que abre su panel (agencia o bodega) o la lista de sus carros (taller u otro). */
+export function EnlaceLugar({ id, kind, nombre, className = '' }: { id: string | null | undefined; kind?: string | null; nombre: string | null | undefined; className?: string }) {
+  const texto = nombre ?? '—';
+  if (!id) return <span className={className}>{texto}</span>;
+  return (
+    <Link to={enlaceLugar({ id, kind: kind ?? 'agencia' })} className={`underline decoration-slate-300 underline-offset-2 hover:decoration-current ${className}`} onClick={(e) => e.stopPropagation()}>
+      {texto}
+    </Link>
+  );
+}
+
+/** Días en inventario desde el alta, con color según la antigüedad. Solo se muestra a partir de cierto número de días. */
+export function InsigniaDias({ desde, minimo = 0 }: { desde: string; minimo?: number }) {
+  const d = diasDesde(desde);
+  if (d < minimo) return null;
+  const r = rangoAntiguedad(d);
+  return (
+    <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${r.color}`} title={`${d} días en inventario`}>
+      {d} {d === 1 ? 'día' : 'días'}
     </span>
   );
 }

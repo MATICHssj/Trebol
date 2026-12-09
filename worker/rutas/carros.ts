@@ -26,6 +26,7 @@ export const SELECT_CARRO = `
          c.published, c.sale_price, c.promo_text, c.promo_until, c.public_description,
          a.kind AS agency_kind, a.lat AS agency_lat, a.lng AS agency_lng,
          c.cover_photo_id, c.created_at, c.updated_at, c.created_by,
+         c.seen_at, vu.name AS seen_by_name, va.name AS seen_agency_name,
          (SELECT COUNT(*) FROM reports r WHERE r.car_id = c.id AND r.status = 'abierto') AS reportes_abiertos,
          m.id AS t_id, m.to_agency_id AS t_to_agency_id, ta.name AS t_to_agency_name,
          ta.kind AS t_to_agency_kind, ta.lat AS t_to_agency_lat, ta.lng AS t_to_agency_lng,
@@ -39,7 +40,9 @@ export const SELECT_CARRO = `
     LEFT JOIN agencies ta ON ta.id = m.to_agency_id
     LEFT JOIN agencies fa ON fa.id = m.from_agency_id
     LEFT JOIN users du    ON du.id = m.driver_id
-    LEFT JOIN users su    ON su.id = m.started_by`;
+    LEFT JOIN users su    ON su.id = m.started_by
+    LEFT JOIN users vu    ON vu.id = c.seen_by
+    LEFT JOIN agencies va ON va.id = c.seen_agency_id`;
 
 type FilaCarro = Omit<Carro, 'transito'> & {
   created_by: string | null;
@@ -133,7 +136,7 @@ async function agenciaResponsable(db: D1Database, id: string): Promise<string> {
   return a.name;
 }
 
-function evento(db: D1Database, carId: string, userId: string, type: string, message: string) {
+export function evento(db: D1Database, carId: string, userId: string, type: string, message: string) {
   return db
     .prepare('INSERT INTO car_events (id, car_id, user_id, type, message, created_at) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(nuevoId(), carId, userId, type, message, ahora());
@@ -295,6 +298,16 @@ carros.get('/', async (c) => {
     where.push('c.condition = ?');
     params.push(condicionValida(tipo));
   }
+  // Datos por completar
+  const falta = c.req.query('falta');
+  if (falta === 'foto') where.push('c.cover_photo_id IS NULL');
+  if (falta === 'precio') where.push('c.price IS NULL');
+  // Antigüedad: días desde que se dio de alta
+  const dias = Number(c.req.query('dias') ?? 0);
+  if (dias > 0) {
+    where.push('c.created_at <= ?');
+    params.push(new Date(Date.now() - dias * 86_400_000).toISOString());
+  }
   if (estado === 'activos') where.push("c.status != 'vendido'");
   else if (estado !== 'todos') {
     where.push('c.status = ?');
@@ -316,7 +329,7 @@ carros.get('/:id', async (c) => {
   const [fotos, historial, avisos, creador] = await Promise.all([
     c.env.DB.prepare('SELECT id, created_at FROM photos WHERE car_id = ? ORDER BY created_at').bind(id).all(),
     c.env.DB.prepare(
-      `SELECT e.id, e.type, e.message, e.created_at, u.name AS user_name
+      `SELECT e.id, e.type, e.message, e.created_at, e.user_id, u.name AS user_name
          FROM car_events e LEFT JOIN users u ON u.id = e.user_id
         WHERE e.car_id = ? ORDER BY e.created_at DESC LIMIT 200`,
     )
@@ -343,6 +356,7 @@ carros.get('/:id', async (c) => {
     historial: historial.results,
     reportes: avisos.results,
     created_by_name: creador?.name ?? null,
+    created_by_id: f.created_by,
   });
 });
 
@@ -697,12 +711,9 @@ carros.post('/:id/llegada', async (c) => {
       c.env.DB.prepare(
         "UPDATE movements SET status = 'entregado', closed_by = ?, closed_at = ?, close_notes = ? WHERE id = ?",
       ).bind(c.var.user.id, momento, notas, carro.t_id),
-      c.env.DB.prepare('UPDATE cars SET agency_id = ?, transit_id = NULL, updated_at = ? WHERE id = ? AND transit_id = ?').bind(
-        carro.t_to_agency_id,
-        momento,
-        id,
-        carro.t_id,
-      ),
+      c.env.DB.prepare(
+        'UPDATE cars SET agency_id = ?, transit_id = NULL, updated_at = ?, seen_at = ?, seen_by = ?, seen_agency_id = ? WHERE id = ? AND transit_id = ?',
+      ).bind(carro.t_to_agency_id, momento, momento, c.var.user.id, carro.t_to_agency_id, id, carro.t_id),
       evento(
         c.env.DB,
         id,
@@ -894,7 +905,9 @@ movimientos.get('/', async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT m.id, m.car_id, c.brand, c.model, c.year, c.plates AS car_plates, c.stock_number AS car_stock, c.color AS car_color,
             m.status, fa.name AS from_agency_name, ta.name AS to_agency_name,
+            m.from_agency_id, fa.kind AS from_agency_kind, m.to_agency_id, ta.kind AS to_agency_kind,
             COALESCE(du.name, m.driver_name) AS driver_name, su.name AS started_by_name, m.started_at,
+            m.driver_id, m.started_by AS started_by_id, m.closed_by AS closed_by_id,
             cu.name AS closed_by_name, m.closed_at, m.notes, m.close_notes, m.transfer
        FROM movements m
        JOIN cars c ON c.id = m.car_id

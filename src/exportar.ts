@@ -1,7 +1,8 @@
 import writeExcelFile, { mapObjectsToDataRows, type Column } from 'write-excel-file/browser';
-import type { Carro } from '../shared/tipos';
+import type { Carro, EntradaRegistro } from '../shared/tipos';
 import { api } from './api';
 import { guardarArchivo } from './descargar';
+import { nombreTipoRegistro } from './nombresRegistro';
 import { nombreEstado } from './util';
 
 interface FilaMovimiento {
@@ -85,4 +86,29 @@ export async function exportarExcel() {
   const d = new Date();
   const hoy = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   await guardarArchivo(`inventario-trebol-${hoy}.xlsx`, blob);
+}
+
+
+const columnasRegistro = [
+  { header: encabezado('Fecha'), width: 18, type: Date, format: 'dd/mm/yyyy hh:mm', value: (e: EntradaRegistro) => fechaExcel(e.created_at) ?? undefined },
+  { header: encabezado('Qué'), width: 20, value: (e: EntradaRegistro) => nombreTipoRegistro(e.tipo) },
+  { header: encabezado('Quién'), width: 20, value: (e: EntradaRegistro) => e.user_name ?? '' },
+  { header: encabezado('Carro'), width: 26, value: (e: EntradaRegistro) => e.car_label ?? '' },
+  { header: encabezado('Tipo'), width: 11, value: (e: EntradaRegistro) => (e.condition === 'nuevo' ? 'Nuevo' : e.condition === 'seminuevo' ? 'Seminuevo' : '') },
+  { header: encabezado('Persona'), width: 20, value: (e: EntradaRegistro) => e.persona_name ?? '' },
+  { header: encabezado('Agencia'), width: 20, value: (e: EntradaRegistro) => e.agency_name ?? '' },
+  { header: encabezado('Detalle'), width: 70, value: (e: EntradaRegistro) => e.message },
+] as Column<EntradaRegistro>[];
+
+/** Descarga el registro de actividad (con los filtros que se están viendo) como .xlsx */
+export async function exportarRegistro(filtros: URLSearchParams, titulo: string) {
+  const p = new URLSearchParams(filtros);
+  p.set('limite', '500');
+  const { entradas } = await api<{ entradas: EntradaRegistro[] }>(`/registro?${p}`);
+  const blob = await writeExcelFile([
+    { sheet: 'Registro', data: mapObjectsToDataRows(entradas, columnasRegistro), columns: columnasRegistro, dateFormat: 'dd/mm/yyyy hh:mm' },
+  ]).toBlob();
+  const d = new Date();
+  const hoy = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  await guardarArchivo(`registro-${titulo}-${hoy}.xlsx`, blob);
 }

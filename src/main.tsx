@@ -21,12 +21,16 @@ import { Promociones } from './paginas/Promociones';
 import { Catalogo, FichaPublica } from './publico/Publico';
 import { Usuarios } from './paginas/Usuarios';
 import { AltasBajas } from './paginas/AltasBajas';
+import { Persona } from './paginas/Persona';
+import { Registro as RegistroActividad } from './paginas/Registro';
 import { DEMO, ponerServidorDemo } from './modo';
 import { ProveedorApartado, useApartado } from './espacio';
 import { ProveedorSesion, useSesion } from './sesion';
 
 const Escanear = lazy(() => import('./paginas/Escanear').then((m) => ({ default: m.Escanear })));
 const Etiqueta = lazy(() => import('./paginas/Etiqueta').then((m) => ({ default: m.Etiqueta })));
+const Conteo = lazy(() => import('./paginas/Conteo').then((m) => ({ default: m.Conteo })));
+const ResultadoConteo = lazy(() => import('./paginas/Conteo').then((m) => ({ default: m.ResultadoConteo })));
 const CartelCatalogo = lazy(() => import('./paginas/Etiqueta').then((m) => ({ default: m.CartelCatalogo })));
 
 /** Después de iniciar sesión desde una ficha pública, vuelve a donde iba. */
@@ -96,6 +100,11 @@ function Aplicacion() {
         <Route path="carros/:id/etiqueta" element={<Suspense fallback={<Cargando />}><Etiqueta /></Suspense>} />
         <Route path="escanear" element={<Suspense fallback={<Cargando />}><Escanear /></Suspense>} />
         <Route path="movimientos" element={<Movimientos />} />
+        <Route path="actividad" element={<RegistroActividad />} />
+        <Route path="personas/:id" element={<Persona />} />
+        <Route path="conteo" element={<Navigate to="/conteo/mia" replace />} />
+        <Route path="conteo/ver/:id" element={<Suspense fallback={<Cargando />}><ResultadoConteo /></Suspense>} />
+        <Route path="conteo/:id" element={<Suspense fallback={<Cargando />}><Conteo /></Suspense>} />
         <Route path="resumen" element={<Resumen />} />
         <Route path="personal" element={<Usuarios />} />
         <Route path="usuarios" element={<Navigate to="/personal" replace />} />

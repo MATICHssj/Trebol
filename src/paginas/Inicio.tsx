@@ -1,15 +1,15 @@
-import { ArrowRight, ArrowRightLeft, CarFront, ChevronRight, CircleAlert, Clock, MapPin, Plus, Truck } from 'lucide-react';
+import { ArrowRight, ArrowRightLeft, CarFront, ChevronRight, CircleAlert, Clock, History, ListChecks, MapPin, Plus, Truck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { HORAS_DEMORA, motivoNoConfirmar } from '../../shared/reglas';
-import type { Carro, Condicion, Evento } from '../../shared/tipos';
+import type { Carro, Condicion, Conteo, Evento } from '../../shared/tipos';
 import { api } from '../api';
 import { HojasTrebol } from '../componentes/Marca';
 import { FotoCarro, InsigniaCondicion, InsigniaEstado, Cargando, MensajeError, Vacio } from '../componentes/ui';
 import { useAgencias } from '../datos';
 import { useApartado } from '../espacio';
 import { useSesion } from '../sesion';
-import { esMia, hace, horasDesde, precio, tituloCarro, useDatos } from '../util';
+import { diasDesde, esMia, hace, horasDesde, precio, tituloCarro, useDatos } from '../util';
 import { TarjetaCarro } from './Buscar';
 import { Resumen } from './Resumen';
 import { BotonesLlegar } from './Ubicaciones';
@@ -146,6 +146,8 @@ function ApartadoAgencia({ id, tipo }: { id: string; tipo: '' | Condicion }) {
     [id, tipo],
     20_000,
   );
+  const conteos = useDatos(() => api<Conteo[]>(`/conteos?agencia=${id}`), [id]);
+  const ultimo = conteos.datos?.[0];
   if (cargando && !d) return <Cargando />;
   if (error && !d) return <MensajeError texto={error} reintentar={() => recargar()} />;
   if (!d) return null;
@@ -203,6 +205,39 @@ function ApartadoAgencia({ id, tipo }: { id: string; tipo: '' | Condicion }) {
           )}
         </div>
       </section>
+
+      {/* Conteo de patio y registro de la agencia */}
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Link
+          to={puede('carros.mover') ? `/conteo/${a.id}` : `/actividad?tipo=conteos&agencia=${a.id}`}
+          className={`flex min-w-0 items-center gap-3 rounded-2xl p-3.5 ring-1 transition hover:shadow-sm ${
+            !ultimo || diasDesde(ultimo.created_at) >= 7 ? 'bg-sky-50 ring-sky-200' : 'bg-white ring-slate-200'
+          }`}
+        >
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-sky-600 text-white">
+            <ListChecks className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1 text-sm">
+            <b className="block text-slate-900">{puede('carros.mover') ? 'Pasar lista en el patio' : 'Conteos de patio'}</b>
+            <span className="block truncate text-slate-600">
+              {ultimo
+                ? `Último: ${hace(ultimo.created_at)} · ${ultimo.found} de ${ultimo.expected}${ultimo.missing ? ` · faltaron ${ultimo.missing}` : ''}`
+                : 'Todavía no se ha hecho ningún conteo aquí'}
+            </span>
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-slate-400" />
+        </Link>
+        <Link to={`/actividad?agencia=${a.id}`} className="flex min-w-0 items-center gap-3 rounded-2xl bg-white p-3.5 ring-1 ring-slate-200 transition hover:shadow-sm">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-marca-700 text-white">
+            <History className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1 text-sm">
+            <b className="block text-slate-900">Registro de {a.name}</b>
+            <span className="block truncate text-slate-600">Altas, bajas, traslados y cambios, con filtros y Excel</span>
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-slate-400" />
+        </Link>
+      </div>
 
       {porConfirmar.length > 0 && (
         <Link to={`/carros/${porConfirmar[0].id}`} className="flex items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 p-3.5 text-sm text-violet-900">

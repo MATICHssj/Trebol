@@ -9,13 +9,14 @@ import m4 from '../../migrations/0004_agencia_responsable.sql?raw';
 import m5 from '../../migrations/0005_catalogo_clientes.sql?raw';
 import m6 from '../../migrations/0006_puestos_y_personal.sql?raw';
 import m7 from '../../migrations/0007_gerentes_por_linea.sql?raw';
+import m8 from '../../migrations/0008_conteos_y_visto.sql?raw';
 import { sentenciasDemo } from '../../shared/demo';
 import { hashPassword } from '../../worker/auth';
 import app from '../../worker/index';
 import { PASSWORD_DEMO, type ServidorDemo } from '../modo';
 
-const VERSION_DATOS = 'trebol-demo-v7';
-const MIGRACIONES = [m1, m2, m3, m4, m5, m6, m7];
+const VERSION_DATOS = 'trebol-demo-v8';
+const MIGRACIONES = [m1, m2, m3, m4, m5, m6, m7, m8];
 
 // ---------------------------------------------------------------------------
 // Imitación mínima de Cloudflare D1 sobre sql.js
