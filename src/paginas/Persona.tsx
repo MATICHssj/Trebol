@@ -132,7 +132,9 @@ export function Persona() {
 
       <section>
         <h2 className="mb-2 font-bold text-slate-900">Lo que ha hecho</h2>
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-9">
+          <Cifra n={p.cifras.ventas} nombre="Ventas" a={r('ventas')} />
+          <Cifra n={p.cifras.apartados} nombre="Apartados activos" a={`/buscar?estado=apartado`} />
           <Cifra n={p.cifras.altas} nombre="Altas" a={r('altas')} />
           <Cifra n={p.cifras.bajas} nombre="Bajas" a={r('bajas')} />
           <Cifra n={p.cifras.salidas} nombre="Salidas registradas" a={r('traslados')} />

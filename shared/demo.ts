@@ -24,12 +24,13 @@ const AG = Object.fromEntries(AGENCIAS_DEMO.map((a) => [a.clave, a])) as Record<
 
 // Permisos por puesto (iguales a shared/roles.ts; se repiten aquí para que Node ejecute este archivo solo)
 const TODOS = [
-  'carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.mover', 'carros.confirmar_todas',
+  'carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.vender', 'carros.mover', 'carros.confirmar_todas',
   'reportes.resolver', 'catalogo.gestionar', 'exportar', 'agencias.gestionar', 'usuarios.agencia', 'usuarios.gestionar',
 ];
-const GERENTE = ['carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.mover', 'reportes.resolver', 'catalogo.gestionar', 'exportar', 'usuarios.agencia'];
+const GERENTE = ['carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.vender', 'carros.mover', 'reportes.resolver', 'catalogo.gestionar', 'exportar', 'usuarios.agencia'];
 const VALUADOR = ['carros.agregar', 'carros.editar', 'carros.mover'];
 const MOVER = ['carros.mover'];
+const VENDEDOR = ['carros.vender', 'carros.mover'];
 
 // ag = agencia principal; mas = otras agencias a su cargo; area = línea (nuevo / seminuevo / null = las dos)
 export const USUARIOS_DEMO = [
@@ -41,7 +42,9 @@ export const USUARIOS_DEMO = [
   { clave: 'paty', id: 'uspaty00', name: 'Patricia Ramos', email: 'paty@demo.mx', role: 'gerente_seminuevos', puesto: 'Gerente de seminuevos, Universidad y bodega', perms: GERENTE, ag: 'uni', mas: ['bod'], area: 'seminuevo', status: 'activo' },
   { clave: 'ana', id: 'usana000', name: 'Ana López', email: 'ana@demo.mx', role: 'valuador', puesto: 'Valuadora de seminuevos, Universidad', perms: VALUADOR, ag: 'uni', mas: [], area: 'seminuevo', status: 'activo' },
   { clave: 'sofia', id: 'ussofia0', name: 'Sofía Herrera', email: 'sofia@demo.mx', role: 'valuador', puesto: 'Valuadora, Texcoco', perms: VALUADOR, ag: 'tex', mas: [], area: null, status: 'activo' },
-  { clave: 'carlos', id: 'uscarlos', name: 'Carlos Ruiz', email: 'carlos@demo.mx', role: 'vendedor', puesto: 'Asesor de nuevos, Ermita', perms: MOVER, ag: 'erm', mas: [], area: 'nuevo', status: 'activo' },
+  { clave: 'carlos', id: 'uscarlos', name: 'Carlos Ruiz', email: 'carlos@demo.mx', role: 'vendedor', puesto: 'Asesor de nuevos, Ermita (también vende seminuevos)', perms: VENDEDOR, ag: 'erm', mas: [], area: 'nuevo', status: 'activo' },
+  { clave: 'roberto', id: 'usrobert', name: 'Roberto Díaz', email: 'roberto@demo.mx', role: 'vendedor', puesto: 'Asesor de nuevos, Universidad', perms: VENDEDOR, ag: 'uni', mas: [], area: 'nuevo', status: 'activo' },
+  { clave: 'lupita', id: 'uslupita', name: 'Guadalupe Vega', email: 'lupita@demo.mx', role: 'vendedor', puesto: 'Asesora de seminuevos, Universidad', perms: VENDEDOR, ag: 'uni', mas: [], area: 'seminuevo', status: 'activo' },
   { clave: 'jorge', id: 'usjorge0', name: 'Jorge Salinas', email: 'jorge@demo.mx', role: 'patio', puesto: 'Patio y traslados, Ixtapaluca', perms: MOVER, ag: 'ixt', mas: [], area: null, status: 'activo' },
   { clave: 'pedro', id: 'uspedro0', name: 'Pedro Gómez', email: 'pedro@demo.mx', role: 'vendedor', puesto: 'Se registró y espera aprobación', perms: [], ag: 'ixt', mas: [], area: null, status: 'pendiente' },
 ] as const;
@@ -110,7 +113,8 @@ export async function sentenciasDemo({ ahora, password, hash }: OpcionesDemo): P
     // a la valuadora de seminuevos, su gerente de seminuevos; al resto, el gerente de su agencia.
     const aprobo =
       u.role === 'gerente' || u.role === 'gerente_general' ? US.admin
-      : u.clave === 'ana' ? US.paty
+      : u.clave === 'ana' || u.clave === 'lupita' ? US.paty
+      : u.clave === 'roberto' ? US.daniel
       : u.ag === 'erm' || u.ag === 'tex' ? US.miguel
       : u.ag === 'uni' ? US.laura
       : US.admin;
@@ -193,12 +197,28 @@ export async function sentenciasDemo({ ahora, password, hash }: OpcionesDemo): P
   trasladoPasado(porModelo('Beat'), 'uni', 'bod', 'laura', 'laura', 'admin', 24 * 6, 1.6);
 
   // Cambios de estado y precio
-  ev(porModelo('Tracker'), 'carlos', 'estado', 'Cambió el estado: Disponible → Apartado.', 26);
-  ev(porModelo('Onix', 'seminuevo'), 'laura', 'estado', 'Cambió el estado: Apartado → Vendido.', 24 * 3);
+  // Apartados y ventas: un asesor de nuevos también vende seminuevos
+  const diaMx = (dias: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date(ahora + dias * 86_400_000));
+  const corta = (d: string) => new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
+  const apartados: [string, string | undefined, ClaveUsuario, string, number, number, string | null][] = [
+    // [modelo, condición, quién lo apartó, cliente, vence en días, hace horas, nota]
+    ['Tracker', 'nuevo', 'carlos', 'Fam. Hernández', 3, 26, 'Dejó enganche; entrega el sábado.'],
+    ['S10 Max', 'nuevo', 'rosa', 'Constructora del Valle (flotilla)', -1, 24 * 4, 'Faltan 2 unidades iguales.'],
+    ['Jetta', 'seminuevo', 'miguel', 'Luis Ortega', 0, 9, null],
+  ];
+  const ventas: { car: (typeof coches)[number]; por: ClaveUsuario; cliente: string; vence: string; at: string }[] = [];
+  for (const [modelo, cond, por, cliente, vence, horas, nota] of apartados) {
+    const car = porModelo(modelo, cond);
+    const hasta = diaMx(vence);
+    ev(car, por, 'venta', `Lo apartó para ${cliente} hasta el ${corta(hasta)}.${nota ? ` Nota: ${nota}` : ''}`, horas);
+    ventas.push({ car, por, cliente, vence: hasta, at: '' });
+  }
+  const onixVendido = porModelo('Onix', 'seminuevo');
+  ev(onixVendido, 'carlos', 'venta', 'Lo apartó para Mariana Soto hasta el ' + corta(diaMx(-2)) + '.', 24 * 5);
+  ev(onixVendido, 'miguel', 'venta', 'Lo marcó como vendido a Mariana Soto; lo vendió Carlos Ruiz. Nota: Falta entregar factura.', 24 * 3);
   ev(porModelo('Cavalier'), 'jorge', 'estado', 'Cambió el estado: Disponible → En taller.', 22);
   ev(porModelo('CR-V'), 'sofia', 'estado', 'Cambió el estado: Disponible → En taller.', 24 * 3);
   ev(mazda, 'laura', 'editado', 'Editó precio $319,900 → $309,500.', 24 * 5);
-  ev(jetta, 'sofia', 'estado', 'Cambió el estado: Disponible → Apartado.', 9);
 
   // Traslados en curso
   enCamino(porModelo('Blazer'), 'erm', 'laura', 'carlos', null, 1.3, 'Cliente lo quiere ver hoy en Ermita.');
@@ -305,6 +325,26 @@ export async function sentenciasDemo({ ahora, password, hash }: OpcionesDemo): P
       `INSERT INTO reports (id, car_id, agency_id, notes, status, created_by, created_at) VALUES (${[id('r'), a.car.id, a.ag ? AG[a.ag].id : null, a.notas, 'abierto', US[a.por].id, hace(a.horas)].map(q).join(', ')});`,
     );
   }
+
+  for (const v of ventas) {
+    sql.push(`UPDATE cars SET reserved_by = ${q(US[v.por].id)}, reserved_for = ${q(v.cliente)}, reserved_until = ${q(v.vence)} WHERE id = ${q(v.car.id)};`);
+  }
+  sql.push(`UPDATE cars SET sold_by = ${q(US.carlos.id)}, sold_at = ${q(hace(24 * 3))}, reserved_for = 'Mariana Soto' WHERE id = ${q(onixVendido.id)};`);
+
+  // Historial de los lugares: alta de cada uno y algunos cambios
+  const ARTICULO: Record<string, string> = { agencia: 'la agencia', bodega: 'la bodega', taller: 'el taller', otro: 'el lugar' };
+  for (const a of AGENCIAS_DEMO) {
+    sql.push(
+      `INSERT INTO agency_events (id, agency_id, agency_name, actor_id, message, created_at) VALUES (${[
+        id('l'), a.id, a.name, US.admin.id, `Dio de alta ${ARTICULO[a.kind]} ${a.name} y lo puso en el mapa.`, hace(24 * 150),
+      ].map(q).join(', ')});`,
+    );
+  }
+  sql.push(
+    `INSERT INTO agency_events (id, agency_id, agency_name, actor_id, message, created_at) VALUES (${[
+      id('l'), AG.sus.id, AG.sus.name, US.rosa.id, `Editó ${AG.sus.name}: notas, movió su ubicación en el mapa.`, hace(24 * 20),
+    ].map(q).join(', ')});`,
+  );
 
   // Conteos de patio de ejemplo: Ixtapaluca hace 2 días (todo cuadró) y Ermita hace 9 días (faltó uno).
   // En Universidad nunca se ha hecho uno: la app se lo recuerda a su gente.

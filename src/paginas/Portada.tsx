@@ -1,4 +1,5 @@
 import {
+  ShieldCheck,
   History,
   ListChecks,
   ArrowRight,
@@ -188,6 +189,9 @@ export function Portada() {
           )}
           {(puede('usuarios.gestionar') || puede('usuarios.agencia')) && (
             <>
+              <Acceso a="/panel" color="bg-marca-900 text-oro-300" icono={<ShieldCheck className="size-6" />}>
+                Panel
+              </Acceso>
               <Acceso a="/personal" color="bg-oro-400 text-marca-950" icono={<Users className="size-6" />}>
                 Personal{yo?.usuarios_pendientes ? ` (${yo.usuarios_pendientes})` : ''}
               </Acceso>

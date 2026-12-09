@@ -1,11 +1,12 @@
-import { Crosshair, ExternalLink, Link2, LoaderCircle, Search } from 'lucide-react';
+import { Crosshair, ExternalLink, Link2, LoaderCircle, Power, Search, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { enlaceVerEnMapa, esEnlaceCorto, leerEnlaceMapa, TIPOS_UBICACION, type Punto, type TipoUbicacion } from '../../shared/mapas';
 import type { Agencia } from '../../shared/tipos';
 import { api } from '../api';
 import { IconoUbicacion, MapaUbicaciones } from '../componentes/Ubicaciones';
-import { Campo, Cargando, Encabezado, MensajeError } from '../componentes/ui';
+import { Campo, Cargando, Encabezado, MensajeError, useConfirmar } from '../componentes/ui';
+import { useDatos } from '../util';
 import { refrescarAgencias, useAgencias } from '../datos';
 import { DEMO } from '../modo';
 import { useSesion } from '../sesion';
@@ -121,7 +122,8 @@ export function UbicacionFormulario() {
     setGuardando(true);
     setError(null);
     try {
-      const cuerpo = { ...f, lat: punto?.lat ?? null, lng: punto?.lng ?? null, active: !!f.active };
+      const { active: _activo, ...datos } = f;
+      const cuerpo = { ...datos, lat: punto?.lat ?? null, lng: punto?.lng ?? null };
       if (editando) await api(`/agencias/${id}`, { method: 'PUT', body: cuerpo });
       else await api('/agencias', { body: cuerpo });
       await refrescarAgencias();
@@ -272,13 +274,9 @@ export function UbicacionFormulario() {
         <Campo etiqueta="Notas" ayuda="Horario, a quién preguntar, etc.">
           <input className="entrada" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
         </Campo>
-        {editando && (
-          <label className="flex items-center gap-3 text-sm sm:col-span-2">
-            <input type="checkbox" className="size-5 accent-marca-700" checked={!!f.active} onChange={(e) => setF({ ...f, active: e.target.checked ? 1 : 0 })} />
-            Lugar activo (aparece para mover carros)
-          </label>
-        )}
       </section>
+
+      {editando && id && <QuitarLugar id={id} nombre={f.name} activo={!!f.active} alCambiar={(activo) => setF({ ...f, active: activo ? 1 : 0 })} />}
 
       {error && <MensajeError texto={error} />}
       <div className="pb-seguro fixed inset-x-0 bottom-[60px] z-20 border-t border-slate-200 bg-white/95 p-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0">
@@ -287,5 +285,111 @@ export function UbicacionFormulario() {
         </button>
       </div>
     </form>
+  );
+}
+
+interface Uso {
+  aqui: number;
+  suyos_fuera: number;
+  llegando: number;
+  personas: number;
+  historial: boolean;
+  motivo_no_desactivar: string | null;
+}
+
+/** Desactivar, reactivar o eliminar un lugar, explicando qué lo impide. */
+function QuitarLugar({ id, nombre, activo, alCambiar }: { id: string; nombre: string; activo: boolean; alCambiar: (activo: boolean) => void }) {
+  const navegar = useNavigate();
+  const { preguntar, dialogo } = useConfirmar();
+  const { datos: uso, recargar } = useDatos(() => api<Uso>(`/agencias/${id}/uso`), [id]);
+  const [trabajando, setTrabajando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function cambiarActivo(nuevo: boolean) {
+    if (
+      !(await preguntar(
+        nuevo ? `Reactivar ${nombre}` : `Desactivar ${nombre}`,
+        nuevo
+          ? 'Volverá a aparecer para mover carros y asignar personal.'
+          : 'Dejará de aparecer para mover carros y asignar personal. Su historial (traslados, conteos, carros que estuvieron ahí) se conserva y lo puedes reactivar cuando quieras.',
+        nuevo ? 'Reactivar' : 'Desactivar',
+        !nuevo,
+      ))
+    )
+      return;
+    setTrabajando(true);
+    setError(null);
+    try {
+      await api(`/agencias/${id}/activa`, { body: { active: nuevo } });
+      await refrescarAgencias();
+      alCambiar(nuevo);
+      recargar(true);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setTrabajando(false);
+    }
+  }
+
+  async function eliminar() {
+    if (!(await preguntar(`Eliminar ${nombre}`, 'Se borra para siempre. Solo es posible porque nunca se usó.', 'Eliminar', true))) return;
+    setTrabajando(true);
+    setError(null);
+    try {
+      await api(`/agencias/${id}`, { method: 'DELETE' });
+      await refrescarAgencias();
+      navegar('/ubicaciones', { replace: true });
+    } catch (e) {
+      setError((e as Error).message);
+      setTrabajando(false);
+    }
+  }
+
+  return (
+    <section className="tarjeta space-y-3 border-red-100 p-4 sm:p-5">
+      {dialogo}
+      <div>
+        <h2 className="font-semibold text-slate-900">{activo ? 'Quitar este lugar' : 'Lugar desactivado'}</h2>
+        <p className="text-sm text-slate-600">
+          {activo
+            ? 'Desactívalo si ya no se usa (cerró, ya no trabajan con ese taller…). Si se dio de alta por error y nunca se usó, lo puedes eliminar.'
+            : 'No aparece para mover carros ni asignar personal. Su historial se conserva.'}
+        </p>
+      </div>
+      {uso && (
+        <ul className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+          {[
+            [uso.aqui, 'carros ahí'],
+            [uso.llegando, 'llegando'],
+            [uso.suyos_fuera, 'suyos en otro lugar'],
+            [uso.personas, 'personas asignadas'],
+          ].map(([n, t]) => (
+            <li key={t as string} className={`rounded-xl p-2.5 ring-1 ${n ? 'bg-amber-50 ring-amber-200' : 'bg-slate-50 ring-slate-200'}`}>
+              <b className="block text-lg tabular-nums">{n}</b>
+              <span className="text-xs text-slate-600">{t}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {activo && uso?.motivo_no_desactivar && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">{uso.motivo_no_desactivar}</p>}
+      {error && <MensajeError texto={error} />}
+      <div className="flex flex-wrap gap-2">
+        {activo ? (
+          <button type="button" className="btn-secundario text-red-700" disabled={trabajando || !uso || !!uso.motivo_no_desactivar} onClick={() => cambiarActivo(false)}>
+            {trabajando && <LoaderCircle className="size-4 animate-spin" />} <Power className="size-4" /> Desactivar
+          </button>
+        ) : (
+          <button type="button" className="btn-secundario" disabled={trabajando} onClick={() => cambiarActivo(true)}>
+            <Power className="size-4" /> Reactivar
+          </button>
+        )}
+        {uso && !uso.historial && (
+          <button type="button" className="btn-secundario text-red-700" disabled={trabajando} onClick={eliminar}>
+            <Trash2 className="size-4" /> Eliminar para siempre
+          </button>
+        )}
+      </div>
+      {uso?.historial && <p className="text-xs text-slate-500">Tiene historial, así que no se puede eliminar; desactivarlo conserva todo lo que pasó ahí.</p>}
+    </section>
   );
 }

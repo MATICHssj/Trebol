@@ -61,3 +61,17 @@ export function motivoNoLinea(u: { area?: string | null }, condicion: string, ac
   const otra = condicion === 'nuevo' ? 'nuevos' : 'seminuevos';
   return `Tu puesto es de ${suya}: no puedes ${accion} ${otra}. Lo hace su gerente, el gerente de la agencia o alguien de más arriba.`;
 }
+
+/**
+ * Cambiar el estado de un carro. Apartar, vender o liberar lo puede hacer quien tiene «Apartar y vender», en cualquier línea
+ * (un asesor de nuevos puede vender un seminuevo). Marcarlo en taller, o cambiarlo sin ese permiso, es de quien edita carros de esa línea.
+ * null = puede; texto = por qué no.
+ */
+export function motivoNoEstado(u: Quien, carro: { condition: string; status: string }, nuevo: string): string | null {
+  const p = u.permissions;
+  const venta = nuevo === 'apartado' || nuevo === 'vendido' || (nuevo === 'disponible' && (carro.status === 'apartado' || carro.status === 'vendido'));
+  if (venta && p.includes('carros.vender')) return null;
+  if (p.includes('carros.editar')) return motivoNoLinea(u, carro.condition, 'cambiar el estado de');
+  if (venta) return 'No tienes permiso para apartar ni vender. Pídeselo a tu gerente.';
+  return 'Solo quien edita carros puede cambiar este estado.';
+}

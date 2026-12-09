@@ -1,4 +1,4 @@
-import { BadgePercent, CarFront, ClipboardList, Sparkles, Download, History, House, LayoutDashboard, ListChecks, LogOut, Store, Map as IconoMapa, Menu, Plus, Route, ScanLine, Search, User, Users } from 'lucide-react';
+import { BadgePercent, CarFront, ClipboardList, ShieldCheck, Sparkles, Download, History, House, LayoutDashboard, ListChecks, LogOut, Store, Map as IconoMapa, Menu, Plus, Route, ScanLine, Search, User, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { DEMO, servidorDemo } from '../modo';
@@ -143,6 +143,11 @@ export function Marco() {
           {puede('catalogo.gestionar') && (
             <EnlaceLateral a="/promociones" icono={<BadgePercent className="size-[18px]" />}>
               Promociones
+            </EnlaceLateral>
+          )}
+          {(puede('usuarios.gestionar') || puede('usuarios.agencia') || puede('agencias.gestionar')) && (
+            <EnlaceLateral a="/panel" icono={<ShieldCheck className="size-[18px]" />}>
+              Panel de administración
             </EnlaceLateral>
           )}
           {(puede('usuarios.gestionar') || puede('usuarios.agencia')) && (

@@ -1,10 +1,10 @@
 import { Hono } from 'hono';
-import { motivoNoCancelar, motivoNoConfirmar, motivoNoLinea } from '../../shared/reglas';
+import { motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, motivoNoLinea } from '../../shared/reglas';
 import { normalizar } from '../../shared/texto';
 import { CONDICIONES, ESTADOS_CARRO, type Carro, type Condicion, type EstadoCarro } from '../../shared/tipos';
 import { exigir, requiereSesion } from '../auth';
 import type { App } from '../tipos';
-import { ahora, entero, error, fechaOpcional, fmtNumero, fmtPrecio, haceTexto, nuevoId, texto } from '../util';
+import { ahora, hoyMexico, entero, error, fechaOpcional, fmtNumero, fmtPrecio, haceTexto, nuevoId, texto } from '../util';
 
 export const carros = new Hono<App>();
 export const fotosPublicas = new Hono<App>();
@@ -27,6 +27,7 @@ export const SELECT_CARRO = `
          a.kind AS agency_kind, a.lat AS agency_lat, a.lng AS agency_lng,
          c.cover_photo_id, c.created_at, c.updated_at, c.created_by,
          c.seen_at, vu.name AS seen_by_name, va.name AS seen_agency_name,
+         c.reserved_by, ru.name AS reserved_by_name, c.reserved_for, c.reserved_until, c.sold_by, so.name AS sold_by_name, c.sold_at,
          (SELECT COUNT(*) FROM reports r WHERE r.car_id = c.id AND r.status = 'abierto') AS reportes_abiertos,
          m.id AS t_id, m.to_agency_id AS t_to_agency_id, ta.name AS t_to_agency_name,
          ta.kind AS t_to_agency_kind, ta.lat AS t_to_agency_lat, ta.lng AS t_to_agency_lng,
@@ -42,7 +43,9 @@ export const SELECT_CARRO = `
     LEFT JOIN users du    ON du.id = m.driver_id
     LEFT JOIN users su    ON su.id = m.started_by
     LEFT JOIN users vu    ON vu.id = c.seen_by
-    LEFT JOIN agencies va ON va.id = c.seen_agency_id`;
+    LEFT JOIN agencies va ON va.id = c.seen_agency_id
+    LEFT JOIN users ru    ON ru.id = c.reserved_by
+    LEFT JOIN users so    ON so.id = c.sold_by`;
 
 type FilaCarro = Omit<Carro, 'transito'> & {
   created_by: string | null;
@@ -302,6 +305,11 @@ carros.get('/', async (c) => {
   const falta = c.req.query('falta');
   if (falta === 'foto') where.push('c.cover_photo_id IS NULL');
   if (falta === 'precio') where.push('c.price IS NULL');
+  // Apartados cuya fecha ya pasó
+  if (c.req.query('apartado') === 'vencido') {
+    where.push("c.status = 'apartado' AND c.reserved_until IS NOT NULL AND c.reserved_until < ?");
+    params.push(hoyMexico());
+  }
   // Antigüedad: días desde que se dio de alta
   const dias = Number(c.req.query('dias') ?? 0);
   if (dias > 0) {
@@ -432,6 +440,10 @@ carros.put('/:id', async (c) => {
   const b = await c.req.json<Record<string, unknown>>();
   const campos = camposCarro({ ...antes, ...b });
   exigirLinea(c, campos.condition, 'pasar carros a');
+  if (campos.status !== antes.status) {
+    const m = motivoNoEstado(c.var.user, antes, campos.status);
+    if (m) error(403, m);
+  }
 
   const cambios: string[] = [];
   for (const [k, v] of Object.entries(campos)) {
@@ -450,6 +462,7 @@ carros.put('/:id', async (c) => {
   if (campos.status !== antes.status) {
     sentencias.push(
       evento(c.env.DB, id, c.var.user.id, 'estado', `Cambió el estado: ${NOMBRE_ESTADO[antes.status]} → ${NOMBRE_ESTADO[campos.status]}.`),
+      datosVenta(c.env.DB, id, campos.status, c.var.user.id, null, null, null),
     );
   }
   if (cambios.length) {
@@ -509,6 +522,78 @@ carros.put('/:id', async (c) => {
     ),
   );
   await c.env.DB.batch(sentencias);
+  return c.json({ ok: true });
+});
+
+/** Fecha corta para los mensajes: «12 dic». */
+const FECHA_CORTA = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const fechaCorta = (d: string) => FECHA_CORTA.format(new Date(`${d}T12:00:00Z`));
+
+/** Datos de apartado y venta según el estado nuevo: se llenan al apartar o vender y se limpian en cualquier otro estado. */
+function datosVenta(db: D1Database, id: string, estado: EstadoCarro, quien: string, cliente: string | null, hasta: string | null, vendedor: string | null) {
+  if (estado === 'apartado') {
+    return db
+      .prepare('UPDATE cars SET reserved_by = ?, reserved_for = ?, reserved_until = ?, sold_by = NULL, sold_at = NULL WHERE id = ?')
+      .bind(quien, cliente, hasta, id);
+  }
+  if (estado === 'vendido') {
+    return db
+      .prepare('UPDATE cars SET sold_by = ?, sold_at = ?, reserved_for = COALESCE(?, reserved_for), reserved_until = NULL WHERE id = ?')
+      .bind(vendedor ?? quien, ahora(), cliente, id);
+  }
+  return db.prepare('UPDATE cars SET reserved_by = NULL, reserved_for = NULL, reserved_until = NULL, sold_by = NULL, sold_at = NULL WHERE id = ?').bind(id);
+}
+
+/**
+ * Apartar (para qué cliente y hasta cuándo), vender (quién lo vendió), liberar o marcar en taller.
+ * Apartar y vender lo puede hacer quien tiene «Apartar y vender», sin importar su línea.
+ */
+carros.post('/:id/estado', async (c) => {
+  const id = c.req.param('id');
+  const db = c.env.DB;
+  const antes = await buscarCarro(db, id);
+  const b = await c.req.json<Record<string, unknown>>();
+  const nuevo = estadoValido(b.status);
+  const m = motivoNoEstado(c.var.user, antes, nuevo);
+  if (m) error(403, m);
+  const cliente = texto(b.cliente, 120);
+  const hasta = fechaOpcional(b.hasta, 'Vence');
+  const nota = texto(b.nota, 300);
+  if (nuevo === 'apartado' && !cliente) error(400, 'Escribe para qué cliente se aparta.');
+  if (nuevo === 'apartado' && hasta && hasta < hoyMexico()) error(400, 'La fecha de vencimiento del apartado ya pasó.');
+  if (nuevo === antes.status && nuevo !== 'apartado') return c.json({ ok: true, sinCambios: true });
+  if (antes.t_id && nuevo === 'vendido') error(409, 'El carro va en camino. Confirma su llegada antes de marcarlo como vendido.');
+
+  // Quién lo vendió: el que se indique, o quien lo apartó, o quien lo marca
+  let vendedor: string | null = null;
+  let nombreVendedor = c.var.user.name;
+  if (nuevo === 'vendido') {
+    const pedido = texto(b.vendedor_id, 40) ?? antes.reserved_by ?? c.var.user.id;
+    const v = await db.prepare("SELECT id, name FROM users WHERE id = ? AND status = 'activo'").bind(pedido).first<{ id: string; name: string }>();
+    if (!v) error(400, 'La persona que vendió no existe o no está activa');
+    vendedor = v.id;
+    nombreVendedor = v.name;
+  }
+
+  const n = nota ? ` Nota: ${nota}` : '';
+  const mensaje =
+    nuevo === 'apartado'
+      ? antes.status === 'apartado'
+        ? `Cambió el apartado: ahora es para ${cliente}${hasta ? ` hasta el ${fechaCorta(hasta)}` : ''}.${n}`
+        : `Lo apartó para ${cliente}${hasta ? ` hasta el ${fechaCorta(hasta)}` : ''}.${n}`
+      : nuevo === 'vendido'
+        ? `Lo marcó como vendido${cliente ?? antes.reserved_for ? ` a ${cliente ?? antes.reserved_for}` : ''}; lo vendió ${nombreVendedor}.${n}`
+        : antes.status === 'apartado' && nuevo === 'disponible'
+          ? `Liberó el apartado${antes.reserved_for ? ` de ${antes.reserved_for}` : ''}: vuelve a estar disponible.${n}`
+          : antes.status === 'vendido' && nuevo === 'disponible'
+            ? `Deshizo la venta${antes.reserved_for ? ` a ${antes.reserved_for}` : ''}: vuelve a estar disponible.${n}`
+            : `Cambió el estado: ${NOMBRE_ESTADO[antes.status]} → ${NOMBRE_ESTADO[nuevo]}.${n}`;
+  const tipo = nuevo === 'apartado' || nuevo === 'vendido' || antes.status === 'apartado' || antes.status === 'vendido' ? 'venta' : 'estado';
+  await db.batch([
+    db.prepare('UPDATE cars SET status = ?, updated_at = ? WHERE id = ?').bind(nuevo, ahora(), id),
+    datosVenta(db, id, nuevo, c.var.user.id, cliente, hasta, vendedor),
+    evento(db, id, c.var.user.id, tipo, mensaje),
+  ]);
   return c.json({ ok: true });
 });
 

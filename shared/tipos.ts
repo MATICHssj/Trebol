@@ -108,6 +108,15 @@ export interface Carro {
   seen_at: string | null;
   seen_by_name: string | null;
   seen_agency_name: string | null;
+  /** Apartado: quién lo apartó, para qué cliente y hasta cuándo (AAAA-MM-DD) */
+  reserved_by: string | null;
+  reserved_by_name: string | null;
+  reserved_for: string | null;
+  reserved_until: string | null;
+  /** Venta: quién la cerró y cuándo */
+  sold_by: string | null;
+  sold_by_name: string | null;
+  sold_at: string | null;
 }
 
 export interface Evento {
@@ -237,7 +246,7 @@ export interface Promocion {
 
 /** Una línea del registro de actividad: algo que le pasó a un carro, un cambio a una persona o un conteo de patio. */
 export interface EntradaRegistro {
-  fuente: 'carro' | 'personal' | 'conteo';
+  fuente: 'carro' | 'personal' | 'conteo' | 'lugar';
   id: string;
   tipo: string;
   message: string;
@@ -262,7 +271,7 @@ export interface Pendiente {
   clave: string;
   /** urgente (rojo), atencion (ámbar), info (azul) */
   nivel: 'urgente' | 'atencion' | 'info';
-  icono: 'llegada' | 'llevas' | 'demora' | 'aviso' | 'cuentas' | 'foto' | 'precio' | 'antiguo' | 'conteo';
+  icono: 'llegada' | 'llevas' | 'demora' | 'aviso' | 'cuentas' | 'foto' | 'precio' | 'antiguo' | 'conteo' | 'apartado';
   titulo: string;
   detalle: string;
   enlace: string;

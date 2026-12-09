@@ -117,6 +117,9 @@ export default function Mapa({ ubicaciones = [], seleccion, alElegir, punto, alM
     ro.observe(caja.current);
     return () => {
       ro.disconnect();
+      // Detener animaciones pendientes antes de quitar el mapa (si no, Leaflet falla al terminar un acercamiento)
+      m.stop();
+      m.off();
       m.remove();
       mapa.current = null;
     };
@@ -136,7 +139,7 @@ export default function Mapa({ ubicaciones = [], seleccion, alElegir, punto, alM
     }
     if (!ajustado.current && conPunto.length && !punto) {
       ajustado.current = true;
-      m.fitBounds(L.latLngBounds(conPunto.map((a) => [a.lat!, a.lng!] as L.LatLngTuple)), { padding: [40, 40], maxZoom: 13 });
+      m.fitBounds(L.latLngBounds(conPunto.map((a) => [a.lat!, a.lng!] as L.LatLngTuple)), { padding: [40, 40], maxZoom: 13, animate: false });
     }
   }, [ubicaciones, seleccion, conteos, punto]);
 

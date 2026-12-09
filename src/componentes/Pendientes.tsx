@@ -1,4 +1,4 @@
-import { CalendarClock, ChevronRight, CircleAlert, CircleCheck, ImageOff, ListChecks, PackageCheck, Tag, Truck, UserCheck } from 'lucide-react';
+import { CalendarClock, Handshake, ChevronRight, CircleAlert, CircleCheck, ImageOff, ListChecks, PackageCheck, Tag, Truck, UserCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Pendiente } from '../../shared/tipos';
@@ -15,6 +15,7 @@ const ICONO: Record<Pendiente['icono'], ReactNode> = {
   precio: <Tag className="size-5" />,
   antiguo: <CalendarClock className="size-5" />,
   conteo: <ListChecks className="size-5" />,
+  apartado: <Handshake className="size-5" />,
 };
 
 const ESTILO: Record<Pendiente['nivel'], { tarjeta: string; icono: string }> = {

@@ -1,4 +1,4 @@
-import { BadgePercent, ChevronRight, ClipboardList, Download, FileSpreadsheet, History, House, LayoutDashboard, ListChecks, QrCode, Store, LoaderCircle, LogOut, Map as IconoMapa, Plus, ScanLine, User, Users } from 'lucide-react';
+import { BadgePercent, ChevronRight, ShieldCheck, ClipboardList, Download, FileSpreadsheet, History, House, LayoutDashboard, ListChecks, QrCode, Store, LoaderCircle, LogOut, Map as IconoMapa, Plus, ScanLine, User, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Encabezado, MensajeError } from '../componentes/ui';
@@ -47,6 +47,13 @@ export function Mas() {
   return (
     <div className="space-y-4">
       <Encabezado titulo={yo?.name ?? 'Más'} subtitulo={yo?.agency_name ?? 'Sin agencia asignada'} />
+      {(puede('usuarios.gestionar') || puede('usuarios.agencia') || puede('agencias.gestionar')) && (
+        <div className="tarjeta overflow-hidden">
+          <Fila a="/panel" icono={<ShieldCheck className="size-[18px]" />} extra={pendientes > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{pendientes}</span>}>
+            Panel de administración
+          </Fila>
+        </div>
+      )}
       <div className="tarjeta divide-y divide-slate-100 overflow-hidden">
         <Fila a="/agencia/mia" icono={<House className="size-[18px]" />}>
           Mi agencia
@@ -91,6 +98,9 @@ export function Mas() {
             Promociones
           </Fila>
         )}
+        <Fila a="/permisos" icono={<ShieldCheck className="size-[18px]" />}>
+          ¿Quién puede hacer qué?
+        </Fila>
         <Fila a="/cartel-catalogo" icono={<QrCode className="size-[18px]" />}>
           Cartel con QR del catálogo
         </Fila>

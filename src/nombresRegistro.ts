@@ -9,10 +9,12 @@ export const TIPO_REGISTRO: Record<string, string> = {
   traspaso: 'Traspaso',
   editado: 'Cambio de datos',
   estado: 'Cambio de estado',
+  venta: 'Apartado o venta',
   ubicacion: 'Corrección de ubicación',
   catalogo: 'Catálogo',
   reporte: 'Aviso de ubicación',
   conteo: 'Conteo de patio',
   personal: 'Personal',
+  lugar: 'Agencias y lugares',
 };
 export const nombreTipoRegistro = (t: string) => TIPO_REGISTRO[t] ?? t;

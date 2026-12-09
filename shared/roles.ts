@@ -8,13 +8,15 @@ export type Rol = 'director' | 'gerente_general' | 'gerente' | 'gerente_nuevos' 
 /** Línea de carros: nuevos o seminuevos. null = las dos. */
 export type Linea = 'nuevo' | 'seminuevo';
 
-const GERENCIA: Permiso[] = ['carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.mover', 'reportes.resolver', 'catalogo.gestionar', 'exportar', 'usuarios.agencia'];
+const GERENCIA: Permiso[] = ['carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.vender', 'carros.mover', 'reportes.resolver', 'catalogo.gestionar', 'exportar', 'usuarios.agencia'];
 
 export interface DatosRol {
   clave: Rol;
   nombre: string;
   /** Nombre en plural para los filtros */
   plural: string;
+  /** Nombre corto para tablas */
+  corto: string;
   detalle: string;
   nivel: number;
   permisos: Permiso[];
@@ -25,6 +27,7 @@ export interface DatosRol {
 export const ROLES: DatosRol[] = [
   {
     clave: 'director',
+    corto: 'Dirección',
     nombre: 'Dirección',
     plural: 'Dirección',
     detalle: 'Ve y administra todo el grupo, incluidos los gerentes generales.',
@@ -34,6 +37,7 @@ export const ROLES: DatosRol[] = [
   },
   {
     clave: 'gerente_general',
+    corto: 'G. general',
     nombre: 'Gerente general',
     plural: 'Gerentes generales',
     detalle: 'De todas las agencias: administra el inventario y al personal de todo el grupo, incluidos los gerentes de cada agencia.',
@@ -43,6 +47,7 @@ export const ROLES: DatosRol[] = [
   },
   {
     clave: 'gerente',
+    corto: 'G. de agencia',
     nombre: 'Gerente de agencia',
     plural: 'Gerentes de agencia',
     detalle: 'Administra nuevos y seminuevos de sus agencias y a su personal, incluidos los gerentes de nuevos y de seminuevos.',
@@ -52,6 +57,7 @@ export const ROLES: DatosRol[] = [
   },
   {
     clave: 'gerente_nuevos',
+    corto: 'G. de nuevos',
     nombre: 'Gerente de nuevos',
     plural: 'Gerentes de nuevos',
     detalle: 'Administra los carros nuevos de sus agencias y al personal de nuevos.',
@@ -61,6 +67,7 @@ export const ROLES: DatosRol[] = [
   },
   {
     clave: 'gerente_seminuevos',
+    corto: 'G. de seminuevos',
     nombre: 'Gerente de seminuevos',
     plural: 'Gerentes de seminuevos',
     detalle: 'Administra los seminuevos de sus agencias y al personal de seminuevos.',
@@ -70,6 +77,7 @@ export const ROLES: DatosRol[] = [
   },
   {
     clave: 'valuador',
+    corto: 'Valuador',
     nombre: 'Valuador',
     plural: 'Valuadores',
     detalle: 'Da de alta los carros y actualiza sus datos.',
@@ -78,14 +86,16 @@ export const ROLES: DatosRol[] = [
   },
   {
     clave: 'vendedor',
+    corto: 'Asesor',
     nombre: 'Asesor de ventas',
     plural: 'Asesores',
-    detalle: 'Busca carros, los mueve y confirma llegadas.',
+    detalle: 'Busca carros, los aparta y vende (nuevos y seminuevos), los mueve y confirma llegadas.',
     nivel: 1,
-    permisos: ['carros.mover'],
+    permisos: ['carros.vender', 'carros.mover'],
   },
   {
     clave: 'patio',
+    corto: 'Patio',
     nombre: 'Patio y traslados',
     plural: 'Patio',
     detalle: 'Mueve carros entre agencias y talleres y confirma llegadas.',
@@ -148,10 +158,10 @@ export function rolesQuePuedeAsignar(a: Actor): DatosRol[] {
   return ROLES.filter((r) => r.nivel < nivelRol(a.role));
 }
 
-/** Líneas que puede asignar: un gerente de nuevos solo pone personal de nuevos (o de las dos). */
+/** Líneas que puede asignar: un gerente de nuevos solo pone personal de nuevos. */
 export function lineasQuePuedeAsignar(a: Actor): (Linea | null)[] {
   if (esDireccion(a) || !esLinea(a.area)) return [null, 'nuevo', 'seminuevo'];
-  return [null, a.area];
+  return [a.area];
 }
 
 /** Permisos que puede dar o quitar. */
@@ -181,8 +191,12 @@ export function motivoNoAdministrar(a: Actor, p: PersonaAdministrada): string | 
   if (!alcanceTotal(a) && p.status === 'pendiente' && p.agencias.length && !p.agencias.some((x) => a.agencias.includes(x))) {
     return 'La solicitud es para otra agencia: la aprueba su gerente o alguien de más arriba.';
   }
-  if (esLinea(a.area) && esLinea(p.area) && p.area !== a.area) {
-    return `Es personal de ${nombreLinea(p.area).toLowerCase()}: lo administra su gerente de ${nombreLinea(p.area).toLowerCase()}, el gerente de la agencia o alguien de más arriba.`;
+  // Un gerente de nuevos (o de seminuevos) solo manda sobre la gente de su línea.
+  // Quien trabaja en las dos líneas lo administra el gerente de la agencia o alguien de más arriba.
+  if (esLinea(a.area) && p.status !== 'pendiente' && p.area !== a.area) {
+    return esLinea(p.area)
+      ? `Es personal de ${nombreLinea(p.area).toLowerCase()}: lo administra su gerente de ${nombreLinea(p.area).toLowerCase()}, el gerente de la agencia o alguien de más arriba.`
+      : 'Trabaja en nuevos y seminuevos: lo administra el gerente de la agencia o alguien de más arriba.';
   }
   return null;
 }

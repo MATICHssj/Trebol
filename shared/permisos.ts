@@ -1,8 +1,13 @@
 // Permisos "a la medida": el admin marca casillas por usuario.
 export const PERMISOS = [
-  { clave: 'carros.agregar', nombre: 'Agregar carros', detalle: 'Dar de alta carros nuevos en el inventario' },
+  { clave: 'carros.agregar', nombre: 'Agregar carros', detalle: 'Dar de alta carros (nuevos o seminuevos) en el inventario' },
   { clave: 'carros.editar', nombre: 'Editar carros', detalle: 'Cambiar datos, precio, estado y fotos' },
   { clave: 'carros.eliminar', nombre: 'Eliminar carros', detalle: 'Quitar carros del inventario' },
+  {
+    clave: 'carros.vender',
+    nombre: 'Apartar y vender',
+    detalle: 'Marcar carros como apartados (para qué cliente y hasta cuándo), vendidos o de nuevo disponibles. Vale para nuevos y seminuevos, sea cual sea su línea',
+  },
   { clave: 'carros.mover', nombre: 'Mover carros', detalle: 'Registrar salidas y confirmar llegadas a su propia agencia' },
   {
     clave: 'carros.confirmar_todas',

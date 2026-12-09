@@ -1,5 +1,6 @@
 import { LoaderCircle, LogOut, ShieldCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { PERMISOS } from '../../shared/permisos';
 import { api } from '../api';
 import { Campo, Encabezado, MensajeError } from '../componentes/ui';
@@ -104,7 +105,12 @@ export function Cuenta() {
             </li>
           ))}
         </ul>
-        <p className="mt-3 text-xs text-slate-500">Si necesitas otro permiso o cambiar de agencia, pídeselo a tu gerente o a Dirección.</p>
+        <p className="mt-3 text-xs text-slate-500">
+          Si necesitas otro permiso o cambiar de agencia, pídeselo a tu gerente o a Dirección.{' '}
+          <Link to="/permisos" className="font-semibold text-marca-700 hover:underline">
+            Ver qué puede hacer cada puesto
+          </Link>
+        </p>
       </section>
 
       <form onSubmit={cambiarPassword} className="tarjeta space-y-4 p-5">

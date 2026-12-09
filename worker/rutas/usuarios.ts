@@ -136,8 +136,8 @@ usuarios.put('/:id', async (c) => {
   // Línea: la del puesto si es fija; si no, la que se elige. Un gerente de nuevos solo pone personal de nuevos (o de las dos).
   if (b.area !== undefined && b.area !== null && !esLinea(b.area)) error(400, 'Línea inválida');
   const area = lineaFinal(role, b.area === undefined ? antes.area : (b.area as Linea | null));
-  if (area !== antes.area && !lineasQuePuedeAsignar(yo).includes(area)) {
-    error(403, `Solo puedes asignar personal de ${nombreLinea(yo.area).toLowerCase()}.`);
+  if ((area !== antes.area || esLinea(yo.area)) && !direccion && !lineasQuePuedeAsignar(yo).includes(area)) {
+    error(403, `Solo puedes tener a tu cargo personal de ${nombreLinea(yo.area).toLowerCase()}. Elige esa línea.`);
   }
 
   // Estado

@@ -22,6 +22,8 @@ import { Catalogo, FichaPublica } from './publico/Publico';
 import { Usuarios } from './paginas/Usuarios';
 import { AltasBajas } from './paginas/AltasBajas';
 import { Persona } from './paginas/Persona';
+import { Panel } from './paginas/Panel';
+import { Permisos } from './paginas/Permisos';
 import { Registro as RegistroActividad } from './paginas/Registro';
 import { DEMO, ponerServidorDemo } from './modo';
 import { ProveedorApartado, useApartado } from './espacio';
@@ -102,6 +104,8 @@ function Aplicacion() {
         <Route path="movimientos" element={<Movimientos />} />
         <Route path="actividad" element={<RegistroActividad />} />
         <Route path="personas/:id" element={<Persona />} />
+        <Route path="panel" element={<Panel />} />
+        <Route path="permisos" element={<Permisos />} />
         <Route path="conteo" element={<Navigate to="/conteo/mia" replace />} />
         <Route path="conteo/ver/:id" element={<Suspense fallback={<Cargando />}><ResultadoConteo /></Suspense>} />
         <Route path="conteo/:id" element={<Suspense fallback={<Cargando />}><Conteo /></Suspense>} />

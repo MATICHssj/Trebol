@@ -1,6 +1,6 @@
-import { Check, History, LoaderCircle, Lock, Search, UserCheck, Users as IconoUsuarios, UserX } from 'lucide-react';
+import { Check, History, LoaderCircle, Lock, Search, ShieldCheck, UserCheck, Users as IconoUsuarios, UserX } from 'lucide-react';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { PERMISOS, type Permiso } from '../../shared/permisos';
 import {
   administraPersonal,
@@ -133,8 +133,13 @@ export function Usuarios() {
             : alcanceTotal(yo)
               ? `Todo el personal del grupo. Como ${nombreRol(yo.role)} administras a quien tenga un puesto más bajo que el tuyo, en cualquier agencia.`
               : `Todo el personal de la app. Como ${nombreRol(yo.role)} administras a quien tenga un puesto más bajo que el tuyo en tus agencias (${misAgencias || 'ninguna'})${
-                  yo.area ? ` y sea de ${nombreLinea(yo.area).toLowerCase()} o de las dos líneas` : ''
+                  yo.area ? ` y sea de ${nombreLinea(yo.area).toLowerCase()}` : ''
                 }, y puedes agregar gente a ellas.`
+        }
+        acciones={
+          <Link to="/permisos" className="btn-secundario px-3" aria-label="¿Quién puede qué?">
+            <ShieldCheck className="size-4" /> <span className="hidden sm:inline">¿Quién puede qué?</span>
+          </Link>
         }
       />
 

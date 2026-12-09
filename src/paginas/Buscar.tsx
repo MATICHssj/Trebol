@@ -134,8 +134,9 @@ export function Buscar() {
   const agrupar = params.get('agrupar') === 'agencia' ? 'agencia' : params.get('agrupar') === 'antiguedad' ? 'antiguedad' : 'modelo';
   const falta = params.get('falta') ?? '';
   const dias = params.get('dias') ?? '';
+  const apartado = params.get('apartado') ?? '';
   const qDiferida = useDebounce(q, 250);
-  const [verFiltros, setVerFiltros] = useState(estado !== 'activos' || agencia === 'transito' || agencia === 'revisar' || !!falta || !!dias || agrupar !== 'modelo');
+  const [verFiltros, setVerFiltros] = useState(estado !== 'activos' || agencia === 'transito' || agencia === 'revisar' || !!falta || !!dias || !!apartado || agrupar !== 'modelo');
 
   const poner = (k: string, v: string) => {
     const p = new URLSearchParams(params);
@@ -151,12 +152,13 @@ export function Buscar() {
       if (de) p.set('de', de);
       if (falta) p.set('falta', falta);
       if (dias) p.set('dias', dias);
+      if (apartado) p.set('apartado', apartado);
       if (ubicacionExtra) p.set('ubicacion', ubicacionExtra);
       if (agencia === 'transito' || agencia === 'revisar') p.set('ubicacion', agencia);
       else if (agencia) p.set('agencia', agencia);
       return api<Carro[]>(`/carros?${p}`);
     },
-    [qDiferida, agencia, estado, de, ubicacionExtra, falta, dias],
+    [qDiferida, agencia, estado, de, ubicacionExtra, falta, dias, apartado],
     30_000,
   );
 
@@ -190,9 +192,9 @@ export function Buscar() {
     return entradas;
   }, [lista, agrupar, yo?.agency_name]);
 
-  const hayFiltros = q || agencia || tipo || de || ubicacionExtra || falta || dias || estado !== 'activos';
+  const hayFiltros = q || agencia || tipo || de || ubicacionExtra || falta || dias || apartado || estado !== 'activos';
   const nombreDe = agencias.find((a) => a.id === de)?.name;
-  const filtrosActivos = (estado !== 'activos' ? 1 : 0) + (agencia === 'transito' || agencia === 'revisar' ? 1 : 0) + (falta ? 1 : 0) + (dias ? 1 : 0);
+  const filtrosActivos = (estado !== 'activos' ? 1 : 0) + (agencia === 'transito' || agencia === 'revisar' ? 1 : 0) + (falta ? 1 : 0) + (dias ? 1 : 0) + (apartado ? 1 : 0);
 
   return (
     <div>
@@ -340,9 +342,10 @@ export function Buscar() {
                     ['falta', 'foto', 'Sin foto'],
                     ['falta', 'precio', 'Sin precio'],
                     ['dias', '90', 'Más de 90 días'],
+                    ['apartado', 'vencido', 'Apartados vencidos'],
                   ] as const
                 ).map(([k, v, n]) => {
-                  const activo = (k === 'falta' ? falta : dias) === v;
+                  const activo = (k === 'falta' ? falta : k === 'dias' ? dias : apartado) === v;
                   return (
                     <button
                       key={n}

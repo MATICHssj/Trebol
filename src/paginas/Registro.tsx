@@ -5,6 +5,8 @@ import {
   Check,
   CircleAlert,
   FileSpreadsheet,
+  Handshake,
+  MapPinned,
   History,
   ListChecks,
   LoaderCircle,
@@ -22,7 +24,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import type { EntradaRegistro } from '../../shared/tipos';
 import { api } from '../api';
-import { Cargando, EnlacePersona, Encabezado, InsigniaCondicion, MensajeError, Vacio } from '../componentes/ui';
+import { Cargando, EnlaceLugar, EnlacePersona, Encabezado, InsigniaCondicion, MensajeError, Vacio } from '../componentes/ui';
 import { useAgencias, useDirectorio } from '../datos';
 import { nombreTipoRegistro } from '../nombresRegistro';
 import { useSesion } from '../sesion';
@@ -42,6 +44,8 @@ const ICONO: Record<string, ReactNode> = {
   catalogo: <BadgePercent className="size-4" />,
   reporte: <CircleAlert className="size-4" />,
   conteo: <ListChecks className="size-4" />,
+  venta: <Handshake className="size-4" />,
+  lugar: <MapPinned className="size-4" />,
   personal: <UserCog className="size-4" />,
 };
 const COLOR: Record<string, string> = {
@@ -56,6 +60,8 @@ const COLOR: Record<string, string> = {
   ubicacion: 'bg-orange-100 text-orange-700',
   catalogo: 'bg-oro-100 text-oro-700',
   conteo: 'bg-sky-100 text-sky-700',
+  venta: 'bg-amber-100 text-amber-800',
+  lugar: 'bg-sky-100 text-sky-800',
   personal: 'bg-marca-100 text-marca-800',
 };
 
@@ -64,10 +70,12 @@ const TIPOS = [
   { valor: 'altas', nombre: 'Altas' },
   { valor: 'bajas', nombre: 'Bajas' },
   { valor: 'traslados', nombre: 'Traslados' },
+  { valor: 'ventas', nombre: 'Apartados y ventas' },
   { valor: 'cambios', nombre: 'Cambios' },
   { valor: 'catalogo', nombre: 'Catálogo' },
   { valor: 'avisos', nombre: 'Avisos' },
   { valor: 'conteos', nombre: 'Conteos' },
+  { valor: 'lugares', nombre: 'Agencias y lugares' },
   { valor: 'personal', nombre: 'Personal', soloAdmin: true },
 ];
 
@@ -135,6 +143,9 @@ export function EntradaRegistroFila({ e, conFecha }: { e: EntradaRegistro; conFe
             <Link to={`/conteo/ver/${e.id}`} className="font-semibold text-marca-700 hover:underline">
               Ver el conteo
             </Link>
+          )}
+          {e.fuente === 'lugar' && e.agency_id && (
+            <EnlaceLugar id={e.agency_id} nombre={e.agency_name} className="font-semibold text-slate-700" />
           )}
           {e.agency_name && e.fuente === 'carro' && (
             <span className="inline-flex items-center gap-1">

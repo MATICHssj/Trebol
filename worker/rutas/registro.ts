@@ -5,7 +5,7 @@ import { administraPersonal, alcanceTotal, esLinea, nombreLinea, nombreRol } fro
 import type { Pendiente } from '../../shared/tipos';
 import { requiereSesion, exigir } from '../auth';
 import type { App, UsuarioSesion } from '../tipos';
-import { ahora, error, nuevoId, texto } from '../util';
+import { ahora, error, hoyMexico, nuevoId, texto } from '../util';
 import { evento } from './carros';
 
 export const registro = new Hono<App>();
@@ -26,6 +26,7 @@ const GRUPOS: Record<string, string[]> = {
   bajas: ['eliminado', 'restaurado'],
   traslados: ['salida', 'llegada', 'cancelado', 'traspaso'],
   cambios: ['editado', 'estado', 'ubicacion'],
+  ventas: ['venta'],
   catalogo: ['catalogo'],
   avisos: ['reporte', 'conteo'],
 };
@@ -139,6 +140,28 @@ registro.get('/registro', async (c) => {
     params.push(...p);
   }
 
+  // Cambios a agencias, bodegas y talleres
+  if ((!grupo || grupo === 'lugares') && !linea && !q.carro) {
+    const w = ['1 = 1'];
+    const p: unknown[] = [];
+    if (q.agencia) (w.push('le.agency_id = ?'), p.push(q.agencia));
+    if (q.persona) (w.push('le.actor_id = ?'), p.push(q.persona));
+    if (busca) (w.push('(LOWER(le.message) LIKE ? OR LOWER(le.agency_name) LIKE ?)'), p.push(`%${busca}%`, `%${busca}%`));
+    if (desde) (w.push('le.created_at >= ?'), p.push(desde));
+    if (hasta) (w.push('le.created_at < ?'), p.push(hasta));
+    if (antes) (w.push('le.created_at < ?'), p.push(antes));
+    partes.push(
+      `SELECT 'lugar' AS fuente, le.id AS id, 'lugar' AS tipo, le.message AS message, le.created_at AS created_at,
+              le.actor_id AS user_id, ac.name AS user_name, ac.role AS user_role, NULL AS car_id, NULL AS car_label, NULL AS condition,
+              0 AS quitado, le.agency_name AS agency_name, NULL AS persona_id, NULL AS persona_name, le.agency_id AS agency_id,
+              NULL AS cover_photo_id, NULL AS color
+         FROM agency_events le
+         LEFT JOIN users ac ON ac.id = le.actor_id
+        WHERE ${w.join(' AND ')}`,
+    );
+    params.push(...p);
+  }
+
   // Cambios al personal (solo quien administra personal)
   if ((!grupo || grupo === 'personal') && verPersonal && !linea && !q.carro) {
     const w = ['1 = 1'];
@@ -199,7 +222,9 @@ registro.get('/personas/:id', async (c) => {
            (SELECT COUNT(*) FROM movements WHERE closed_by = ?1 AND status = 'entregado') AS recibidos,
            (SELECT COUNT(*) FROM movements WHERE driver_id = ?1) AS llevados,
            (SELECT COUNT(*) FROM counts WHERE user_id = ?1) AS conteos,
-           (SELECT COUNT(*) FROM reports WHERE created_by = ?1) AS avisos`,
+           (SELECT COUNT(*) FROM reports WHERE created_by = ?1) AS avisos,
+           (SELECT COUNT(*) FROM cars WHERE sold_by = ?1 AND status = 'vendido') AS ventas,
+           (SELECT COUNT(*) FROM cars WHERE reserved_by = ?1 AND status = 'apartado' AND deleted_at IS NULL) AS apartados`,
       )
       .bind(id),
     db
@@ -300,6 +325,49 @@ registro.get('/pendientes', async (c) => {
       enlace: tarde.length === 1 ? `/carros/${tarde[0].car_id}` : '/movimientos?estado=transito',
       n: tarde.length,
     });
+  }
+
+  // Apartados: los míos que vencen hoy o ya vencieron, y (para gerentes) los vencidos de mis agencias
+  const hoy = hoyMexico();
+  const { results: misApartados } = await db
+    .prepare(
+      `SELECT c.id, c.brand, c.model, c.year, c.reserved_for, c.reserved_until FROM cars c
+        WHERE c.deleted_at IS NULL AND c.status = 'apartado' AND c.reserved_by = ? AND c.reserved_until IS NOT NULL AND c.reserved_until <= ?
+        ORDER BY c.reserved_until`,
+    )
+    .bind(u.id, hoy)
+    .all<{ id: string; brand: string; model: string; year: number | null; reserved_for: string | null; reserved_until: string }>();
+  for (const a of misApartados) {
+    const vencido = a.reserved_until < hoy;
+    items.push({
+      clave: `apartado-${a.id}`,
+      nivel: vencido ? 'urgente' : 'atencion',
+      icono: 'apartado',
+      titulo: `Tu apartado del ${etiqueta(a)} ${vencido ? 'ya venció' : 'vence hoy'}`,
+      detalle: `${a.reserved_for ? `Cliente: ${a.reserved_for}. ` : ''}Confirma la venta, cambia la fecha o libéralo para que otro lo pueda ofrecer.`,
+      enlace: `/carros/${a.id}`,
+      n: 1,
+    });
+  }
+  if (mias.length && (u.permissions.includes('catalogo.gestionar') || administraPersonal(u))) {
+    const r = await db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM cars c WHERE c.deleted_at IS NULL AND c.status = 'apartado' AND c.reserved_until < ?
+            AND (c.reserved_by IS NULL OR c.reserved_by != ?) AND ${enMias('c.home_agency_id')}${linea ? ' AND c.condition = ?' : ''}`,
+      )
+      .bind(hoy, u.id, ...mias, ...(linea ? [linea] : []))
+      .first<{ n: number }>();
+    if (r?.n) {
+      items.push({
+        clave: 'apartados-vencidos',
+        nivel: 'atencion',
+        icono: 'apartado',
+        titulo: r.n === 1 ? '1 apartado vencido en tus agencias' : `${r.n} apartados vencidos en tus agencias`,
+        detalle: 'Pregunta al asesor si sigue en pie o libéralos.',
+        enlace: '/buscar?estado=apartado&apartado=vencido',
+        n: r.n,
+      });
+    }
   }
 
   // Avisos de ubicación por resolver

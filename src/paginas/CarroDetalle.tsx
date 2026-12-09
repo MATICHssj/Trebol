@@ -20,6 +20,8 @@ import {
   Trash2,
   Truck,
   Undo2,
+  Handshake,
+  BadgeDollarSign,
   Share2,
   MessageCircle,
   Copy,
@@ -27,7 +29,7 @@ import {
 } from 'lucide-react';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { HORAS_DEMORA, motivoNoCancelar, motivoNoConfirmar, type DatosTraslado } from '../../shared/reglas';
+import { HORAS_DEMORA, motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, type DatosTraslado } from '../../shared/reglas';
 import { ESTADOS_CARRO, type CarroDetalle as TCarro, type EstadoCarro, type Reporte } from '../../shared/tipos';
 import { api, ErrorApi, urlFoto } from '../api';
 import { Campo, Cargando, EnlaceLugar, EnlacePersona, Encabezado, FotoCarro, InsigniaCondicion, InsigniaDias, InsigniaEstado, MensajeError, Modal, useConfirmar } from '../componentes/ui';
@@ -50,6 +52,7 @@ const ICONO_EVENTO: Record<string, ReactNode> = {
   estado: <Star className="size-3.5" />,
   eliminado: <Trash2 className="size-3.5" />,
   conteo: <ListChecks className="size-3.5" />,
+  venta: <Handshake className="size-3.5" />,
 };
 
 const COLOR_EVENTO: Record<string, string> = {
@@ -60,6 +63,7 @@ const COLOR_EVENTO: Record<string, string> = {
   reporte: 'bg-orange-100 text-orange-700',
   ubicacion: 'bg-orange-100 text-orange-700',
   conteo: 'bg-sky-100 text-sky-700',
+  venta: 'bg-amber-100 text-amber-800',
 };
 
 type ModalAbierto = 'salida' | 'llegada' | 'cancelar' | 'eliminar' | 'aviso' | null;
@@ -74,7 +78,7 @@ function datosTraslado(c: TCarro): DatosTraslado | null {
 export function CarroDetalle() {
   const { id } = useParams();
   const navegar = useNavigate();
-  const { puedeCarro } = useSesion();
+  const { puede, puedeCarro } = useSesion();
   const { datos: c, error, cargando, recargar } = useDatos(() => api<TCarro>(`/carros/${id}`), [id], 20_000);
   const [modal, setModal] = useState<ModalAbierto>(null);
   const [fotoGrande, setFotoGrande] = useState<string | null>(null);
@@ -147,6 +151,7 @@ export function CarroDetalle() {
         <div className="space-y-4">
           <Galeria carro={c} alCambiar={refrescar} abrir={setFotoGrande} />
           <TarjetaUbicacion carro={c} abrir={setModal} />
+          <AvisoVenta carro={c} />
           <Avisos carro={c} avisos={avisosAbiertos} alCambiar={refrescar} avisar={() => setModal('aviso')} />
           <section className="tarjeta p-4">
             <div className="mb-3 flex items-center justify-between">
@@ -180,7 +185,7 @@ export function CarroDetalle() {
               </div>
             )}
           </section>
-          {puedeCarro('carros.editar', c.condition) && <CambioEstado carro={c} alCambiar={refrescar} />}
+          {(puedeCarro('carros.editar', c.condition) || puede('carros.vender')) && <CambioEstado carro={c} alCambiar={refrescar} />}
           <ParaClientes carro={c} alCambiar={refrescar} />
         </div>
 
@@ -723,15 +728,77 @@ export function ModalCatalogo({ carro: c, cerrar, hecho }: { carro: TCarro; cerr
   );
 }
 
+const DIA_MX = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
+const masDias = (n: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date(Date.now() + n * 86_400_000));
+const FECHA_LARGA = new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const fechaDia = (d: string) => FECHA_LARGA.format(new Date(`${d}T12:00:00Z`));
+
+/** Si está apartado o vendido: para quién, quién y hasta cuándo. */
+function AvisoVenta({ carro: c }: { carro: TCarro }) {
+  if (c.status === 'apartado') {
+    const hoy = DIA_MX();
+    const vencido = !!c.reserved_until && c.reserved_until < hoy;
+    const dias = c.reserved_until ? Math.round((Date.parse(`${c.reserved_until}T12:00:00Z`) - Date.parse(`${hoy}T12:00:00Z`)) / 86_400_000) : null;
+    return (
+      <section className={`flex items-start gap-3 rounded-2xl border p-3.5 text-sm ${vencido ? 'border-red-200 bg-red-50 text-red-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
+        <Handshake className="mt-0.5 size-5 shrink-0" />
+        <div className="min-w-0">
+          <b className="block text-[15px]">Apartado{c.reserved_for ? ` para ${c.reserved_for}` : ''}</b>
+          <span className="block">
+            {c.reserved_by_name && (
+              <>
+                Lo apartó <EnlacePersona id={c.reserved_by} nombre={c.reserved_by_name} className="font-semibold" />
+                {' · '}
+              </>
+            )}
+            {c.reserved_until
+              ? vencido
+                ? `venció el ${fechaDia(c.reserved_until)}`
+                : dias === 0
+                  ? 'vence hoy'
+                  : `vence el ${fechaDia(c.reserved_until)}${dias === 1 ? ' (mañana)' : ''}`
+              : 'sin fecha de vencimiento'}
+          </span>
+        </div>
+      </section>
+    );
+  }
+  if (c.status === 'vendido' && (c.sold_by_name || c.reserved_for)) {
+    return (
+      <section className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-slate-100 p-3.5 text-sm text-slate-800">
+        <BadgeDollarSign className="mt-0.5 size-5 shrink-0" />
+        <div className="min-w-0">
+          <b className="block text-[15px]">Vendido{c.reserved_for ? ` a ${c.reserved_for}` : ''}</b>
+          <span className="block">
+            {c.sold_by_name && (
+              <>
+                Lo vendió <EnlacePersona id={c.sold_by} nombre={c.sold_by_name} className="font-semibold" />
+              </>
+            )}
+            {c.sold_at && ` · ${fecha(c.sold_at)}`}
+          </span>
+        </div>
+      </section>
+    );
+  }
+  return null;
+}
+
+/** Cambiar el estado: apartar (cliente y vencimiento), vender (quién lo vendió), liberar o marcar en taller. */
 function CambioEstado({ carro, alCambiar }: { carro: TCarro; alCambiar: () => void }) {
+  const { yo } = useSesion();
+  const personas = useDirectorio();
   const [guardando, setGuardando] = useState<EstadoCarro | null>(null);
   const [error, setError] = useState<string | null>(null);
-  async function cambiar(status: EstadoCarro) {
-    if (status === carro.status) return;
+  const [modal, setModal] = useState<'apartado' | 'vendido' | null>(null);
+  const [f, setF] = useState({ cliente: '', hasta: '', nota: '', vendedor: '' });
+
+  async function enviar(status: EstadoCarro, extra: Record<string, unknown> = {}) {
     setGuardando(status);
     setError(null);
     try {
-      await api(`/carros/${carro.id}`, { method: 'PUT', body: { status } });
+      await api(`/carros/${carro.id}/estado`, { body: { status, ...extra } });
+      setModal(null);
       alCambiar();
     } catch (e) {
       setError((e as Error).message);
@@ -739,29 +806,114 @@ function CambioEstado({ carro, alCambiar }: { carro: TCarro; alCambiar: () => vo
       setGuardando(null);
     }
   }
+  function elegir(status: EstadoCarro) {
+    if (status === 'apartado') {
+      setF({ cliente: carro.reserved_for ?? '', hasta: carro.reserved_until ?? masDias(3), nota: '', vendedor: '' });
+      setModal('apartado');
+    } else if (status === 'vendido') {
+      setF({ cliente: carro.reserved_for ?? '', hasta: '', nota: '', vendedor: carro.reserved_by ?? yo?.id ?? '' });
+      setModal('vendido');
+    } else if (status !== carro.status) enviar(status);
+  }
   return (
     <section className="tarjeta p-4">
-      <h2 className="mb-2.5 text-sm font-semibold text-slate-700">Cambiar estado</h2>
+      <h2 className="mb-2.5 text-sm font-semibold text-slate-700">Estado del carro</h2>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {ESTADOS_CARRO.map((e) => (
-          <button
-            key={e.valor}
-            onClick={() => cambiar(e.valor)}
-            disabled={!!guardando}
-            className={`flex h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold ring-1 ring-inset transition ${
-              carro.status === e.valor ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'
-            }`}
-          >
-            {guardando === e.valor && <LoaderCircle className="size-3.5 animate-spin" />}
-            {e.nombre}
-          </button>
-        ))}
+        {ESTADOS_CARRO.map((e) => {
+          const motivo = yo ? motivoNoEstado(yo, carro, e.valor) : 'Inicia sesión';
+          const actual = carro.status === e.valor;
+          return (
+            <button
+              key={e.valor}
+              onClick={() => elegir(e.valor)}
+              disabled={!!guardando || (!!motivo && !actual)}
+              title={motivo && !actual ? motivo : undefined}
+              className={`flex h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold ring-1 ring-inset transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                actual ? 'bg-slate-900 text-white ring-slate-900 disabled:opacity-100' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'
+              }`}
+            >
+              {guardando === e.valor && <LoaderCircle className="size-3.5 animate-spin" />}
+              {actual && e.valor === 'apartado' ? 'Apartado ✎' : e.nombre}
+            </button>
+          );
+        })}
       </div>
-      {error && (
+      {yo && !yo.permissions.includes('carros.editar') && (
+        <p className="mt-2 text-xs text-slate-500">Puedes apartar, vender o liberar este carro. Marcarlo en taller lo hace quien edita carros.</p>
+      )}
+      {error && !modal && (
         <div className="mt-2">
           <MensajeError texto={error} />
         </div>
       )}
+
+      <Modal titulo={carro.status === 'apartado' ? 'Cambiar el apartado' : `Apartar el ${tituloCarro(carro)}`} abierto={modal === 'apartado'} cerrar={() => setModal(null)}>
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            enviar('apartado', { cliente: f.cliente, hasta: f.hasta || null, nota: f.nota });
+          }}
+        >
+          <Campo etiqueta="¿Para qué cliente? *">
+            <input className="entrada" required value={f.cliente} onChange={(e) => setF({ ...f, cliente: e.target.value })} placeholder="Nombre del cliente" maxLength={120} />
+          </Campo>
+          <Campo etiqueta="¿Hasta cuándo?" ayuda="Si no se concreta para esa fecha, la app te lo recuerda.">
+            <input className="entrada" type="date" min={DIA_MX()} value={f.hasta} onChange={(e) => setF({ ...f, hasta: e.target.value })} />
+          </Campo>
+          <Campo etiqueta="Nota (opcional)">
+            <input className="entrada" value={f.nota} onChange={(e) => setF({ ...f, nota: e.target.value })} placeholder="Ej. Dejó enganche de $10,000" maxLength={300} />
+          </Campo>
+          {error && <MensajeError texto={error} />}
+          <div className="flex gap-2">
+            <button type="button" className="btn-secundario flex-1" onClick={() => setModal(null)}>
+              Cancelar
+            </button>
+            <button className="btn-primario flex-1" disabled={!!guardando}>
+              {guardando && <LoaderCircle className="size-4 animate-spin" />} Apartar
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal titulo={`Vender el ${tituloCarro(carro)}`} abierto={modal === 'vendido'} cerrar={() => setModal(null)}>
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            enviar('vendido', { cliente: f.cliente || null, vendedor_id: f.vendedor || null, nota: f.nota });
+          }}
+        >
+          <Campo etiqueta="Cliente">
+            <input className="entrada" value={f.cliente} onChange={(e) => setF({ ...f, cliente: e.target.value })} placeholder="Nombre del cliente" maxLength={120} />
+          </Campo>
+          <Campo etiqueta="¿Quién lo vendió?" ayuda="Cuenta en sus ventas.">
+            <select className="entrada" value={f.vendedor} onChange={(e) => setF({ ...f, vendedor: e.target.value })}>
+              {yo && <option value={yo.id}>Yo ({yo.name})</option>}
+              {personas
+                .filter((p) => p.id !== yo?.id)
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                    {p.agency_name ? ` · ${p.agency_name}` : ''}
+                  </option>
+                ))}
+            </select>
+          </Campo>
+          <Campo etiqueta="Nota (opcional)">
+            <input className="entrada" value={f.nota} onChange={(e) => setF({ ...f, nota: e.target.value })} placeholder="Ej. Contado, entrega el viernes" maxLength={300} />
+          </Campo>
+          {error && <MensajeError texto={error} />}
+          <div className="flex gap-2">
+            <button type="button" className="btn-secundario flex-1" onClick={() => setModal(null)}>
+              Cancelar
+            </button>
+            <button className="btn-primario flex-1" disabled={!!guardando}>
+              {guardando && <LoaderCircle className="size-4 animate-spin" />} Marcar vendido
+            </button>
+          </div>
+        </form>
+      </Modal>
     </section>
   );
 }
