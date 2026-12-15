@@ -1,6 +1,6 @@
 # Publica la versión web beta en GitHub Pages cada vez que se suben cambios.
 # Es la demo (datos de ejemplo en cada teléfono), instalable como app; la app instalada avisa sola cuando hay versión nueva.
-# Antes de la primera vez: en el repositorio, Settings › Pages › Source: «GitHub Actions».
+# Se publica en la rama gh-pages (solo los archivos compilados), que GitHub Pages sirve en https://<usuario>.github.io/<repositorio>/
 name: Versión web beta
 
 on:
@@ -10,9 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 # Una publicación a la vez; si llega otra, espera a que termine la anterior
 concurrency:
@@ -20,7 +18,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  construir:
+  publicar:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -37,22 +35,17 @@ jobs:
       - name: Construir la versión web
         run: npm run build:web
         env:
-          # La app vive en https://<usuario>.github.io/<repositorio>/
           BASE_WEB: /${{ github.event.repository.name }}/
 
-      - uses: actions/configure-pages@v5
-
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist-web
-
-  publicar:
-    needs: construir
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.publicacion.outputs.page_url }}
-    steps:
-      - name: Publicar en GitHub Pages
-        id: publicacion
-        uses: actions/deploy-pages@v4
+      - name: Publicar en la rama gh-pages
+        working-directory: dist-web
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          touch .nojekyll
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Publicar versión web beta (${GITHUB_SHA::7})"
+          git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+          echo "Publicada: https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${{ github.event.repository.name }}/" >> "$GITHUB_STEP_SUMMARY"
