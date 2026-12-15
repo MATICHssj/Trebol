@@ -1,11 +1,12 @@
-import { CircleCheck, LoaderCircle } from 'lucide-react';
+import { CircleCheck, Download, LoaderCircle } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { api } from '../api';
 import { IlustracionAgencia, Logo } from '../componentes/Marca';
 import { Campo, MensajeError } from '../componentes/ui';
 import { USUARIOS_DEMO } from '../../shared/demo';
-import { DEMO, PASSWORD_DEMO } from '../modo';
+import { comoApp, DEMO, PASSWORD_DEMO, WEB } from '../modo';
+import { Version } from './Instalar';
 import { useSesion } from '../sesion';
 
 function Pantalla({ children }: { children: ReactNode }) {
@@ -13,14 +14,27 @@ function Pantalla({ children }: { children: ReactNode }) {
     <div className="flex min-h-dvh flex-col items-center bg-fondo pb-10">
       <div className="pt-seguro w-full bg-marca-700">
         <div className="mx-auto flex max-w-xl flex-col items-center px-4 pt-6">
-          <Logo claro />
+          <div className="flex w-full items-center justify-center gap-2">
+            <Logo claro />
+            {WEB && <span className="rounded-full bg-oro-400 px-2.5 py-1 text-[11px] font-extrabold text-marca-950 uppercase">Beta</span>}
+          </div>
+          {WEB && !comoApp() && (
+            <Link to="/instalar" className="mt-4 inline-flex items-center gap-2 rounded-full bg-trebol-500 px-4 py-2.5 text-sm font-bold text-white shadow-lg hover:bg-trebol-600">
+              <Download className="size-4" /> Instalar la app
+            </Link>
+          )}
           <IlustracionAgencia className="mt-5 w-full max-w-md" />
         </div>
       </div>
       <div className="tarjeta relative mt-4 w-[calc(100%-2rem)] max-w-sm p-6 shadow-xl shadow-marca-900/10">{children}</div>
       <p className="mt-6 max-w-xs text-center text-xs text-slate-500">
-        {DEMO ? 'Demostración: los datos son de ejemplo y se guardan solo en este navegador.' : 'Versión de prueba con datos de ejemplo.'}
+        {WEB
+          ? 'Versión beta: los datos son de ejemplo y se guardan solo en este teléfono o computadora.'
+          : DEMO
+            ? 'Demostración: los datos son de ejemplo y se guardan solo en este navegador.'
+            : 'Versión de prueba con datos de ejemplo.'}
       </p>
+      <Version className="mt-2 max-w-xs" />
     </div>
   );
 }

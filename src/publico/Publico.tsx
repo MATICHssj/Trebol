@@ -6,13 +6,14 @@ import type { CarroPublico, Promocion } from '../../shared/tipos';
 import { api, urlFoto } from '../api';
 import { HojasTrebol, Logo } from '../componentes/Marca';
 import { Cargando, FotoCarro, MensajeError, Vacio } from '../componentes/ui';
-import { DEMO } from '../modo';
+import { DEMO, WEB } from '../modo';
 import { useSesion } from '../sesion';
 import { numero, precio, useDatos, useDebounce } from '../util';
 
-/** Enlace público (para compartir o para un QR). En la demo no hay dirección propia. */
+/** Enlace público (para compartir o para un QR). La demo como artefacto no tiene dirección propia; la versión web sí. */
 export function enlacePublico(ruta: string) {
-  return DEMO ? `https://trebol.app${ruta}` : `${window.location.origin}${ruta}`;
+  if (DEMO && !WEB) return `https://trebol.app${ruta}`;
+  return `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}${ruta}`;
 }
 
 const FECHA_CORTA = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -49,7 +50,7 @@ function MarcoPublico({ children }: { children: ReactNode }) {
       </header>
       {DEMO && (
         <p className="bg-amber-100 px-4 py-1.5 text-center text-xs font-medium text-amber-900">
-          Demostración: autos, precios y promociones de ejemplo.
+          {WEB ? 'Versión beta: autos, precios y promociones de ejemplo.' : 'Demostración: autos, precios y promociones de ejemplo.'}
         </p>
       )}
       <main className="mx-auto w-full max-w-6xl px-4 py-5 md:px-8 md:py-8">{children}</main>
@@ -390,7 +391,7 @@ export function FichaPublica() {
             </section>
           )}
 
-          {!DEMO && (
+          {(!DEMO || WEB) && (
             <button onClick={copiar} className="btn-secundario w-full">
               <Copy className="size-4" /> {copiado ? 'Enlace copiado' : 'Copiar enlace para compartir'}
             </button>

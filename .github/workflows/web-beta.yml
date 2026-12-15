@@ -1,0 +1,58 @@
+# Publica la versión web beta en GitHub Pages cada vez que se suben cambios.
+# Es la demo (datos de ejemplo en cada teléfono), instalable como app; la app instalada avisa sola cuando hay versión nueva.
+# Antes de la primera vez: en el repositorio, Settings › Pages › Source: «GitHub Actions».
+name: Versión web beta
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['src/**', 'shared/**', 'worker/**', 'migrations/**', 'public/**', 'index.html', 'package*.json', 'vite.config.ts', '.github/workflows/web-beta.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Una publicación a la vez; si llega otra, espera a que termine la anterior
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  construir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Construir la versión web
+        run: npm run build:web
+        env:
+          # La app vive en https://<usuario>.github.io/<repositorio>/
+          BASE_WEB: /${{ github.event.repository.name }}/
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-web
+
+  publicar:
+    needs: construir
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publicacion.outputs.page_url }}
+    steps:
+      - name: Publicar en GitHub Pages
+        id: publicacion
+        uses: actions/deploy-pages@v4

@@ -9,3 +9,4 @@ android/app/build
 android/.gradle
 .DS_Store
 dist-demo
+dist-web

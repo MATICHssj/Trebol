@@ -9,7 +9,7 @@ import { CarroDetalle } from './paginas/CarroDetalle';
 import { CarroFormulario } from './paginas/CarroFormulario';
 import { Cuenta } from './paginas/Cuenta';
 import { Entrar, Registro } from './paginas/Acceso';
-import { Instalar } from './paginas/Instalar';
+import { Instalar, PantallaInstalar } from './paginas/Instalar';
 import { Mas } from './paginas/Mas';
 import { Inicio } from './paginas/Inicio';
 import { Portada } from './paginas/Portada';
@@ -25,7 +25,8 @@ import { Persona } from './paginas/Persona';
 import { Panel } from './paginas/Panel';
 import { Permisos } from './paginas/Permisos';
 import { Registro as RegistroActividad } from './paginas/Registro';
-import { DEMO, ponerServidorDemo } from './modo';
+import { DEMO, ponerServidorDemo, WEB } from './modo';
+import { AvisoActualizacion } from './componentes/Actualizacion';
 import { ProveedorApartado, useApartado } from './espacio';
 import { ProveedorSesion, useSesion } from './sesion';
 
@@ -78,6 +79,8 @@ function Aplicacion() {
         <Route path="/catalogo" element={<Catalogo />} />
         <Route path="/catalogo/:id" element={<FichaPublica />} />
         <Route path="/c/:id" element={<FichaPublica />} />
+        {/* Instalar la app no pide entrar: se puede compartir el enlace */}
+        <Route path="/instalar" element={<PantallaInstalar />} />
         <Route path="*" element={<Entrar />} />
       </Routes>
     );
@@ -132,14 +135,17 @@ function Aplicacion() {
 const raiz = createRoot(document.getElementById('root')!);
 // En el APK (Capacitor) se usa el historial real para que funcione el botón «atrás» del teléfono.
 const nativo = !!(window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.();
-const Enrutador = nativo ? HashRouter : DEMO ? MemoryRouter : BrowserRouter;
+// La demo como artefacto no tiene dirección propia (MemoryRouter); la versión web beta sí (BrowserRouter bajo su ruta).
+const Enrutador = nativo ? HashRouter : WEB ? BrowserRouter : DEMO ? MemoryRouter : BrowserRouter;
+const basename = WEB ? import.meta.env.BASE_URL.replace(/\/$/, '') : undefined;
 
 function montar() {
   raiz.render(
     <StrictMode>
-      <Enrutador>
+      <Enrutador basename={basename}>
         <ProveedorSesion>
           <Aplicacion />
+          <AvisoActualizacion />
         </ProveedorSesion>
       </Enrutador>
     </StrictMode>,

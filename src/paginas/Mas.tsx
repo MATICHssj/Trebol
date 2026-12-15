@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Encabezado, MensajeError } from '../componentes/ui';
 import { useSesion } from '../sesion';
+import { Version } from './Instalar';
 
 function Fila({ a, icono, children, extra, onClick }: { a?: string; icono: ReactNode; children: ReactNode; extra?: ReactNode; onClick?: () => void }) {
   const contenido = (
@@ -129,6 +130,7 @@ export function Mas() {
           Cerrar sesión
         </Fila>
       </div>
+      <Version />
     </div>
   );
 }

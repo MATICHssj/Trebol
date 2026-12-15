@@ -7,7 +7,7 @@ import { api } from '../api';
 import { HojasTrebol, Logo } from '../componentes/Marca';
 import { Cargando, Encabezado, MensajeError } from '../componentes/ui';
 import { descargasDisponibles, guardarArchivo } from '../descargar';
-import { DEMO } from '../modo';
+import { DEMO, WEB } from '../modo';
 import { enlacePublico } from '../publico/Publico';
 import { precio, tituloCarro, useDatos } from '../util';
 
@@ -27,22 +27,27 @@ function useQR(texto: string | null) {
 function BotonesImprimir({ svg, nombre }: { svg: string; nombre: string }) {
   const [puedeGuardar, setPuedeGuardar] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  // La demo dentro de Claude no puede imprimir; la versión web beta sí
+  const artefacto = DEMO && !WEB;
   useEffect(() => {
-    if (DEMO) descargasDisponibles().then(setPuedeGuardar);
+    descargasDisponibles().then(setPuedeGuardar);
   }, []);
   return (
     <div className="no-imprimir mb-4 flex flex-wrap items-center gap-2">
-      {!DEMO && (
+      {!artefacto && (
         <button className="btn-primario" onClick={() => window.print()}>
           <Printer className="size-4" /> Imprimir
         </button>
       )}
-      {DEMO && puedeGuardar && (
-        <button className="btn-primario" onClick={() => guardarArchivo(nombre, new Blob([svg], { type: 'image/svg+xml' })).catch((e) => setAviso(e.message))}>
+      {puedeGuardar && (
+        <button
+          className={artefacto ? 'btn-primario' : 'btn-secundario'}
+          onClick={() => guardarArchivo(nombre, new Blob([svg], { type: 'image/svg+xml' })).catch((e) => setAviso(e.message))}
+        >
           <Download className="size-4" /> Guardar código QR
         </button>
       )}
-      {DEMO && <p className="text-sm text-slate-500">En la app publicada este botón imprime.</p>}
+      {artefacto && <p className="text-sm text-slate-500">En la app publicada este botón imprime.</p>}
       {aviso && <p className="text-sm text-red-700">{aviso}</p>}
     </div>
   );

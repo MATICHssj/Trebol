@@ -1,7 +1,8 @@
 import { BadgePercent, CarFront, ClipboardList, ShieldCheck, Sparkles, Download, History, House, LayoutDashboard, ListChecks, LogOut, Store, Map as IconoMapa, Menu, Plus, Route, ScanLine, Search, User, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { DEMO, servidorDemo } from '../modo';
+import { DEMO, servidorDemo, WEB } from '../modo';
+import { BannerInstalar } from '../paginas/Instalar';
 import { useSesion } from '../sesion';
 import { HojasTrebol, Logo } from './Marca';
 import { useConfirmar } from './ui';
@@ -69,9 +70,9 @@ function BarraDemo() {
   return (
     <div className="no-imprimir flex flex-wrap items-center gap-x-3 gap-y-1 bg-marca-950 px-4 py-2 text-[13px] text-white md:px-8">
       {dialogo}
-      <span className="rounded bg-trebol-500 px-1.5 py-0.5 text-[11px] font-bold">DEMO</span>
+      <span className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${WEB ? 'bg-oro-400 text-marca-950' : 'bg-trebol-500'}`}>{WEB ? 'BETA' : 'DEMO'}</span>
       <span className="text-white/75">
-        Entraste como <b className="text-white">{yo?.name}</b>
+        {WEB && 'Datos de ejemplo · '}Entraste como <b className="text-white">{yo?.name}</b>
       </span>
       <span className="ml-auto flex gap-3">
         <button onClick={() => salir().then(() => navegar('/'))} className="font-semibold underline-offset-2 hover:underline">
@@ -179,16 +180,21 @@ export function Marco() {
       </aside>
 
       <div className="min-w-0 flex-1">
-        {DEMO && <BarraDemo />}
         {/* Encabezado (celular) */}
         {!enImpresion && (
           <header className="no-imprimir pt-seguro sticky top-0 z-30 bg-marca-800 md:hidden">
             <div className="flex h-14 items-center justify-between px-4">
               <Logo chico claro />
-              {!DEMO && <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white uppercase">Prueba</span>}
+              {WEB ? (
+                <span className="rounded-full bg-oro-400 px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-marca-950 uppercase">Beta</span>
+              ) : (
+                !DEMO && <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white uppercase">Prueba</span>
+              )}
             </div>
           </header>
         )}
+        {DEMO && <BarraDemo />}
+        <BannerInstalar />
 
         <main className="mx-auto w-full max-w-5xl px-4 pt-4 pb-28 md:px-8 md:pt-8 md:pb-12">
           <Outlet />

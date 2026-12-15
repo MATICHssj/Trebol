@@ -1,13 +1,16 @@
-import { DEMO } from './modo';
+import { DEMO, WEB } from './modo';
 
 interface Descargas {
   save(req: { filename: string; data: Blob | string }): Promise<{ status: string }>;
 }
 type ClaudeGlobal = { use?: (nombre: string) => Promise<unknown> };
 
-/** ¿Se pueden descargar archivos aquí? (en la demo depende del permiso de descargas) */
+/** ¿Corre dentro de un artefacto de Claude? Ahí las descargas pasan por su permiso de descargas. */
+const enArtefacto = () => DEMO && !WEB && !!(window as unknown as { claude?: ClaudeGlobal }).claude?.use;
+
+/** ¿Se pueden descargar archivos aquí? (en el artefacto depende del permiso de descargas) */
 export async function descargasDisponibles(): Promise<boolean> {
-  if (!DEMO) return true;
+  if (!enArtefacto()) return true;
   return !!(await capacidadDescargas());
 }
 
@@ -23,7 +26,7 @@ async function capacidadDescargas(): Promise<Descargas | null> {
 
 /** Guarda un archivo generado en el dispositivo. */
 export async function guardarArchivo(nombre: string, datos: Blob) {
-  if (DEMO) {
+  if (enArtefacto()) {
     const d = await capacidadDescargas();
     if (!d) throw new Error('Las descargas no están disponibles en esta vista de la demostración.');
     try {

@@ -175,13 +175,23 @@ export async function iniciarServidorDemo(): Promise<ServidorDemo> {
   }
 
   let pendiente: ReturnType<typeof setTimeout> | null = null;
+  const guardarYa = () => {
+    if (pendiente) clearTimeout(pendiente);
+    pendiente = null;
+    const datos = db.export();
+    db.run('PRAGMA foreign_keys = ON');
+    return escribirGuardado(datos);
+  };
   const guardar = () => {
     if (pendiente) clearTimeout(pendiente);
-    pendiente = setTimeout(() => {
-      pendiente = null;
-      escribirGuardado(db.export()).then(() => db.run('PRAGMA foreign_keys = ON'));
-    }, 400);
+    pendiente = setTimeout(guardarYa, 250);
   };
+  // Si se cierra la app o se cambia de pantalla con cambios sin guardar, se guardan en ese momento
+  const alSalir = () => {
+    if (pendiente) guardarYa();
+  };
+  window.addEventListener('pagehide', alSalir);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && alSalir());
 
   return {
     async fetch(req: Request) {
