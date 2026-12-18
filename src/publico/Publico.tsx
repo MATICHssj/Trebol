@@ -6,14 +6,15 @@ import type { CarroPublico, Promocion } from '../../shared/tipos';
 import { api, urlFoto } from '../api';
 import { HojasTrebol, Logo } from '../componentes/Marca';
 import { Cargando, FotoCarro, MensajeError, Vacio } from '../componentes/ui';
-import { DEMO, WEB } from '../modo';
+import { DEMO, rutaClientes, rutaEquipo, SITIO_CLIENTES, WEB } from '../modo';
 import { useSesion } from '../sesion';
 import { numero, precio, useDatos, useDebounce } from '../util';
 
-/** Enlace público (para compartir o para un QR). La demo como artefacto no tiene dirección propia; la versión web sí. */
+/** Enlace público (para compartir o para un QR): va al catálogo de Trébol Agencias. La demo como artefacto no tiene dirección propia. */
 export function enlacePublico(ruta: string) {
   if (DEMO && !WEB) return `https://trebol.app${ruta}`;
-  return `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}${ruta}`;
+  if (WEB) return `${window.location.origin}${rutaClientes(ruta)}`;
+  return `${window.location.origin}${ruta}`;
 }
 
 const FECHA_CORTA = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -28,10 +29,28 @@ function MarcoPublico({ children }: { children: ReactNode }) {
   const { yo } = useSesion();
   return (
     <div className="min-h-dvh bg-fondo">
-      {yo && (
+      {yo && SITIO_CLIENTES && (
+        <div className="flex items-center justify-between gap-3 bg-marca-950 px-4 py-2 text-[13px] text-white">
+          <span>
+            Entraste como <b>{yo.name}</b> en la app del equipo
+          </span>
+          <a href={rutaEquipo('/')} className="font-semibold underline-offset-2 hover:underline">
+            Ir a la app del equipo
+          </a>
+        </div>
+      )}
+      {yo && !SITIO_CLIENTES && (
         <div className="flex items-center justify-between gap-3 bg-marca-950 px-4 py-2 text-[13px] text-white">
           <span>
             Estás viendo lo que ve un <b>cliente</b>
+            {WEB && (
+              <>
+                {' · '}
+                <a href={rutaClientes('/')} target="_blank" rel="noopener" className="font-semibold underline-offset-2 hover:underline">
+                  Abrir Trébol Agencias
+                </a>
+              </>
+            )}
           </span>
           <Link to="/" className="font-semibold underline-offset-2 hover:underline">
             Volver a la app
@@ -43,8 +62,8 @@ function MarcoPublico({ children }: { children: ReactNode }) {
           <HojasTrebol color="#fff" />
         </svg>
         <div className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 md:px-8">
-          <Link to="/catalogo" aria-label="Ir al catálogo">
-            <Logo claro lema="Autos nuevos y seminuevos" />
+          <Link to={SITIO_CLIENTES ? '/' : '/catalogo'} aria-label="Ir al catálogo">
+            <Logo claro nombre="Trébol Agencias" lema="Autos nuevos y seminuevos · Grupo Trébol" />
           </Link>
         </div>
       </header>
@@ -55,11 +74,18 @@ function MarcoPublico({ children }: { children: ReactNode }) {
       )}
       <main className="mx-auto w-full max-w-6xl px-4 py-5 md:px-8 md:py-8">{children}</main>
       <footer className="border-t border-slate-200 bg-white px-4 py-6 text-center text-xs text-slate-500">
+        <b className="block text-slate-700">Trébol Agencias · Grupo Trébol</b>
         Precios en pesos mexicanos, sujetos a cambio sin previo aviso. Pregunta por la referencia del auto en la agencia.
-        {!yo && (
-          <Link to="/entrar" className="mt-3 block font-semibold text-slate-600 hover:underline">
-            Acceso para personal
-          </Link>
+        {SITIO_CLIENTES ? (
+          <a href={rutaEquipo('/')} className="mt-3 block font-semibold text-slate-600 hover:underline">
+            ¿Trabajas en Grupo Trébol? Entra a la app del equipo
+          </a>
+        ) : (
+          !yo && (
+            <Link to="/entrar" className="mt-3 block font-semibold text-slate-600 hover:underline">
+              Acceso para personal
+            </Link>
+          )
         )}
       </footer>
     </div>
@@ -396,7 +422,11 @@ export function FichaPublica() {
               <Copy className="size-4" /> {copiado ? 'Enlace copiado' : 'Copiar enlace para compartir'}
             </button>
           )}
-          {yo ? (
+          {SITIO_CLIENTES ? (
+            <a href={rutaEquipo(`/carros/${c.id}`)} className="block text-center text-xs text-slate-500 hover:underline">
+              ¿Trabajas en Grupo Trébol? Ver la ficha interna en la app del equipo
+            </a>
+          ) : yo ? (
             <Link to={`/carros/${c.id}`} className="block text-center text-sm font-semibold text-marca-700 hover:underline">
               Ver la ficha interna (personal)
             </Link>

@@ -4,6 +4,17 @@ export const DEMO = import.meta.env.MODE === 'demo';
 /** true en la versión web beta publicada: la demo con su propia dirección, instalable y que se actualiza sola. */
 export const WEB = import.meta.env.VITE_WEB === '1';
 
+/**
+ * La versión web son dos sitios con el mismo código: el catálogo para clientes («Trébol Agencias», en la dirección
+ * principal) y la app del equipo («Grupo Trébol», en /equipo/, instalable).
+ */
+export const SITIO_CLIENTES = WEB && import.meta.env.VITE_SITIO === 'clientes';
+const sinBarra = (b: string) => b.replace(/\/$/, '');
+/** Dirección (ruta) de una página del catálogo para clientes. */
+export const rutaClientes = (ruta = '/') => `${sinBarra(import.meta.env.VITE_BASE_CLIENTES ?? '')}${ruta}`;
+/** Dirección (ruta) de una página de la app del equipo. */
+export const rutaEquipo = (ruta = '/') => `${sinBarra(import.meta.env.VITE_BASE_EQUIPO ?? '')}${ruta}`;
+
 /** Versión con la que se compiló (solo en la versión web). */
 export const VERSION = {
   numero: import.meta.env.VITE_VERSION ?? '',

@@ -13,7 +13,7 @@
     "db:migrate:remote": "wrangler d1 migrations apply trebol --remote",
     "deploy": "vite build && wrangler deploy",
     "build:demo": "vite build --mode demo",
-    "build:web": "VITE_WEB=1 vite build --mode demo",
+    "build:web": "VITE_WEB=1 VITE_SITIO=clientes vite build --mode demo && VITE_WEB=1 VITE_SITIO=equipo vite build --mode demo",
     "apk:demo": "vite build --mode demo && cap sync android && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {

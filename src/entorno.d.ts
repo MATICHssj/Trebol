@@ -8,4 +8,9 @@ interface ImportMetaEnv {
   readonly VITE_FECHA?: string;
   /** Commit corto con el que se compiló */
   readonly VITE_COMMIT?: string;
+  /** Sitio de la versión web: 'clientes' (Trébol Agencias, el catálogo) o 'equipo' (Grupo Trébol) */
+  readonly VITE_SITIO?: string;
+  /** Ruta base de cada sitio en la versión web */
+  readonly VITE_BASE_CLIENTES?: string;
+  readonly VITE_BASE_EQUIPO?: string;
 }

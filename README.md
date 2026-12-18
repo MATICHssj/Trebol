@@ -89,10 +89,15 @@ La primera cuenta que se registra en una base vacía queda como administrador.
 
 ## Versión web beta (GitHub Pages)
 
-`npm run build:web` genera en `dist-web/` la demo con su propia dirección: los mismos datos de ejemplo en el navegador (cada teléfono o computadora tiene los suyos, sin iniciar sesión real), pero instalable como app (PWA) y que se actualiza desde la nube.
+Son **dos sitios** con el mismo código:
+
+- **Trébol Agencias** (clientes), en la dirección principal: solo el catálogo, la ficha de cada auto y la que abre el QR. Es una página normal (no se instala).
+- **Grupo Trébol** (equipo), en `/equipo/`: la app del personal, instalable con el nombre «Grupo Trébol».
+
+`npm run build:web` genera en `dist-web/` (y `dist-web/equipo/`) la demo con su propia dirección: los mismos datos de ejemplo en el navegador (cada teléfono o computadora tiene los suyos, sin iniciar sesión real), pero instalable como app (PWA) y que se actualiza desde la nube.
 
 - **Se publica sola**: el workflow `.github/workflows/web-beta.yml` la construye con cada cambio y sube los archivos compilados a la rama `gh-pages`, que GitHub Pages sirve en `https://<usuario>.github.io/<repositorio>/`.
-- **Instalar** (`/instalar/`, sin entrar): se elige Android, iPhone o computadora y se siguen los pasos; en Chrome (Android y computadora) hay botón de instalar. Queda como app propia: ícono, pantalla completa, sin la barra del navegador, en la lista de apps. Tiene código QR y enlace para mandarla por WhatsApp.
+- **Instalar** (`/equipo/instalar/`, sin entrar): se elige Android, iPhone o computadora y se siguen los pasos; en Chrome (Android y computadora) hay botón de instalar. Queda como app propia: ícono, pantalla completa, sin la barra del navegador, en la lista de apps. Tiene código QR y enlace para mandarla por WhatsApp.
 - **Se actualiza sola**: el service worker busca versión nueva al abrir la app y cada 30 minutos; cuando la hay, aparece «Hay una versión nueva · Actualizar».
 - **Sin internet**: la app y sus datos quedan guardados en el teléfono.
 - No aparece en buscadores (`noindex` y `robots.txt`). Lleva la etiqueta **Beta** y muestra su versión (número, fecha y commit) en «Más» y en «Instalar».

@@ -25,7 +25,7 @@ import { Persona } from './paginas/Persona';
 import { Panel } from './paginas/Panel';
 import { Permisos } from './paginas/Permisos';
 import { Registro as RegistroActividad } from './paginas/Registro';
-import { DEMO, ponerServidorDemo, WEB } from './modo';
+import { comoApp, DEMO, ponerServidorDemo, rutaEquipo, SITIO_CLIENTES, WEB } from './modo';
 import { AvisoActualizacion } from './componentes/Actualizacion';
 import { ProveedorApartado, useApartado } from './espacio';
 import { ProveedorSesion, useSesion } from './sesion';
@@ -65,6 +65,19 @@ function IrAAgencia() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, t]);
   return <Cargando />;
+}
+
+/** Trébol Agencias: el sitio para clientes, solo con el catálogo y la ficha de cada auto (también la que abre el QR). */
+function SitioClientes() {
+  return (
+    <Routes>
+      <Route path="/" element={<Catalogo />} />
+      <Route path="/catalogo" element={<Catalogo />} />
+      <Route path="/catalogo/:id" element={<FichaPublica />} />
+      <Route path="/c/:id" element={<FichaPublica />} />
+      <Route path="*" element={<Catalogo />} />
+    </Routes>
+  );
 }
 
 function Aplicacion() {
@@ -139,13 +152,34 @@ const nativo = !!(window as { Capacitor?: { isNativePlatform?: () => boolean } }
 const Enrutador = nativo ? HashRouter : WEB ? BrowserRouter : DEMO ? MemoryRouter : BrowserRouter;
 const basename = WEB ? import.meta.env.BASE_URL.replace(/\/$/, '') : undefined;
 
+if (WEB && SITIO_CLIENTES) {
+  // La app del equipo antes vivía en esta dirección: si alguien la tenía instalada (y con sesión), se le lleva a la nueva
+  let teniaSesion = false;
+  try {
+    teniaSesion = !!localStorage.getItem('trebol.demo.token');
+  } catch {
+    /* sin almacenamiento */
+  }
+  if (comoApp() && teniaSesion) window.location.replace(rutaEquipo('/'));
+} else if (WEB) {
+  // Un enlace directo a la app del equipo llega como ?ir=/ruta (lo manda la página 404 del sitio): se restaura la ruta
+  const ir = new URLSearchParams(window.location.search).get('ir');
+  if (ir?.startsWith('/')) window.history.replaceState(null, '', `${basename}${ir}`);
+}
+
 function montar() {
   raiz.render(
     <StrictMode>
       <Enrutador basename={basename}>
         <ProveedorSesion>
-          <Aplicacion />
-          <AvisoActualizacion />
+          {SITIO_CLIENTES ? (
+            <SitioClientes />
+          ) : (
+            <>
+              <Aplicacion />
+              <AvisoActualizacion />
+            </>
+          )}
         </ProveedorSesion>
       </Enrutador>
     </StrictMode>,
@@ -155,7 +189,7 @@ function montar() {
 // La condición se escribe literal para que el build normal no incluya el servidor de la demo.
 if (import.meta.env.MODE === 'demo') {
   // En la demostración el servidor y la base de datos corren dentro del navegador.
-  raiz.render(<Cargando texto="Preparando la demostración…" />);
+  raiz.render(<Cargando texto={SITIO_CLIENTES ? 'Cargando autos…' : 'Preparando la demostración…'} />);
   import('./demo/servidor')
     .then((m) => m.iniciarServidorDemo())
     .then((s) => {
