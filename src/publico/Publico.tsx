@@ -22,8 +22,8 @@ import {
   Tag,
   X,
 } from 'lucide-react';
-import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { enlaceComoLlegar, enlaceWaze } from '../../shared/mapas';
 import type { CarroPublico, Promocion } from '../../shared/tipos';
 import { api, urlFoto } from '../api';
@@ -33,13 +33,10 @@ import { DEMO, rutaClientes, rutaEquipo, SITIO_CLIENTES, WEB } from '../modo';
 import { useSesion } from '../sesion';
 import { colorHex, numero, precio, useDatos } from '../util';
 import { AutoIlustrado, CARROCERIAS, carroceria, esOscuro, SiluetaCarroceria, type Carroceria } from './autos';
+import { enlaceAuto, FICHA_EN_ENLACE, fichaDelEnlace } from './enlaces';
 
 /** Enlace público (para compartir o para un QR): va al catálogo de Trébol Agencias. La demo como artefacto no tiene dirección propia. */
-export function enlacePublico(ruta: string) {
-  if (DEMO && !WEB) return `https://trebol.app${ruta}`;
-  if (WEB) return `${window.location.origin}${rutaClientes(ruta)}`;
-  return `${window.location.origin}${ruta}`;
-}
+export { enlacePublico } from './enlaces';
 
 const FECHA_CORTA = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const hasta = (f: string) => FECHA_CORTA.format(new Date(`${f}T12:00:00Z`));
@@ -351,6 +348,14 @@ export function Catalogo() {
     setParams(p, { replace: true, preventScrollReset: true });
     if (ir) setTimeout(() => irA('autos'), 50);
   };
+
+  // Un enlace con #autos, #ofertas… (por ejemplo, el cartel de una agencia) baja a esa sección al abrir
+  const { hash } = useLocation();
+  const listo = !!todos;
+  useEffect(() => {
+    const seccion = /^#[a-z]+$/.test(hash) ? document.getElementById(hash.slice(1)) : null;
+    if (listo && seccion) setTimeout(() => seccion.scrollIntoView({ block: 'start' }), 100);
+  }, [listo, hash]);
 
   const lista = todos ?? [];
   const filtrados = useMemo(() => {
@@ -755,8 +760,23 @@ export function FichaPublica() {
     [id],
   );
   const { datos: todos } = useDatos(() => api<CarroPublico[]>('/publico/catalogo'), []);
+  // Beta: el QR o el enlace traen los datos del auto (cada teléfono tiene sus propios datos)
+  const { hash } = useLocation();
+  const delEnlace = useMemo(() => (FICHA_EN_ENLACE && id ? fichaDelEnlace(hash, id) : null), [hash, id]);
+  const { datos: agencias } = useDatos(() => (delEnlace ? api<AgenciaPublica[]>('/publico/agencias') : Promise.resolve([])), [!!delEnlace]);
+  const local = datos?.disponible ? datos.carro : undefined;
+  const carro: CarroPublico | undefined = delEnlace
+    ? {
+        ...delEnlace,
+        // Fotos y descripción solo si este teléfono también tiene el auto; teléfono y ubicación, de la agencia registrada
+        fotos: local?.fotos ?? [],
+        cover_photo_id: local?.cover_photo_id ?? null,
+        public_description: local?.public_description ?? null,
+        agencia: delEnlace.agencia && { ...delEnlace.agencia, ...(agencias?.find((x) => x.id === delEnlace.agencia!.id) ?? {}) },
+      }
+    : local;
 
-  if (cargando && !datos)
+  if (!carro && cargando && !datos)
     return (
       <MarcoPublico>
         <div className="py-16">
@@ -764,7 +784,7 @@ export function FichaPublica() {
         </div>
       </MarcoPublico>
     );
-  if (error)
+  if (!carro && error)
     return (
       <MarcoPublico>
         <div className="mx-auto max-w-3xl px-4 py-12">
@@ -772,7 +792,7 @@ export function FichaPublica() {
         </div>
       </MarcoPublico>
     );
-  if (!datos?.disponible || !datos.carro) {
+  if (!carro) {
     return (
       <MarcoPublico>
         <div className="mx-auto max-w-xl px-4 py-20 text-center">
@@ -786,7 +806,7 @@ export function FichaPublica() {
       </MarcoPublico>
     );
   }
-  const c = datos.carro;
+  const c = carro;
   const a = c.agencia;
   const forma = carroceria(c.model);
   const similares = (todos ?? [])
@@ -812,7 +832,7 @@ export function FichaPublica() {
   const mensaje = `Hola, me interesa el ${c.brand} ${c.model} ${c.year ?? ''}${c.stock_number ? ` (referencia ${c.stock_number})` : ''} que vi en Trébol Agencias.`;
 
   async function compartir() {
-    const url = enlacePublico(`/catalogo/${c.id}`);
+    const url = enlaceAuto(c.id, c);
     if (navigator.share) {
       try {
         await navigator.share({ title: `${c.brand} ${c.model} ${c.year ?? ''}`, text: mensaje, url });
@@ -927,6 +947,7 @@ export function FichaPublica() {
                   <span className="block text-xs text-slate-500">Muéstrala en la agencia para que te atiendan más rápido.</span>
                 </p>
               )}
+              {delEnlace && <p className="mt-3 text-xs text-slate-500">Datos tomados de la etiqueta del auto. Confirma precio y disponibilidad en la agencia.</p>}
             </section>
 
             {a && (

@@ -38,7 +38,7 @@ import { useAgencias, useDirectorio } from '../datos';
 import { BotonesLlegar } from './Ubicaciones';
 import { useSesion } from '../sesion';
 import { fecha, hace, horasDesde, numero, precio, reducirImagen, tituloCarro, useDatos } from '../util';
-import { enlacePublico } from '../publico/Publico';
+import { enlaceAuto, FICHA_EN_ENLACE, fichaDesdeCarro } from '../publico/enlaces';
 import { DEMO } from '../modo';
 
 const ICONO_EVENTO: Record<string, ReactNode> = {
@@ -1187,8 +1187,8 @@ function BotonCompartir({ carro: c }: { carro: TCarro }) {
     c.price !== null ? (oferta ? `Precio: ${precio(c.sale_price)} (antes ${precio(c.price)})` : `Precio: ${precio(c.price)}`) : null,
     c.promo_text ? `Promoción: ${c.promo_text}` : null,
     c.agency_name && !c.transito ? `Está en ${c.agency_kind === 'agencia' ? 'la agencia ' : ''}${c.agency_name}` : null,
-    // El enlace público solo sirve en la versión real
-    !DEMO && c.published ? enlacePublico(`/c/${c.id}`) : null,
+    // El enlace a su página para clientes (en la beta lleva los datos del auto para abrir en cualquier celular)
+    (!DEMO || FICHA_EN_ENLACE) && fichaDesdeCarro(c) ? enlaceAuto(c.id, fichaDesdeCarro(c)) : null,
   ].filter(Boolean);
   const textoCompartir = lineas.join('\n');
 

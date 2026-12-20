@@ -100,6 +100,8 @@ Son **dos sitios** con el mismo código:
 - **Instalar** (`/equipo/instalar/`, sin entrar): se elige Android, iPhone o computadora y se siguen los pasos; en Chrome (Android y computadora) hay botón de instalar. Queda como app propia: ícono, pantalla completa, sin la barra del navegador, en la lista de apps. Tiene código QR y enlace para mandarla por WhatsApp.
 - **Se actualiza sola**: el service worker busca versión nueva al abrir la app y cada 30 minutos; cuando la hay, aparece «Hay una versión nueva · Actualizar».
 - **Sin internet**: la app y sus datos quedan guardados en el teléfono.
+- **QR y enlaces de cada auto**: como en la beta cada teléfono tiene sus propios datos, la etiqueta del parabrisas y el enlace que se comparte llevan los datos que ve el cliente (`/c/<id>#f=…`: precio, promoción, agencia; nunca placas, VIN ni notas). Así abren el auto correcto en cualquier celular. Si cambia el precio o la promoción, hay que reimprimir la etiqueta. El teléfono y la ubicación de la agencia salen de la agencia registrada, no del enlace. En la versión real el enlace es solo `/c/<id>` y se consulta en vivo.
+- **Cartel del catálogo**: QR para la sala de exhibición con todo el catálogo o solo los autos de una agencia.
 - No aparece en buscadores (`noindex` y `robots.txt`). Lleva la etiqueta **Beta** y muestra su versión (número, fecha y commit) en «Más» y en «Instalar».
 
 ## Publicar en Cloudflare

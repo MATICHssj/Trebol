@@ -102,17 +102,35 @@ class D1Demo {
 // ---------------------------------------------------------------------------
 // Guardado en IndexedDB (si el navegador lo permite)
 
+// La conexión se abre una vez y se queda abierta: así, al cerrar la app, el guardado empieza en ese mismo
+// instante (sin esperar a abrir la base), y el navegador lo termina aunque la página ya se esté yendo.
+let idbAbierta: IDBDatabase | null = null;
+let abriendo: Promise<IDBDatabase | null> | null = null;
+
 function abrirIDB(): Promise<IDBDatabase | null> {
-  return new Promise((ok) => {
+  abriendo ??= new Promise((ok) => {
     try {
       const r = indexedDB.open('trebol-demo', 1);
       r.onupgradeneeded = () => r.result.createObjectStore('datos');
-      r.onsuccess = () => ok(r.result);
-      r.onerror = () => ok(null);
+      r.onsuccess = () => {
+        const idb = r.result;
+        idbAbierta = idb;
+        idb.onclose = () => {
+          idbAbierta = null;
+          abriendo = null;
+        };
+        ok(idb);
+      };
+      r.onerror = () => {
+        abriendo = null;
+        ok(null);
+      };
     } catch {
+      abriendo = null;
       ok(null);
     }
   });
+  return abriendo;
 }
 
 async function leerGuardado(): Promise<Uint8Array | null> {
@@ -129,16 +147,28 @@ async function leerGuardado(): Promise<Uint8Array | null> {
   });
 }
 
-async function escribirGuardado(datos: Uint8Array | null) {
-  const idb = await abrirIDB();
-  if (!idb) return;
+function escribirEn(idb: IDBDatabase, datos: Uint8Array | null): boolean {
   try {
-    const st = idb.transaction('datos', 'readwrite').objectStore('datos');
+    const tx = idb.transaction('datos', 'readwrite');
+    const st = tx.objectStore('datos');
     if (datos) st.put(datos, VERSION_DATOS);
     else st.delete(VERSION_DATOS);
+    // Que se escriba ya, sin esperar a que termine lo que está haciendo la página
+    tx.commit?.();
+    return true;
   } catch {
-    /* sin guardado: la demo funciona igual mientras la página esté abierta */
+    return false;
   }
+}
+
+async function escribirGuardado(datos: Uint8Array | null) {
+  // Con la conexión ya abierta se escribe sin esperar (importa al cerrar la app)
+  if (idbAbierta && escribirEn(idbAbierta, datos)) return;
+  idbAbierta = null;
+  abriendo = null;
+  const idb = await abrirIDB();
+  if (idb) escribirEn(idb, datos);
+  /* sin guardado: la demo funciona igual mientras la página esté abierta */
 }
 
 // ---------------------------------------------------------------------------
@@ -182,9 +212,11 @@ export async function iniciarServidorDemo(): Promise<ServidorDemo> {
     db.run('PRAGMA foreign_keys = ON');
     return escribirGuardado(datos);
   };
+  // Cada cambio se guarda enseguida (una tanda de cambios seguidos, una sola vez), para no perderlo si
+  // la persona cierra la app justo después de guardar.
   const guardar = () => {
     if (pendiente) clearTimeout(pendiente);
-    pendiente = setTimeout(guardarYa, 250);
+    pendiente = setTimeout(guardarYa, 0);
   };
   // Si se cierra la app o se cambia de pantalla con cambios sin guardar, se guardan en ese momento
   const alSalir = () => {
