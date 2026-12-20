@@ -24,6 +24,8 @@ export interface Agencia {
   id: string;
   name: string;
   kind: TipoUbicacion;
+  /** Marca que vende (Toyota, Honda…); null = sin marca fija */
+  brand: string | null;
   address: string | null;
   phone: string | null;
   notes: string | null;

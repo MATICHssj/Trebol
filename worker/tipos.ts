@@ -2,6 +2,8 @@ import type { Permiso } from '../shared/permisos';
 
 export interface Env {
   DB: D1Database;
+  /** Opcional: si existe, las fotos nuevas se guardan en R2 y no ocupan espacio de la base (ver wrangler.jsonc) */
+  FOTOS?: R2Bucket;
 }
 
 export interface UsuarioSesion {

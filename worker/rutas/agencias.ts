@@ -10,7 +10,7 @@ agencias.use('*', requiereSesion);
 
 agencias.get('/', async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT a.id, a.name, a.kind, a.address, a.phone, a.notes, a.lat, a.lng, a.maps_url, a.active,
+    `SELECT a.id, a.name, a.kind, a.brand, a.address, a.phone, a.notes, a.lat, a.lng, a.maps_url, a.active,
             (SELECT COUNT(*) FROM cars x WHERE x.agency_id = a.id AND x.deleted_at IS NULL AND x.transit_id IS NULL AND x.status != 'vendido') AS carros,
             (SELECT COUNT(*) FROM cars x WHERE x.agency_id = a.id AND x.deleted_at IS NULL AND x.transit_id IS NULL AND x.status = 'disponible') AS disponibles,
             (SELECT COUNT(*) FROM cars x WHERE x.agency_id = a.id AND x.deleted_at IS NULL AND x.transit_id IS NULL AND x.status = 'taller') AS en_taller,
@@ -36,7 +36,9 @@ function camposUbicacion(b: Record<string, unknown>) {
   }
   const maps = texto(b.maps_url, 1000);
   if (maps && !/^https:\/\//i.test(maps)) error(400, 'El enlace del mapa debe empezar con https://');
-  return { name, kind, lat, lng, maps_url: maps, address: texto(b.address, 300), phone: texto(b.phone, 40), notes: texto(b.notes, 1000) };
+  // La marca solo aplica a agencias (los talleres y las bodegas reciben de todas)
+  const brand = kind === 'agencia' ? texto(b.brand, 40) : null;
+  return { name, kind, brand, lat, lng, maps_url: maps, address: texto(b.address, 300), phone: texto(b.phone, 40), notes: texto(b.notes, 1000) };
 }
 
 /** Deja constancia en el registro de lo que se le hizo a un lugar. */
@@ -100,9 +102,9 @@ agencias.post('/', async (c) => {
   const id = nuevoId(8);
   await c.env.DB.batch([
     c.env.DB.prepare(
-      `INSERT INTO agencies (id, name, kind, address, phone, notes, lat, lng, maps_url, active, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
-    ).bind(id, f.name, f.kind, f.address, f.phone, f.notes, f.lat, f.lng, f.maps_url, ahora()),
+      `INSERT INTO agencies (id, name, kind, brand, address, phone, notes, lat, lng, maps_url, active, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+    ).bind(id, f.name, f.kind, f.brand, f.address, f.phone, f.notes, f.lat, f.lng, f.maps_url, ahora()),
     eventoLugar(c.env.DB, id, f.name, c.var.user.id, `Dio de alta ${CON_ARTICULO[f.kind]} ${f.name}${f.lat !== null ? ' y lo puso en el mapa' : ' (todavía sin ubicación en el mapa)'}.`),
   ]);
   return c.json({ id }, 201);
@@ -113,9 +115,9 @@ agencias.put('/:id', async (c) => {
   const id = c.req.param('id');
   const db = c.env.DB;
   const antes = await db
-    .prepare('SELECT id, name, kind, address, phone, notes, lat, lng, maps_url, active FROM agencies WHERE id = ?')
+    .prepare('SELECT id, name, kind, brand, address, phone, notes, lat, lng, maps_url, active FROM agencies WHERE id = ?')
     .bind(id)
-    .first<{ name: string; kind: string; address: string | null; phone: string | null; notes: string | null; lat: number | null; lng: number | null; maps_url: string | null; active: number }>();
+    .first<{ name: string; kind: string; brand: string | null; address: string | null; phone: string | null; notes: string | null; lat: number | null; lng: number | null; maps_url: string | null; active: number }>();
   if (!antes) error(404, 'No existe ese lugar');
   const b = await c.req.json<Record<string, unknown>>();
   const f = camposUbicacion(b);
@@ -127,6 +129,7 @@ agencias.put('/:id', async (c) => {
   const cambios: string[] = [];
   if (f.name !== antes.name) cambios.push(`nombre «${antes.name}» → «${f.name}»`);
   if (f.kind !== antes.kind) cambios.push(`tipo ${NOMBRE_TIPO[antes.kind]} → ${NOMBRE_TIPO[f.kind]}`);
+  if ((f.brand ?? null) !== (antes.brand ?? null)) cambios.push(`marca ${antes.brand ?? 'sin marca'} → ${f.brand ?? 'sin marca'}`);
   if ((f.address ?? null) !== antes.address) cambios.push('dirección');
   if ((f.phone ?? null) !== antes.phone) cambios.push('teléfono');
   if ((f.notes ?? null) !== antes.notes) cambios.push('notas');
@@ -137,8 +140,8 @@ agencias.put('/:id', async (c) => {
   if (!mensajes.length) return c.json({ ok: true, sinCambios: true });
   await db.batch([
     db
-      .prepare(`UPDATE agencies SET name = ?, kind = ?, address = ?, phone = ?, notes = ?, lat = ?, lng = ?, maps_url = ?, active = ? WHERE id = ?`)
-      .bind(f.name, f.kind, f.address, f.phone, f.notes, f.lat, f.lng, f.maps_url, activa, id),
+      .prepare(`UPDATE agencies SET name = ?, kind = ?, brand = ?, address = ?, phone = ?, notes = ?, lat = ?, lng = ?, maps_url = ?, active = ? WHERE id = ?`)
+      .bind(f.name, f.kind, f.brand, f.address, f.phone, f.notes, f.lat, f.lng, f.maps_url, activa, id),
     ...mensajes.map((m) => eventoLugar(db, id, f.name, c.var.user.id, m)),
   ]);
   return c.json({ ok: true });

@@ -29,6 +29,9 @@ import { comoApp, DEMO, ponerServidorDemo, rutaEquipo, SITIO_CLIENTES, WEB } fro
 import { AvisoActualizacion } from './componentes/Actualizacion';
 import { ProveedorApartado, useApartado } from './espacio';
 import { ProveedorSesion, useSesion } from './sesion';
+import { Recorrido } from './demo/Recorrido';
+import { iniciarPendientes } from './pendientes';
+import { GRUPO } from './grupo';
 
 const Escanear = lazy(() => import('./paginas/Escanear').then((m) => ({ default: m.Escanear })));
 const Etiqueta = lazy(() => import('./paginas/Etiqueta').then((m) => ({ default: m.Etiqueta })));
@@ -82,7 +85,7 @@ function SitioClientes() {
 
 function Aplicacion() {
   const { yo, cargando } = useSesion();
-  if (cargando) return <Cargando texto="Abriendo Trébol…" />;
+  if (cargando) return <Cargando texto={`Abriendo ${GRUPO.corto}…`} />;
 
   if (!yo) {
     return (
@@ -168,6 +171,8 @@ if (WEB && SITIO_CLIENTES) {
 }
 
 function montar() {
+  // Lo que se registró sin señal se envía solo al volver la conexión
+  if (!SITIO_CLIENTES) iniciarPendientes();
   raiz.render(
     <StrictMode>
       <Enrutador basename={basename}>
@@ -178,6 +183,7 @@ function montar() {
             <>
               <Aplicacion />
               <AvisoActualizacion />
+              {DEMO && <Recorrido />}
             </>
           )}
         </ProveedorSesion>

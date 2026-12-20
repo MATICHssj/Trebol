@@ -16,5 +16,12 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Fotos en R2 (recomendado al pasar de ~1,500 fotos: la base gratis llega a 500 MB). Para activarlo:
+  //   1) En Cloudflare, activa R2 (pide un método de pago aunque los primeros 10 GB sean gratis).
+  //   2) npx wrangler r2 bucket create trebol-fotos
+  //   3) Quita las barras de las 3 líneas de abajo y vuelve a publicar. Las fotos que ya estaban siguen en la base.
+  // "r2_buckets": [
+  //   { "binding": "FOTOS", "bucket_name": "trebol-fotos" }
+  // ],
   "observability": { "enabled": true }
 }

@@ -1,10 +1,10 @@
 import { Hono } from 'hono';
-import { motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, motivoNoLinea } from '../../shared/reglas';
+import { motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, motivoNoLinea, motivoNoMarca } from '../../shared/reglas';
 import { normalizar } from '../../shared/texto';
 import { CONDICIONES, ESTADOS_CARRO, type Carro, type Condicion, type EstadoCarro } from '../../shared/tipos';
 import { exigir, requiereSesion } from '../auth';
 import type { App } from '../tipos';
-import { ahora, hoyMexico, entero, error, fechaOpcional, fmtNumero, fmtPrecio, haceTexto, nuevoId, texto } from '../util';
+import { ahora, hoyMexico, entero, error, fechaOpcional, fmtNumero, fmtPrecio, haceTexto, momentoRegistrado, notaSinSenal, nuevoId, texto } from '../util';
 
 export const carros = new Hono<App>();
 export const fotosPublicas = new Hono<App>();
@@ -13,6 +13,7 @@ export const movimientos = new Hono<App>();
 export const altasBajas = new Hono<App>();
 
 const MAX_FOTO = 1_800_000; // bytes; D1 permite valores de hasta ~2 MB
+const claveR2 = (id: string) => `fotos/${id}`;
 const MAX_FOTOS_POR_CARRO = 12;
 const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -132,10 +133,20 @@ async function nombreAgencia(db: D1Database, id: string): Promise<string> {
   return a.name;
 }
 
-/** La agencia responsable de un carro debe ser una agencia o bodega activa. */
-async function agenciaResponsable(db: D1Database, id: string): Promise<string> {
-  const a = await db.prepare("SELECT name FROM agencies WHERE id = ? AND active = 1 AND kind IN ('agencia', 'bodega')").bind(id).first<{ name: string }>();
+/**
+ * La agencia responsable de un carro debe ser una agencia o bodega activa. Con `carro`, revisa también la marca:
+ * un auto nuevo solo puede ser de una agencia de su marca.
+ */
+async function agenciaResponsable(db: D1Database, id: string, carro?: { condition: string; brand: string | null }): Promise<string> {
+  const a = await db
+    .prepare("SELECT name, brand FROM agencies WHERE id = ? AND active = 1 AND kind IN ('agencia', 'bodega')")
+    .bind(id)
+    .first<{ name: string; brand: string | null }>();
   if (!a) error(400, 'La agencia responsable debe ser una agencia o bodega activa');
+  if (carro) {
+    const m = motivoNoMarca(carro, a);
+    if (m) error(400, m);
+  }
   return a.name;
 }
 
@@ -248,14 +259,19 @@ const ETIQUETAS: Record<string, string> = {
 // Fotos (lectura pública con identificador imposible de adivinar, para usar en <img>)
 
 fotosPublicas.get('/:id', async (c) => {
-  const f = await c.env.DB.prepare('SELECT mime, data FROM photos WHERE id = ?')
-    .bind(c.req.param('id'))
-    .first<{ mime: string; data: ArrayBuffer | number[] }>();
+  const id = c.req.param('id');
+  const f = await c.env.DB.prepare('SELECT mime, data, r2 FROM photos WHERE id = ?')
+    .bind(id)
+    .first<{ mime: string; data: ArrayBuffer | number[]; r2: number }>();
   if (!f) return c.text('No encontrada', 404);
+  const cabeceras = { 'Content-Type': f.mime, 'Cache-Control': 'public, max-age=31536000, immutable' };
+  if (f.r2) {
+    const archivo = await c.env.FOTOS?.get(claveR2(id));
+    if (!archivo) return c.text('No encontrada', 404);
+    return new Response(archivo.body, { headers: cabeceras });
+  }
   const bytes = f.data instanceof ArrayBuffer ? new Uint8Array(f.data) : new Uint8Array(f.data);
-  return new Response(bytes, {
-    headers: { 'Content-Type': f.mime, 'Cache-Control': 'public, max-age=31536000, immutable' },
-  });
+  return new Response(bytes, { headers: cabeceras });
 });
 
 // ---------------------------------------------------------------------------
@@ -385,7 +401,7 @@ carros.post('/', async (c) => {
   const lugar = await c.env.DB.prepare('SELECT kind FROM agencies WHERE id = ?').bind(agencyId).first<{ kind: string }>();
   const homeId = texto(b.home_agency_id, 40) ?? (lugar?.kind === 'agencia' || lugar?.kind === 'bodega' ? agencyId : c.var.user.agency_id);
   if (!homeId) error(400, 'Elige de qué agencia es el carro');
-  await agenciaResponsable(c.env.DB, homeId);
+  await agenciaResponsable(c.env.DB, homeId, campos);
 
   // Aviso de duplicados: mismo VIN o mismas placas ya en el inventario.
   if (campos.vin || campos.plates) {
@@ -483,8 +499,12 @@ carros.put('/:id', async (c) => {
 
   let homeId = antes.home_agency_id;
   const nuevaHome = texto(b.home_agency_id, 40);
+  // Si cambia la marca, el tipo o la agencia responsable, la agencia debe vender esa marca (autos nuevos)
+  if (homeId && (!nuevaHome || nuevaHome === antes.home_agency_id) && (campos.brand !== antes.brand || campos.condition !== antes.condition)) {
+    await agenciaResponsable(c.env.DB, homeId, campos);
+  }
   if (nuevaHome && nuevaHome !== antes.home_agency_id) {
-    const nombre = await agenciaResponsable(c.env.DB, nuevaHome);
+    const nombre = await agenciaResponsable(c.env.DB, nuevaHome, campos);
     homeId = nuevaHome;
     sentencias.push(
       evento(c.env.DB, id, c.var.user.id, 'traspaso', `Cambió la agencia responsable: ${antes.home_agency_name ?? '—'} → ${nombre}.`),
@@ -699,6 +719,23 @@ carros.post('/:id/salida', async (c) => {
     error(409, `La ubicación cambió mientras registrabas: ahora la app dice que está en ${carro.agency_name ?? 'otra agencia'}. Revisa antes de continuar.`);
   }
 
+  // Registrada sin señal: si mientras tanto el carro se movió (aunque haya vuelto al mismo lugar), no se guarda encima
+  const cuando = momentoRegistrado(b.cuando);
+  if (cuando) {
+    const despues = await c.env.DB.prepare(
+      `SELECT a.name AS destino, m.closed_at FROM movements m LEFT JOIN agencies a ON a.id = m.to_agency_id
+       WHERE m.car_id = ? AND (m.started_at > ? OR m.closed_at > ?) ORDER BY m.started_at DESC LIMIT 1`,
+    )
+      .bind(id, cuando, cuando)
+      .first<{ destino: string | null; closed_at: string | null }>();
+    if (despues) {
+      error(
+        409,
+        `Mientras no había señal, alguien más registró un traslado de este carro${despues.destino ? ` hacia ${despues.destino}` : ''}. Revisa dónde está antes de registrar la salida otra vez.`,
+      );
+    }
+  }
+
   const destino = texto(b.to_agency_id, 40);
   if (!destino) error(400, 'Elige a qué agencia va el carro');
   if (destino === carro.agency_id) error(400, 'El carro ya está en esa agencia');
@@ -722,14 +759,20 @@ carros.post('/:id/salida', async (c) => {
   }
 
   const notas = texto(b.notes, 500);
-  const destinoTipo = (await c.env.DB.prepare('SELECT kind FROM agencies WHERE id = ?').bind(destino).first<{ kind: string }>())?.kind;
+  const lugarDestino = await c.env.DB.prepare('SELECT kind, brand FROM agencies WHERE id = ?').bind(destino).first<{ kind: string; brand: string | null }>();
+  const destinoTipo = lugarDestino?.kind;
   const traspaso = b.traspaso === true && (destinoTipo === 'agencia' || destinoTipo === 'bodega') && destino !== carro.home_agency_id ? 1 : 0;
+  if (traspaso) {
+    const m = motivoNoMarca(carro, { name: nombreDestino, brand: lugarDestino?.brand });
+    if (m) error(400, m);
+  }
   const nuevoEstado = b.estado === undefined || b.estado === null || b.estado === '' ? null : estadoValido(b.estado);
   if (nuevoEstado && nuevoEstado !== carro.status && !c.var.user.permissions.includes('carros.editar') && nuevoEstado !== 'taller' && nuevoEstado !== 'disponible') {
     error(403, 'No tienes permiso para cambiar el estado del carro.');
   }
   const movId = nuevoId();
   const t = ahora();
+  const inicio = cuando ?? t;
   const desde = carro.agency_name ? `de ${carro.agency_name} ` : '';
   const cambioEstado =
     nuevoEstado && nuevoEstado !== carro.status
@@ -744,14 +787,14 @@ carros.post('/:id/salida', async (c) => {
       c.env.DB.prepare(
         `INSERT INTO movements (id, car_id, from_agency_id, to_agency_id, driver_id, driver_name, status, notes, started_by, started_at, transfer)
          VALUES (?, ?, ?, ?, ?, ?, 'transito', ?, ?, ?, ?)`,
-      ).bind(movId, id, carro.agency_id, destino, driverId, driverName, notas, c.var.user.id, t, traspaso),
+      ).bind(movId, id, carro.agency_id, destino, driverId, driverName, notas, c.var.user.id, inicio, traspaso),
       c.env.DB.prepare('UPDATE cars SET transit_id = ?, updated_at = ? WHERE id = ?').bind(movId, t, id),
       evento(
         c.env.DB,
         id,
         c.var.user.id,
         'salida',
-        `Registró la salida ${desde}hacia ${nombreDestino}${traspaso ? ' como traspaso (al llegar será de esa agencia)' : ''}. Lo lleva ${nombreChofer}.${notas ? ` Nota: ${notas}` : ''}`,
+        `Registró la salida ${desde}hacia ${nombreDestino}${traspaso ? ' como traspaso (al llegar será de esa agencia)' : ''}. Lo lleva ${nombreChofer}.${notas ? ` Nota: ${notas}` : ''}${notaSinSenal(cuando)}`,
       ),
       ...cambioEstado,
     ],
@@ -790,12 +833,15 @@ carros.post('/:id/llegada', async (c) => {
 
   const notas = texto(b.notes, 500);
   const momento = ahora();
+  // Confirmada sin señal: cuenta la hora en que se recibió (nunca antes de que saliera)
+  const cuando = momentoRegistrado(b.cuando);
+  const recibido = cuando && carro.t_started_at && cuando > carro.t_started_at ? cuando : momento;
   await lote(
     c.env.DB,
     [
       c.env.DB.prepare(
         "UPDATE movements SET status = 'entregado', closed_by = ?, closed_at = ?, close_notes = ? WHERE id = ?",
-      ).bind(c.var.user.id, momento, notas, carro.t_id),
+      ).bind(c.var.user.id, recibido, notas, carro.t_id),
       c.env.DB.prepare(
         'UPDATE cars SET agency_id = ?, transit_id = NULL, updated_at = ?, seen_at = ?, seen_by = ?, seen_agency_id = ? WHERE id = ? AND transit_id = ?',
       ).bind(carro.t_to_agency_id, momento, momento, c.var.user.id, carro.t_to_agency_id, id, carro.t_id),
@@ -804,7 +850,7 @@ carros.post('/:id/llegada', async (c) => {
         id,
         c.var.user.id,
         'llegada',
-        `Confirmó que llegó a ${carro.t_to_agency_name}. Lo trajo ${carro.t_driver_name ?? 'alguien'}.${notas ? ` Nota: ${notas}` : ''}`,
+        `Confirmó que llegó a ${carro.t_to_agency_name}. Lo trajo ${carro.t_driver_name ?? 'alguien'}.${notas ? ` Nota: ${notas}` : ''}${notaSinSenal(cuando)}`,
       ),
       ...(carro.t_transfer
         ? [
@@ -1070,22 +1116,32 @@ carros.post('/:id/fotos', async (c) => {
 
   const fotoId = nuevoId(24);
   const t = ahora();
+  // Con R2 la foto va como archivo y la base solo guarda el registro; sin R2, la foto va dentro de la base
+  const enR2 = !!c.env.FOTOS;
+  if (c.env.FOTOS) await c.env.FOTOS.put(claveR2(fotoId), datos, { httpMetadata: { contentType: mime } });
   const sentencias = [
-    c.env.DB.prepare('INSERT INTO photos (id, car_id, mime, data, size, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(
+    c.env.DB.prepare('INSERT INTO photos (id, car_id, mime, data, size, created_by, created_at, r2) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(
       fotoId,
       id,
       mime,
-      datos,
+      enR2 ? new ArrayBuffer(0) : datos,
       datos.byteLength,
       u.id,
       t,
+      enR2 ? 1 : 0,
     ),
     c.env.DB.prepare('UPDATE cars SET updated_at = ? WHERE id = ?').bind(t, id),
   ];
   if (!carro.cover_photo_id) {
     sentencias.push(c.env.DB.prepare('UPDATE cars SET cover_photo_id = ? WHERE id = ?').bind(fotoId, id));
   }
-  await c.env.DB.batch(sentencias);
+  try {
+    await c.env.DB.batch(sentencias);
+  } catch (e) {
+    // Si no quedó el registro, no se deja el archivo suelto
+    if (enR2) await c.env.FOTOS?.delete(claveR2(fotoId)).catch(() => {});
+    throw e;
+  }
   return c.json({ id: fotoId }, 201);
 });
 
@@ -1108,6 +1164,7 @@ carros.delete('/:id/fotos/:foto', async (c) => {
   const id = c.req.param('id');
   const foto = c.req.param('foto');
   exigirLinea(c, (await buscarCarro(c.env.DB, id)).condition, 'cambiar fotos de');
+  const fila = await c.env.DB.prepare('SELECT r2 FROM photos WHERE id = ? AND car_id = ?').bind(foto, id).first<{ r2: number }>();
   await c.env.DB.batch([
     c.env.DB.prepare('DELETE FROM photos WHERE id = ? AND car_id = ?').bind(foto, id),
     c.env.DB.prepare(
@@ -1115,5 +1172,6 @@ carros.delete('/:id/fotos/:foto', async (c) => {
         WHERE id = ? AND cover_photo_id = ?`,
     ).bind(id, ahora(), id, foto),
   ]);
+  if (fila?.r2) await c.env.FOTOS?.delete(claveR2(foto)).catch(() => {});
   return c.json({ ok: true });
 });

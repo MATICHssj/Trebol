@@ -26,10 +26,11 @@ import {
   MessageCircle,
   Copy,
   ListChecks,
+  CloudOff,
 } from 'lucide-react';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { HORAS_DEMORA, motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, type DatosTraslado } from '../../shared/reglas';
+import { HORAS_DEMORA, motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, motivoNoMarca, type DatosTraslado } from '../../shared/reglas';
 import { ESTADOS_CARRO, type CarroDetalle as TCarro, type EstadoCarro, type Reporte } from '../../shared/tipos';
 import { api, ErrorApi, urlFoto } from '../api';
 import { Campo, Cargando, EnlaceLugar, EnlacePersona, Encabezado, FotoCarro, InsigniaCondicion, InsigniaDias, InsigniaEstado, MensajeError, Modal, useConfirmar } from '../componentes/ui';
@@ -40,6 +41,7 @@ import { useSesion } from '../sesion';
 import { fecha, hace, horasDesde, numero, precio, reducirImagen, tituloCarro, useDatos } from '../util';
 import { enlaceAuto, FICHA_EN_ENLACE, fichaDesdeCarro } from '../publico/enlaces';
 import { DEMO } from '../modo';
+import { enviarOGuardar, usePendientes } from '../pendientes';
 
 const ICONO_EVENTO: Record<string, ReactNode> = {
   creado: <CarFront className="size-3.5" />,
@@ -253,6 +255,7 @@ export function CarroDetalle() {
         boton="Sí, ya llegó"
         ruta={`/carros/${c.id}/llegada`}
         cuerpo={{ movimiento: c.transito?.id }}
+        guardarSinSenal={{ titulo: `Llegada del ${tituloCarro(c)} a ${c.transito?.to_agency_name ?? 'su destino'}`, carro_id: c.id }}
         conNota
       />
       <ModalConfirmar
@@ -293,6 +296,16 @@ function TarjetaUbicacion({ carro: c, abrir }: { carro: TCarro; abrir: (m: Modal
   const { yo, puede } = useSesion();
   const t = c.transito;
   const dt = datosTraslado(c);
+  // Lo registrado sin señal para este carro: mientras no se envíe, no se registra otro movimiento encima
+  const guardados = usePendientes().cola.filter((p) => p.carro_id === c.id);
+  const espera = guardados.length > 0 && (
+    <div className="flex items-start gap-2 border-t border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+      <CloudOff className="mt-0.5 size-4 shrink-0 text-amber-700" />
+      <p>
+        <b>{guardados.map((g) => g.titulo).join(' · ')}</b>: guardado en este teléfono sin señal. Se enviará solo cuando vuelva la señal, y entonces se verá aquí.
+      </p>
+    </div>
+  );
   if (t && dt && yo) {
     const tarde = horasDesde(t.started_at) > HORAS_DEMORA;
     const noConfirmar = motivoNoConfirmar(yo, dt);
@@ -351,7 +364,8 @@ function TarjetaUbicacion({ carro: c, abrir }: { carro: TCarro; abrir: (m: Modal
             </p>
           )}
         </div>
-        {puede('carros.mover') && (
+        {espera}
+        {!espera && puede('carros.mover') && (
           <div className="space-y-2 border-t border-violet-200 bg-white/60 p-3">
             <div className="flex gap-2">
               {!noConfirmar && (
@@ -399,7 +413,8 @@ function TarjetaUbicacion({ carro: c, abrir }: { carro: TCarro; abrir: (m: Modal
           <BotonesLlegar lugar={{ lat: c.agency_lat, lng: c.agency_lng }} chico />
         </div>
       )}
-      {puede('carros.mover') && (
+      {espera}
+      {!espera && puede('carros.mover') && (
         <div className={`border-t bg-white/60 p-3 ${taller ? 'border-orange-200' : 'border-trebol-200'}`}>
           <button className="btn-azul w-full" onClick={() => abrir('salida')}>
             <Truck className="size-4" /> Registrar salida a otro lugar
@@ -933,7 +948,10 @@ function ModalSalida({ carro, abierto, cerrar, hecho, refrescar }: { carro: TCar
       : carro.agency_kind === 'taller' && lugarDestino && lugarDestino.kind !== 'taller' && carro.status === 'taller'
         ? 'disponible'
         : null;
-  const puedeTraspaso = !!lugarDestino && (lugarDestino.kind === 'agencia' || lugarDestino.kind === 'bodega') && lugarDestino.id !== carro.home_agency_id;
+  const traspasable = !!lugarDestino && (lugarDestino.kind === 'agencia' || lugarDestino.kind === 'bodega') && lugarDestino.id !== carro.home_agency_id;
+  // Un nuevo solo puede ser de una agencia de su marca: a otra marca va de visita, sin traspaso
+  const noMarca = traspasable && lugarDestino ? motivoNoMarca(carro, lugarDestino) : null;
+  const puedeTraspaso = traspasable && !noMarca;
   const [chofer, setChofer] = useState<string>('yo');
   const [otro, setOtro] = useState('');
   const [notas, setNotas] = useState('');
@@ -945,8 +963,10 @@ function ModalSalida({ carro, abierto, cerrar, hecho, refrescar }: { carro: TCar
     setEnviando(true);
     setError(null);
     try {
-      await api(`/carros/${carro.id}/salida`, {
-        body: {
+      // Sin señal se guarda en el teléfono y se envía sola al volver la conexión
+      await enviarOGuardar(
+        `/carros/${carro.id}/salida`,
+        {
           to_agency_id: destino,
           desde: carro.agency_id,
           driver_id: chofer === 'yo' ? yo?.id : chofer === 'otro' ? null : chofer,
@@ -955,7 +975,8 @@ function ModalSalida({ carro, abierto, cerrar, hecho, refrescar }: { carro: TCar
           estado: estadoSugerido && cambiarEstado ? estadoSugerido : null,
           traspaso: puedeTraspaso && traspaso,
         },
-      });
+        { titulo: `Salida del ${tituloCarro(carro)} a ${lugarDestino?.name ?? 'otro lugar'}`, carro_id: carro.id },
+      );
       setDestino('');
       setNotas('');
       hecho();
@@ -985,6 +1006,12 @@ function ModalSalida({ carro, abierto, cerrar, hecho, refrescar }: { carro: TCar
             <OpcionesUbicacion lista={agencias} excluir={carro.agency_id} />
           </select>
         </Campo>
+        {noMarca && (
+          <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600 ring-1 ring-slate-200">
+            <b className="text-slate-900">Va de visita, sin traspaso.</b> {lugarDestino?.name} vende {lugarDestino?.brand}: un {carro.brand} nuevo sigue siendo de{' '}
+            {carro.home_agency_name ?? 'su agencia'}.
+          </p>
+        )}
         {puedeTraspaso && (
           <label className="flex items-start gap-3 rounded-xl bg-violet-50 p-3 text-sm text-slate-800 ring-1 ring-violet-200">
             <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-violet-700" checked={traspaso} onChange={(e) => setTraspaso(e.target.checked)} />
@@ -1055,7 +1082,12 @@ function ModalAviso({ carro, abierto, cerrar, hecho }: { carro: TCarro; abierto:
     setEnviando(true);
     setError(null);
     try {
-      await api(`/carros/${carro.id}/reportes`, { body: { agency_id: agencia === 'no-esta' ? null : agencia, notes: notas } });
+      const lugar = agencias.find((a) => a.id === agencia)?.name;
+      await enviarOGuardar(
+        `/carros/${carro.id}/reportes`,
+        { agency_id: agencia === 'no-esta' ? null : agencia, notes: notas },
+        { titulo: `Aviso: el ${tituloCarro(carro)} ${lugar ? `está en ${lugar}` : 'no está donde dice la app'}`, carro_id: carro.id },
+      );
       setAgencia('');
       setNotas('');
       hecho();
@@ -1114,6 +1146,8 @@ function ModalConfirmar(props: {
   conNota?: boolean;
   /** Pide un motivo obligatorio (se manda como `motivo`) */
   conMotivo?: string;
+  /** Si no hay señal, se guarda en el teléfono y se envía después */
+  guardarSinSenal?: { titulo: string; carro_id: string };
 }) {
   const [enviando, setEnviando] = useState(false);
   const [nota, setNota] = useState('');
@@ -1127,10 +1161,9 @@ function ModalConfirmar(props: {
         setEnviando(false);
         return;
       }
-      await api(props.ruta, {
-        method: props.metodo ?? 'POST',
-        body: { ...props.cuerpo, ...(props.conMotivo ? { motivo: nota } : props.conNota ? { notes: nota } : {}) },
-      });
+      const cuerpo = { ...props.cuerpo, ...(props.conMotivo ? { motivo: nota } : props.conNota ? { notes: nota } : {}) };
+      if (props.guardarSinSenal && (props.metodo ?? 'POST') === 'POST') await enviarOGuardar(props.ruta, cuerpo, props.guardarSinSenal);
+      else await api(props.ruta, { method: props.metodo ?? 'POST', body: cuerpo });
       setNota('');
       props.hecho();
     } catch (e) {

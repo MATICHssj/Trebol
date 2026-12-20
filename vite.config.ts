@@ -7,12 +7,72 @@ import path from 'node:path';
 import { defineConfig, type Plugin, type UserConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+// Grupo de agencias (src/grupo.ts): sin valor es Grupo Trébol; VITE_GRUPO=dalton es la demostración para Grupo Dalton.
+const DALTON = process.env.VITE_GRUPO === 'dalton';
+
+// Colores de cada grupo. El código usa los de Trébol (clases de Tailwind y colores dentro de las ilustraciones); al compilar
+// para otro grupo se cambian aquí por los suyos, en todos los archivos de src/ a la vez.
+const PALETA_DALTON: Record<string, string> = {
+  // azul de agencia → azul marino
+  '#eef5ff': '#eef3f9', '#d9e8ff': '#dbe5f1', '#b5d2ff': '#b8cbe2', '#84b4fb': '#8aa6c9', '#2f74e0': '#3a6299',
+  '#1f5fc8': '#2c5287', '#174ea6': '#234473', '#12408a': '#1a355b', '#0d3068': '#132a4a', '#0a2250': '#0c1c34',
+  '#e8f1ff': '#e9eef6',
+  // dorado → rojo coral
+  '#fbf1d9': '#fde7e4', '#ecc76b': '#f3a195', '#e0b04a': '#ea7666', '#c9952e': '#d4513f', '#8a6316': '#9a2f22',
+};
+
+function paletaGrupo(): Plugin {
+  const buscar = new RegExp(Object.keys(PALETA_DALTON).join('|'), 'gi');
+  return {
+    name: 'paleta-grupo',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!DALTON || !/\/src\/.*\.(tsx?|css)$/.test(id.split('?')[0])) return null;
+      return { code: code.replace(buscar, (h) => PALETA_DALTON[h.toLowerCase()] ?? h), map: null };
+    },
+  };
+}
+
+// Ícono de la pestaña de la demo de Dalton: estrella genérica de cuatro puntas (no es el logo del grupo)
+const ESTRELLA = 'M0 -34 L8 -8 L34 0 L8 8 L0 34 L-8 8 L-34 0 L-8 -8 Z';
+const FAVICON_DALTON = `data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="#1a355b"/><g transform="translate(50 50)" fill="#fff"><path d="${ESTRELLA}"/><path d="${ESTRELLA}" transform="rotate(45) scale(.6)" opacity=".55"/></g></svg>`,
+)}`;
+
+/** Demostración de Grupo Dalton: título, ícono y fuera de buscadores (es una propuesta con datos de ejemplo). */
+function htmlDalton(): Plugin {
+  return {
+    name: 'html-dalton',
+    transformIndexHtml: (html) =>
+      html
+        .replace(/\s*<meta\s+name="claude:search"[\s\S]*?\/>/, '')
+        .replace(/<link rel="icon"[^>]*>/, `<link rel="icon" type="image/svg+xml" href="${FAVICON_DALTON}" />`)
+        .replace(/\s*<link rel="apple-touch-icon"[^>]*>/, '')
+        .replace(/<meta name="theme-color" content="[^"]*"/, '<meta name="theme-color" content="#1a355b"')
+        .replace(/<title>[\s\S]*?<\/title>/, '<title>Grupo Dalton · Inventario (demostración)</title>')
+        .replace(
+          /<meta name="description" content="[^"]*"\s*\/>/,
+          '<meta name="description" content="Propuesta de demostración con datos de ejemplo: dónde está cada auto de las agencias y quién lo movió. No es un sitio oficial de Grupo Dalton." />',
+        )
+        .replace('</head>', '    <meta name="robots" content="noindex, nofollow" />\n  </head>'),
+  };
+}
+
 // `vite build --mode demo`: versión de demostración (artefacto). El servidor y la base de datos
 // corren dentro del navegador; sin Cloudflare ni service worker, con rutas relativas.
+// Con UN_ARCHIVO=1 todo (código, estilos, letras e imágenes) queda dentro de un solo index.html (scripts/un-archivo.mjs lo junta).
+const UN_ARCHIVO = process.env.UN_ARCHIVO === '1';
 const demo: UserConfig = {
   base: './',
-  plugins: [react(), tailwindcss()],
-  build: { outDir: 'dist-demo', emptyOutDir: true, chunkSizeWarningLimit: 4000 },
+  plugins: [paletaGrupo(), react(), tailwindcss(), ...(DALTON ? [htmlDalton()] : [])],
+  build: {
+    outDir: DALTON ? 'dist-dalton' : 'dist-demo',
+    emptyOutDir: true,
+    chunkSizeWarningLimit: 6000,
+    ...(UN_ARCHIVO
+      ? { assetsInlineLimit: 50_000_000, cssCodeSplit: false, copyPublicDir: false, rollupOptions: { output: { inlineDynamicImports: true } } }
+      : {}),
+  },
 };
 
 // `VITE_WEB=1 vite build --mode demo`: versión web beta publicada. Es la misma demo (datos de ejemplo en el

@@ -13,4 +13,6 @@ interface ImportMetaEnv {
   /** Ruta base de cada sitio en la versión web */
   readonly VITE_BASE_CLIENTES?: string;
   readonly VITE_BASE_EQUIPO?: string;
+  /** Grupo de agencias: sin valor (Grupo Trébol) o 'dalton' (demostración para Grupo Dalton) */
+  readonly VITE_GRUPO?: string;
 }

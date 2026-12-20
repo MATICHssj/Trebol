@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { HORAS_DEMORA, motivoNoConfirmar } from '../../shared/reglas';
 import type { Carro, Condicion, Conteo, Evento } from '../../shared/tipos';
 import { api } from '../api';
-import { HojasTrebol } from '../componentes/Marca';
+import { Emblema } from '../componentes/Marca';
 import { FotoCarro, InsigniaCondicion, InsigniaEstado, Cargando, MensajeError, Vacio } from '../componentes/ui';
 import { useAgencias } from '../datos';
 import { useApartado } from '../espacio';
@@ -57,7 +57,7 @@ function Selector() {
             >
               {a.id === 'general' ? (
                 <svg viewBox="-40 -40 80 80" className="size-4" aria-hidden>
-                  <HojasTrebol />
+                  <Emblema />
                 </svg>
               ) : null}
               {a.name}
@@ -173,7 +173,7 @@ function ApartadoAgencia({ id, tipo }: { id: string; tipo: '' | Condicion }) {
       {/* Encabezado de la agencia */}
       <section className="relative overflow-hidden rounded-3xl bg-marca-800 p-5 text-white">
         <svg viewBox="-50 -50 100 100" className="pointer-events-none absolute -top-10 -right-10 size-52 opacity-10" aria-hidden>
-          <HojasTrebol color="#fff" />
+          <Emblema color="#fff" />
         </svg>
         <div className="relative">
           <p className="text-xs font-semibold tracking-wide text-white/70 uppercase">{a.kind === 'bodega' ? 'Bodega' : 'Agencia'}</p>

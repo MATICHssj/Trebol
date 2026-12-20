@@ -27,13 +27,14 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { enlaceComoLlegar, enlaceWaze } from '../../shared/mapas';
 import type { CarroPublico, Promocion } from '../../shared/tipos';
 import { api, urlFoto } from '../api';
-import { HojasTrebol, IconoTrebol } from '../componentes/Marca';
+import { Emblema, IconoGrupo } from '../componentes/Marca';
 import { Cargando, MensajeError } from '../componentes/ui';
 import { DEMO, rutaClientes, rutaEquipo, SITIO_CLIENTES, WEB } from '../modo';
 import { useSesion } from '../sesion';
 import { colorHex, numero, precio, useDatos } from '../util';
 import { AutoIlustrado, CARROCERIAS, carroceria, esOscuro, SiluetaCarroceria, type Carroceria } from './autos';
 import { enlaceAuto, FICHA_EN_ENLACE, fichaDelEnlace } from './enlaces';
+import { GRUPO } from '../grupo';
 
 /** Enlace público (para compartir o para un QR): va al catálogo de Trébol Agencias. La demo como artefacto no tiene dirección propia. */
 export { enlacePublico } from './enlaces';
@@ -81,10 +82,12 @@ function useIrA() {
 function Marca({ claro = true }: { claro?: boolean }) {
   return (
     <span className="flex items-center gap-2.5">
-      <IconoTrebol className="size-9" fondo={claro ? '#ffffff' : '#0b1220'} hojas="#22a052" />
+      <IconoGrupo className="size-9" fondo={claro ? '#ffffff' : '#0b1220'} hojas="#22a052" />
       <span className="leading-none">
-        <span className={`block font-auto text-[17px] font-extrabold tracking-tight ${claro ? 'text-white' : 'text-slate-950'}`}>Trébol Agencias</span>
-        <span className={`block text-[11px] font-semibold tracking-wide ${claro ? 'text-white/60' : 'text-slate-500'}`}>GRUPO TRÉBOL</span>
+        <span className={`block font-auto text-[17px] font-extrabold tracking-tight ${claro ? 'text-white' : 'text-slate-950'}`}>{GRUPO.clientes}</span>
+        <span className={`block text-[11px] font-semibold tracking-wide ${claro ? 'text-white/60' : 'text-slate-500'}`}>
+          {(GRUPO.clientes === GRUPO.nombre ? GRUPO.lemaClientes : GRUPO.nombre).toUpperCase()}
+        </span>
       </span>
     </span>
   );
@@ -113,7 +116,7 @@ function MarcoPublico({ children }: { children: ReactNode }) {
               <>
                 {' · '}
                 <a href={rutaClientes('/')} target="_blank" rel="noopener" className="font-semibold underline-offset-2 hover:underline">
-                  Abrir Trébol Agencias
+                  Abrir {GRUPO.clientes}
                 </a>
               </>
             )}
@@ -125,12 +128,12 @@ function MarcoPublico({ children }: { children: ReactNode }) {
       )}
       {DEMO && (
         <p className="bg-oro-400 px-4 py-1 text-center text-[12px] font-semibold text-slate-950">
-          {WEB ? 'Versión beta: autos, precios y promociones de ejemplo.' : 'Demostración: autos, precios y promociones de ejemplo.'}
+          {GRUPO.avisoDemo ?? (WEB ? 'Versión beta: autos, precios y promociones de ejemplo.' : 'Demostración: autos, precios y promociones de ejemplo.')}
         </p>
       )}
       <header className="pt-seguro sticky top-0 z-40 border-b border-white/10 bg-noche/90 text-white backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 md:px-8">
-          <Link to={INICIO} aria-label="Trébol Agencias, inicio">
+          <Link to={INICIO} aria-label={`${GRUPO.clientes}, inicio`}>
             <Marca />
           </Link>
           <nav className="hidden items-center gap-1 text-sm font-semibold md:flex" aria-label="Secciones">
@@ -165,7 +168,7 @@ function Pie() {
         <div>
           <Marca />
           <p className="mt-4 max-w-sm text-sm text-white/65">
-            Autos nuevos y seminuevos en las agencias de Grupo Trébol. Precio claro, el auto donde lo ves y quién te atiende en cada agencia.
+            Autos nuevos y seminuevos en las agencias de {GRUPO.nombre}. Precio claro, el auto donde lo ves y quién te atiende en cada agencia.
           </p>
         </div>
         <div>
@@ -202,7 +205,7 @@ function Pie() {
           <p>Precios en pesos mexicanos, sujetos a cambio sin previo aviso. Pregunta por la referencia del auto en la agencia.</p>
           {SITIO_CLIENTES ? (
             <a href={rutaEquipo('/')} className="font-semibold text-white/70 hover:text-white hover:underline">
-              ¿Trabajas en Grupo Trébol? App del equipo
+              ¿Trabajas en {GRUPO.nombre}? App del equipo
             </a>
           ) : (
             <Link to="/entrar" className="font-semibold text-white/70 hover:text-white hover:underline">
@@ -406,7 +409,7 @@ export function Catalogo() {
       <section className="relative overflow-hidden bg-noche text-white">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_70%_60%,rgba(34,160,82,0.28),transparent_55%),radial-gradient(ellipse_at_10%_0%,rgba(47,116,224,0.35),transparent_50%)]" />
         <svg viewBox="-50 -50 100 100" className="pointer-events-none absolute -top-24 -left-24 size-96 opacity-[0.05]" aria-hidden>
-          <HojasTrebol color="#fff" />
+          <Emblema color="#fff" />
         </svg>
         <div className="relative mx-auto grid max-w-7xl items-center gap-8 px-4 pt-10 pb-14 md:grid-cols-[1.05fr_1fr] md:px-8 md:pt-16 md:pb-20">
           <div>
@@ -416,7 +419,7 @@ export function Catalogo() {
             <h1 className="mt-4 text-[40px] leading-[1.02] font-extrabold tracking-tight md:text-6xl">
               Tu próximo auto
               <br />
-              <span className="bg-gradient-to-r from-trebol-300 to-oro-300 bg-clip-text text-transparent">te espera en Trébol.</span>
+              <span className="bg-gradient-to-r from-trebol-300 to-oro-300 bg-clip-text text-transparent">te espera en {GRUPO.corto}.</span>
             </h1>
             <p className="mt-4 max-w-lg text-lg text-white/70">
               Precios claros, ofertas reales del mes y el auto esperándote en la agencia que te queda más cerca.
@@ -427,7 +430,7 @@ export function Catalogo() {
                 <input
                   type="search"
                   className="h-12 w-full rounded-xl pr-3 pl-10 text-base text-slate-900 outline-none placeholder:text-slate-400"
-                  placeholder="¿Qué auto buscas? Onix, Tracker, pickup…"
+                  placeholder={`¿Qué auto buscas? ${GRUPO.ejemploBusqueda}`}
                   value={texto}
                   onChange={(e) => setTexto(e.target.value)}
                   aria-label="Buscar autos"
@@ -506,7 +509,7 @@ export function Catalogo() {
             {(promos ?? []).map((p) => (
               <article key={p.id} className="relative flex w-[82%] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-br from-trebol-500 to-trebol-800 p-6 sm:w-80">
                 <svg viewBox="-50 -50 100 100" className="pointer-events-none absolute -right-10 -bottom-12 size-48 opacity-15" aria-hidden>
-                  <HojasTrebol color="#fff" />
+                  <Emblema color="#fff" />
                 </svg>
                 <div className="relative">
                   <p className="inline-flex items-center gap-1.5 text-xs font-bold tracking-widest text-white/80 uppercase">
@@ -676,7 +679,7 @@ export function Catalogo() {
       <section className="mx-auto max-w-7xl px-4 pb-16 md:px-8">
         <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-r from-marca-800 to-marca-950 p-8 text-white md:p-12">
           <svg viewBox="-50 -50 100 100" className="pointer-events-none absolute -right-16 -bottom-20 size-80 opacity-10" aria-hidden>
-            <HojasTrebol color="#fff" />
+            <Emblema color="#fff" />
           </svg>
           <div className="relative max-w-xl">
             <Handshake className="size-10 text-oro-300" />
@@ -829,7 +832,7 @@ export function FichaPublica() {
     { icono: <Car className="size-5" />, k: 'Tipo', v: CARROCERIAS.find((x) => x.valor === forma)?.nombre },
     { icono: <Sparkles className="size-5" />, k: 'Condición', v: c.condition === 'nuevo' ? 'Nuevo' : 'Seminuevo' },
   ].filter((x) => x.v);
-  const mensaje = `Hola, me interesa el ${c.brand} ${c.model} ${c.year ?? ''}${c.stock_number ? ` (referencia ${c.stock_number})` : ''} que vi en Trébol Agencias.`;
+  const mensaje = `Hola, me interesa el ${c.brand} ${c.model} ${c.year ?? ''}${c.stock_number ? ` (referencia ${c.stock_number})` : ''} que vi en ${GRUPO.clientes}.`;
 
   async function compartir() {
     const url = enlaceAuto(c.id, c);
@@ -970,7 +973,7 @@ export function FichaPublica() {
 
             {SITIO_CLIENTES ? (
               <a href={rutaEquipo(`/carros/${c.id}`)} className="block text-center text-xs text-slate-500 hover:underline">
-                ¿Trabajas en Grupo Trébol? Ver la ficha interna en la app del equipo
+                ¿Trabajas en {GRUPO.nombre}? Ver la ficha interna en la app del equipo
               </a>
             ) : yo ? (
               <Link to={`/carros/${c.id}`} className="block text-center text-sm font-semibold text-marca-700 hover:underline">

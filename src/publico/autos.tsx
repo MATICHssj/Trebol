@@ -18,6 +18,11 @@ const MODELOS: Record<string, Carroceria> = {
   sportage: 'suv', seltos: 'suv', 'cx-5': 'suv', 'cx-30': 'suv', 'cx-3': 'suv',
   silverado: 'pickup', 's10': 'pickup', 's10 max': 'pickup', montana: 'pickup', colorado: 'pickup', cheyenne: 'pickup', tornado: 'pickup',
   hilux: 'pickup', frontier: 'pickup', np300: 'pickup', ranger: 'pickup', 'l200': 'pickup',
+  'corolla cross': 'suv', raize: 'suv', 'br-v': 'suv', 'zr-v': 'suv', pilot: 'suv', highlander: 'suv', sequoia: 'suv', 'bz4x': 'suv',
+  creta: 'suv', 'santa fe': 'suv', kona: 'suv', venue: 'suv', palisade: 'suv', sonet: 'suv', sorento: 'suv', telluride: 'suv',
+  avanza: 'suv', sienna: 'suv', odyssey: 'suv', carnival: 'suv', tiggo: 'suv', song: 'suv', yuan: 'suv', tang: 'suv',
+  tacoma: 'pickup', tundra: 'pickup', shark: 'pickup', 'yaris sedán': 'sedan', 'yaris sedan': 'sedan',
+  'grand i10': 'hatchback', fit: 'hatchback', soul: 'hatchback', dolphin: 'hatchback',
   beat: 'hatchback', spark: 'hatchback', march: 'hatchback', polo: 'hatchback', 'gol': 'hatchback', yaris: 'hatchback', swift: 'hatchback',
 };
 

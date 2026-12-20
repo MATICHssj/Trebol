@@ -56,6 +56,8 @@ Cuando varias personas registran cosas del mismo carro, la app no adivina ni dej
 | Cancelar un traslado | Solo quien lo registró, quien lo lleva o un administrador. |
 | Alguien ve el carro en otro lugar del que dice la app | No cambia la ubicación: crea un **aviso** visible para todos hasta que alguien con permiso lo confirma o lo descarta. |
 | Dar de alta un carro con un VIN o placas que ya existen | Se rechaza para evitar duplicados. |
+| Un auto **nuevo** va a una agencia de otra marca (un Toyota a una Kia) | Puede ir de visita (exhibición, prueba de manejo), pero **no se traspasa**: sigue siendo de su agencia de marca. Los seminuevos se traspasan libres. La marca de cada agencia se pone en su ficha. |
+| Se registra una salida, llegada o aviso **sin señal** (patio, taller) | Se guarda en el teléfono y se envía sola, en orden, al volver la señal, con la hora real en que se registró. Si mientras tanto alguien más movió ese carro, el servidor lo rechaza con su explicación y la app lo muestra: **nunca se guarda encima**. |
 
 Todo queda en el historial del carro y en la bitácora.
 
@@ -66,7 +68,8 @@ Todo queda en el historial del carro y en la bitácora.
 | Interfaz | React + Vite + Tailwind, PWA (`src/`) |
 | Mapas | Leaflet con OpenStreetMap; búsqueda de direcciones con Nominatim. En la demo, mapa base propio de alcaldías y municipios (CONABIO/INEGI, `scripts/mapa-base.mjs`) |
 | API | Cloudflare Worker con Hono (`worker/`) |
-| Base de datos | Cloudflare D1, que es SQLite (`migrations/`); las fotos también se guardan ahí |
+| Base de datos | Cloudflare D1, que es SQLite (`migrations/`) |
+| Fotos | Se reducen en el celular (1280 px, ~300 KB) y van a D1, que en el plan gratis guarda unas 1,700. Con R2 activado (`wrangler.jsonc`) van a R2: 10 GB gratis, unas 35,000 |
 | Tipos compartidos | `shared/` (permisos, tipos, normalización de texto) |
 | APK Android | Capacitor (`android/`), carga la versión publicada |
 
@@ -86,6 +89,16 @@ La primera cuenta que se registra en una base vacía queda como administrador.
 ## Demostración (artefacto)
 
 `npm run build:demo` genera en `dist-demo/` una versión que no necesita servidor: la misma API (`worker/`) corre dentro del navegador sobre SQLite (sql.js), con los datos de ejemplo de `shared/demo.ts`. Los cambios se guardan solo en ese navegador y se pueden reiniciar. Tiene acceso rápido por persona para probar los permisos.
+
+### Demostración para Grupo Dalton (propuesta)
+
+El mismo código sirve para otro grupo de agencias: `VITE_GRUPO=dalton` cambia nombre, colores, emblema, mapa (zona metropolitana de Guadalajara) y datos de ejemplo (`shared/demo-dalton.ts`: agencias Toyota, Honda, Hyundai y Kia, lotes de seminuevos, patio y talleres; personas ficticias). Trae un **recorrido guiado** de 13 pasos para presentarla («Ver el recorrido guiado» al entrar, o «Recorrido guiado» en la barra de la demo) y el botón «Simular sin señal».
+
+```bash
+npm run demo:dalton     # entregables/grupo-dalton-demo.html: un solo archivo, se abre con doble clic, sin internet
+```
+
+Es una **propuesta con datos de ejemplo**, no un sitio oficial del grupo: lo dice en la entrada y en el catálogo, no usa logotipos del grupo y no se publica (no aparece en el workflow de GitHub Pages; `noindex`). Antes de usar nombres, logotipos o datos reales hace falta la autorización del grupo.
 
 ## Versión web beta (GitHub Pages)
 
@@ -111,6 +124,8 @@ npx wrangler d1 create trebol           # copia el database_id a wrangler.jsonc
 npm run db:migrate:remote
 npm run deploy
 ```
+
+Fotos en R2 (cuando pasen de ~1,500 fotos): activa R2 en Cloudflare (pide método de pago aunque los primeros 10 GB sean gratis), `npx wrangler r2 bucket create trebol-fotos`, quita el comentario de `r2_buckets` en `wrangler.jsonc` y vuelve a publicar. Las fotos que ya estaban siguen funcionando desde la base.
 
 Para cargar los datos de ejemplo en la base publicada: `npx wrangler d1 execute trebol --remote --file=seed/demo.sql` (**borra todo lo que haya**).
 

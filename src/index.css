@@ -126,6 +126,13 @@ body {
   height: 22px;
   transform: rotate(45deg);
 }
+.pin-siglas {
+  transform: rotate(45deg);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
 .pin-taller .pin-cabeza {
   background: #ea580c;
 }

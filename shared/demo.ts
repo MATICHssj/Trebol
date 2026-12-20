@@ -20,7 +20,11 @@ export const AGENCIAS_DEMO = [
 ] as const;
 
 type ClaveAgencia = (typeof AGENCIAS_DEMO)[number]['clave'];
-const AG = Object.fromEntries(AGENCIAS_DEMO.map((a) => [a.clave, a])) as Record<ClaveAgencia, (typeof AGENCIAS_DEMO)[number]>;
+/** Índice por clave. Marcado como puro para que el build quite los datos de un grupo que no se usa. */
+function porClave<T extends { clave: string }>(lista: readonly T[]): Record<string, T> {
+  return Object.fromEntries(lista.map((x) => [x.clave, x]));
+}
+const AG = /* @__PURE__ */ porClave(AGENCIAS_DEMO) as Record<ClaveAgencia, (typeof AGENCIAS_DEMO)[number]>;
 
 // Permisos por puesto (iguales a shared/roles.ts; se repiten aquí para que Node ejecute este archivo solo)
 const TODOS = [
@@ -50,7 +54,7 @@ export const USUARIOS_DEMO = [
 ] as const;
 
 type ClaveUsuario = (typeof USUARIOS_DEMO)[number]['clave'];
-const US = Object.fromEntries(USUARIOS_DEMO.map((u) => [u.clave, u])) as Record<ClaveUsuario, (typeof USUARIOS_DEMO)[number]>;
+const US = /* @__PURE__ */ porClave(USUARIOS_DEMO) as Record<ClaveUsuario, (typeof USUARIOS_DEMO)[number]>;
 
 // [condición, marca, modelo, versión, año, color, km, transmisión, precio, estado, agencia, placas, notas]
 type FilaCarro = [

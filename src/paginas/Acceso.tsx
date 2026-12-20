@@ -1,13 +1,15 @@
-import { CircleCheck, Download, LoaderCircle } from 'lucide-react';
+import { CircleCheck, Download, LoaderCircle, Presentation } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { api } from '../api';
 import { IlustracionAgencia, Logo } from '../componentes/Marca';
 import { Campo, MensajeError } from '../componentes/ui';
-import { USUARIOS_DEMO } from '../../shared/demo';
+import { USUARIOS_DEMO } from '../demo/datos';
 import { comoApp, DEMO, PASSWORD_DEMO, WEB } from '../modo';
 import { Version } from './Instalar';
 import { useSesion } from '../sesion';
+import { empezarRecorrido, HAY_RECORRIDO } from '../demo/Recorrido';
+import { GRUPO } from '../grupo';
 
 function Pantalla({ children }: { children: ReactNode }) {
   return (
@@ -76,6 +78,22 @@ export function Entrar() {
 
   return (
     <Pantalla>
+      {DEMO && GRUPO.avisoDemo && <p className="mb-4 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">{GRUPO.avisoDemo}</p>}
+      {DEMO && HAY_RECORRIDO && (
+        <button
+          type="button"
+          onClick={empezarRecorrido}
+          className="mb-6 flex w-full items-center gap-3 rounded-2xl bg-marca-900 p-4 text-left text-white shadow-md transition hover:bg-marca-950"
+        >
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10">
+            <Presentation className="size-6 text-oro-300" />
+          </span>
+          <span>
+            <span className="block font-bold">Ver el recorrido guiado</span>
+            <span className="block text-sm text-white/75">Para presentar: 13 pasos que muestran cómo funciona, con la persona y la pantalla de cada uno.</span>
+          </span>
+        </button>
+      )}
       {DEMO && (
         <div className="mb-6">
           <h1 className="text-xl font-bold text-slate-900">¿Quién eres hoy?</h1>

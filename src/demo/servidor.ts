@@ -11,13 +11,17 @@ import m6 from '../../migrations/0006_puestos_y_personal.sql?raw';
 import m7 from '../../migrations/0007_gerentes_por_linea.sql?raw';
 import m8 from '../../migrations/0008_conteos_y_visto.sql?raw';
 import m9 from '../../migrations/0009_apartados_y_lugares.sql?raw';
-import { sentenciasDemo } from '../../shared/demo';
+import m10 from '../../migrations/0010_marca_de_agencia.sql?raw';
+import m11 from '../../migrations/0011_fotos_en_r2.sql?raw';
+import { sentenciasDemo } from './datos';
 import { hashPassword } from '../../worker/auth';
 import app from '../../worker/index';
 import { PASSWORD_DEMO, type ServidorDemo } from '../modo';
+import { GRUPO } from '../grupo';
 
-const VERSION_DATOS = 'trebol-demo-v9';
-const MIGRACIONES = [m1, m2, m3, m4, m5, m6, m7, m8, m9];
+// Sube con cada migración nueva: los datos guardados de una versión anterior no tienen las columnas nuevas.
+const VERSION_DATOS = `${GRUPO.clave}-demo-v11`;
+const MIGRACIONES = [m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11];
 
 // ---------------------------------------------------------------------------
 // Imitación mínima de Cloudflare D1 sobre sql.js
@@ -110,7 +114,7 @@ let abriendo: Promise<IDBDatabase | null> | null = null;
 function abrirIDB(): Promise<IDBDatabase | null> {
   abriendo ??= new Promise((ok) => {
     try {
-      const r = indexedDB.open('trebol-demo', 1);
+      const r = indexedDB.open(`${GRUPO.clave}-demo`, 1);
       r.onupgradeneeded = () => r.result.createObjectStore('datos');
       r.onsuccess = () => {
         const idb = r.result;

@@ -4,12 +4,13 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import type { Agencia, CarroDetalle } from '../../shared/tipos';
 import { api } from '../api';
-import { HojasTrebol, Logo } from '../componentes/Marca';
+import { Emblema, Logo } from '../componentes/Marca';
 import { Cargando, Encabezado, MensajeError } from '../componentes/ui';
 import { descargasDisponibles, guardarArchivo } from '../descargar';
 import { DEMO, WEB } from '../modo';
 import { enlaceAuto, enlacePublico, FICHA_EN_ENLACE, fichaDesdeCarro } from '../publico/enlaces';
 import { precio, tituloCarro, useDatos } from '../util';
+import { GRUPO } from '../grupo';
 
 
 function useQR(texto: string | null) {
@@ -73,7 +74,7 @@ export function Etiqueta() {
     <div>
       <Encabezado
         titulo="Etiqueta con código QR"
-        subtitulo="Cualquiera lo escanea con la cámara del celular: al cliente le abre la página del auto en Trébol Agencias. Desde «Escanear» en la app, al equipo le abre la ficha interna."
+        subtitulo={`Cualquiera lo escanea con la cámara del celular: al cliente le abre la página del auto en ${GRUPO.clientes}. Desde «Escanear» en la app, al equipo le abre la ficha interna.`}
         atras
       />
       <div className="no-imprimir mb-3 grid max-w-md grid-cols-2 rounded-2xl bg-slate-200/70 p-1">
@@ -98,7 +99,7 @@ export function Etiqueta() {
         {modo === 'cliente' ? (
           <div className="w-[340px] overflow-hidden rounded-3xl bg-white text-center shadow-lg ring-1 ring-slate-200 print:w-[10cm] print:shadow-none">
             <div className="flex items-center justify-center bg-noche px-4 py-3">
-              <Logo claro chico nombre="Trébol Agencias" lema="Grupo Trébol" />
+              <Logo claro chico nombre={GRUPO.clientes} lema={GRUPO.lemaClientes} />
             </div>
             <div className="p-5">
               <span className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-bold uppercase ${c.condition === 'nuevo' ? 'bg-marca-700 text-white' : 'bg-slate-800 text-white'}`}>
@@ -128,7 +129,7 @@ export function Etiqueta() {
               {c.plates && <span>{c.plates}</span>}
               {c.vin && <span>VIN …{c.vin.slice(-8)}</span>}
             </div>
-            <div className="mt-2 text-[10px] font-semibold tracking-widest text-slate-400 uppercase">Grupo Trébol · Inventario</div>
+            <div className="mt-2 text-[10px] font-semibold tracking-widest text-slate-400 uppercase">{GRUPO.nombre} · Inventario</div>
           </div>
         )}
       </div>
@@ -180,10 +181,10 @@ export function CartelCatalogo() {
       <div className="flex justify-center print:block">
         <div className="relative w-[360px] overflow-hidden rounded-3xl bg-noche p-6 text-center text-white shadow-xl print:w-[18cm] print:shadow-none">
           <svg viewBox="-50 -50 100 100" className="pointer-events-none absolute -top-10 -right-10 size-48 opacity-10" aria-hidden>
-            <HojasTrebol color="#fff" />
+            <Emblema color="#fff" />
           </svg>
           <div className="relative flex justify-center">
-            <Logo claro nombre="Trébol Agencias" lema="Grupo Trébol" />
+            <Logo claro nombre={GRUPO.clientes} lema={GRUPO.lemaClientes} />
           </div>
           <h2 className="relative mt-5 text-3xl leading-tight font-extrabold">{elegida ? `Conoce los autos de ${elegida.name}` : 'Conoce todos nuestros autos'}</h2>
           <p className="relative mt-1 text-white/80">Nuevos y seminuevos, con precio y promociones</p>

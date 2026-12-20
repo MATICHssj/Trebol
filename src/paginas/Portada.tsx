@@ -24,7 +24,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { Carro, Condicion } from '../../shared/tipos';
 import { api } from '../api';
-import { FachadaFondo, HojasTrebol } from '../componentes/Marca';
+import { FachadaFondo, Emblema } from '../componentes/Marca';
 import { Cargando, FotoCarro, InsigniaCondicion, MensajeError, Vacio } from '../componentes/ui';
 import { useAgencias } from '../datos';
 import { useApartado } from '../espacio';
@@ -32,6 +32,7 @@ import { useSesion } from '../sesion';
 import { enlaceLugar, esMia, tituloCarro, useDatos } from '../util';
 import { PrecioCarro, Renglon } from './Buscar';
 import { Pendientes } from '../componentes/Pendientes';
+import { GRUPO } from '../grupo';
 
 function saludo() {
   const h = new Date().getHours();
@@ -65,6 +66,8 @@ export function Portada() {
   const { tipo, cambiar } = useApartado();
   const agencias = useAgencias();
   const [texto, setTexto] = useState('');
+  // Grupos con agencias de varias marcas: se filtran por marca (Toyota, Honda…)
+  const [marca, setMarca] = useState('');
   const { datos, error, cargando, recargar } = useDatos(() => api<Carro[]>('/carros?estado=activos&limite=1000'), [], 30_000);
 
   function buscar(e: FormEvent) {
@@ -83,6 +86,8 @@ export function Portada() {
     .sort((a, b) => Number(a.kind === 'bodega') - Number(b.kind === 'bodega'));
   const deMias = (id: string) => esMia(yo, id, lugares.length);
   lugares.sort((a, b) => Number(deMias(b.id)) - Number(deMias(a.id)));
+  const marcas = [...new Set(lugares.map((a) => a.brand).filter((m): m is string => !!m))].sort((a, b) => Number(/^seminuevo/i.test(a)) - Number(/^seminuevo/i.test(b)) || a.localeCompare(b));
+  const visibles = marca && marcas.includes(marca) ? lugares.filter((a) => a.brand === marca) : lugares;
   const deLugar = (id: string) => lista.filter((c) => !c.transito && c.agency_id === id);
   const primerNombre = yo?.name.split(' ')[0] ?? '';
 
@@ -93,7 +98,7 @@ export function Portada() {
         <FachadaFondo className="pointer-events-none absolute inset-x-0 bottom-0 h-[78%] w-full" />
         <div className="relative mx-auto max-w-5xl">
           <p className="flex items-center gap-2 text-xs font-bold tracking-wide text-oro-300 uppercase">
-            <span className="h-px w-6 bg-oro-300" /> Grupo Trébol · Nuevos y seminuevos
+            <span className="h-px w-6 bg-oro-300" /> {GRUPO.nombre} · Nuevos y seminuevos
           </p>
           <h1 className="mt-2 text-3xl leading-[1.05] font-extrabold tracking-tight [text-wrap:balance] md:text-5xl">
             {saludo()}, {primerNombre}
@@ -242,8 +247,28 @@ export function Portada() {
               >
                 Nuestras agencias
               </Titulo>
+              {marcas.length > 1 && (
+                <div className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0" role="group" aria-label="Filtrar agencias por marca">
+                  {['', ...marcas].map((m) => (
+                    <button
+                      key={m || 'todas'}
+                      type="button"
+                      onClick={() => setMarca(m)}
+                      aria-pressed={marca === m}
+                      className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1 ring-inset transition ${
+                        marca === m ? 'bg-marca-800 text-white ring-marca-800' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      {m || 'Todas'}
+                      <span className={`ml-1.5 text-xs tabular-nums ${marca === m ? 'text-white/70' : 'text-slate-400'}`}>
+                        {m ? lugares.filter((a) => a.brand === m).length : lugares.length}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
-                {lugares.map((a) => {
+                {visibles.map((a) => {
                   const cs = deLugar(a.id);
                   const mia = deMias(a.id);
                   const llegan = lista.filter((c) => c.transito?.to_agency_id === a.id).length;
@@ -255,11 +280,11 @@ export function Portada() {
                       } ${mia ? 'ring-2 ring-oro-400' : ''}`}
                     >
                       <svg viewBox="-50 -50 100 100" className="pointer-events-none absolute -right-6 -bottom-8 size-32 opacity-10" aria-hidden>
-                        <HojasTrebol color="#fff" />
+                        <Emblema color="#fff" />
                       </svg>
                       <div className="relative">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-bold tracking-wide text-white/70 uppercase">{a.kind === 'bodega' ? 'Bodega' : 'Agencia'}</span>
+                          <span className="text-[11px] font-bold tracking-wide text-white/70 uppercase">{a.kind === 'bodega' ? 'Bodega' : !a.brand ? 'Agencia' : /^seminuevo/i.test(a.brand) ? 'Seminuevos' : `Agencia ${a.brand}`}</span>
                           {mia && <span className="rounded-full bg-oro-400 px-2 py-0.5 text-[10px] font-extrabold text-marca-950 uppercase">Tu agencia</span>}
                         </div>
                         <h3 className="mt-0.5 text-xl leading-tight font-extrabold">{a.name}</h3>
@@ -334,7 +359,7 @@ export function Portada() {
             {lista.length === 0 && <Vacio icono={<CarFront className="size-7" />} titulo="Todavía no hay carros" texto="Cuando alguien agregue carros aparecerán aquí, organizados por agencia." />}
 
             {/* Inventario por agencia */}
-            {lugares.map((a) => {
+            {visibles.map((a) => {
               const cs = deLugar(a.id);
               if (!cs.length) return null;
               const muestra = cs.slice(0, 4);

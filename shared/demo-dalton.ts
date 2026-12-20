@@ -1,0 +1,434 @@
+// Datos de ejemplo de la demostración para Grupo Dalton (plaza Guadalajara). Los usa la versión demo del navegador
+// compilada con VITE_GRUPO=dalton. Es una propuesta: no son datos reales del grupo.
+//  - Las agencias llevan el nombre con el que aparecen en sus sitios públicos; la ubicación es aproximada, por zona.
+//  - Las personas, los autos, los precios, las promociones y el historial son inventados.
+// Sin imports a otros módulos para que Node pueda ejecutarlo directamente (igual que shared/demo.ts).
+
+import type { OpcionesDemo } from './demo';
+
+// [clave, id, nombre, tipo, marca, lat, lng, dirección (zona aproximada), notas]
+export const AGENCIAS_DEMO = [
+  { clave: 'tlm', id: 'agtoylm0', name: 'Toyota López Mateos', kind: 'agencia', brand: 'Toyota', lat: 20.6418, lng: -103.412, address: 'Zona Av. López Mateos Sur, Zapopan', notes: 'Ubicación aproximada (demostración)' },
+  { clave: 'tpa', id: 'agtoypat', name: 'Toyota Patria', kind: 'agencia', brand: 'Toyota', lat: 20.7105, lng: -103.4085, address: 'Zona Av. Patria, Zapopan', notes: 'Ubicación aproximada (demostración)' },
+  { clave: 'tsa', id: 'agtoysan', name: 'Toyota Santa Anita', kind: 'agencia', brand: 'Toyota', lat: 20.556, lng: -103.447, address: 'Zona Santa Anita, Tlajomulco de Zúñiga', notes: 'Ubicación aproximada (demostración)' },
+  { clave: 'hco', id: 'aghoncol', name: 'Honda Colomos', kind: 'agencia', brand: 'Honda', lat: 20.702, lng: -103.3905, address: 'Zona Av. Américas, Colomos Providencia, Guadalajara', notes: 'Ubicación aproximada (demostración)' },
+  { clave: 'hlm', id: 'aghonlms', name: 'Honda López Mateos Sur', kind: 'agencia', brand: 'Honda', lat: 20.6262, lng: -103.4185, address: 'Zona Av. López Mateos Sur, Loma Bonita, Zapopan', notes: 'Ubicación aproximada (demostración)' },
+  { clave: 'hyc', id: 'aghyucou', name: 'Hyundai Country', kind: 'agencia', brand: 'Hyundai', lat: 20.699, lng: -103.3755, address: 'Zona Country Club, Guadalajara', notes: 'Ubicación aproximada (demostración)' },
+  { clave: 'hyg', id: 'aghyugal', name: 'Hyundai Galerías', kind: 'agencia', brand: 'Hyundai', lat: 20.679, lng: -103.429, address: 'Zona Galerías, La Estancia, Zapopan', notes: 'Ubicación aproximada (demostración)' },
+  { clave: 'klm', id: 'agkiaps0', name: 'Kia Plaza del Sol', kind: 'agencia', brand: 'Kia', lat: 20.652, lng: -103.4015, address: 'Zona Av. López Mateos Sur (Plaza del Sol), Zapopan', notes: 'Ubicación aproximada (demostración)' },
+  { clave: 'kco', id: 'agkiacou', name: 'Kia Country', kind: 'agencia', brand: 'Kia', lat: 20.6935, lng: -103.3835, address: 'Zona Av. Américas, Country Club, Guadalajara', notes: 'Ubicación aproximada (demostración)' },
+  { clave: 'ssp', id: 'agsemser', name: 'Seminuevos Servidor Público', kind: 'agencia', brand: 'Seminuevos', lat: 20.674, lng: -103.444, address: 'Zona Av. Servidor Público, Zapopan', notes: 'Seminuevos de todas las marcas. Ubicación aproximada (demostración)' },
+  { clave: 'scm', id: 'agsemmag', name: 'Seminuevos Centro Magno', kind: 'agencia', brand: 'Seminuevos', lat: 20.6748, lng: -103.3872, address: 'Zona Av. Vallarta (Centro Magno), Guadalajara', notes: 'Seminuevos de todas las marcas. Ubicación aproximada (demostración)' },
+  { clave: 'pat', id: 'agpatrea', name: 'Patio de reacondicionamiento', kind: 'bodega', brand: null, lat: 20.615, lng: -103.335, address: 'Zona Tlaquepaque (lugar de ejemplo)', notes: 'Seminuevos en preparación: mecánica, lavado y fotos' },
+  { clave: 'lyp', id: 'aglampin', name: 'Laminado y pintura', kind: 'taller', brand: null, lat: 20.718, lng: -103.37, address: 'Zona norte de Guadalajara (lugar de ejemplo)', notes: 'Carrocería y pintura. Recibe de lunes a sábado.' },
+  { clave: 'ext', id: 'agtalsus', name: 'Taller de suspensión (externo)', kind: 'taller', brand: null, lat: 20.636, lng: -103.35, address: 'Zona Tlaquepaque (taller externo de ejemplo)', notes: null },
+] as const;
+
+type ClaveAgencia = (typeof AGENCIAS_DEMO)[number]['clave'];
+/** Índice por clave. Marcado como puro para que el build quite los datos de un grupo que no se usa. */
+function porClave<T extends { clave: string }>(lista: readonly T[]): Record<string, T> {
+  return Object.fromEntries(lista.map((x) => [x.clave, x]));
+}
+const AG = /* @__PURE__ */ porClave(AGENCIAS_DEMO) as Record<ClaveAgencia, (typeof AGENCIAS_DEMO)[number]>;
+/** Claves de las agencias y bodegas (sin talleres), menos `excepto`. Puro: ver porClave. */
+function agenciasYBodegas(lista: typeof AGENCIAS_DEMO, excepto: ClaveAgencia): ClaveAgencia[] {
+  return lista.filter((a) => a.kind !== 'taller' && a.clave !== excepto).map((a) => a.clave);
+}
+
+// Permisos por puesto (iguales a shared/roles.ts)
+const TODOS = [
+  'carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.vender', 'carros.mover', 'carros.confirmar_todas',
+  'reportes.resolver', 'catalogo.gestionar', 'exportar', 'agencias.gestionar', 'usuarios.agencia', 'usuarios.gestionar',
+];
+const GERENTE = ['carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.vender', 'carros.mover', 'reportes.resolver', 'catalogo.gestionar', 'exportar', 'usuarios.agencia'];
+const VALUADOR = ['carros.agregar', 'carros.editar', 'carros.mover'];
+const MOVER = ['carros.mover'];
+const VENDEDOR = ['carros.vender', 'carros.mover'];
+
+// Personas inventadas. ag = agencia principal; mas = otras agencias a su cargo; area = línea (nuevo / seminuevo / null = las dos)
+export const USUARIOS_DEMO = [
+  { clave: 'admin', id: 'usadmin0', name: 'Administración', email: 'admin@demo.mx', role: 'director', puesto: 'Dirección (administra todo el grupo)', perms: TODOS, ag: 'tlm', mas: [], area: null, status: 'activo' },
+  { clave: 'fer', id: 'usfer000', name: 'Fernanda Ibarra', email: 'fernanda@demo.mx', role: 'gerente_general', puesto: 'Dirección de plaza Guadalajara (todas las agencias)', perms: TODOS, ag: 'tlm', mas: /* @__PURE__ */ agenciasYBodegas(AGENCIAS_DEMO, 'tlm'), area: null, status: 'activo' },
+  { clave: 'ricardo', id: 'usricar0', name: 'Ricardo Navarro', email: 'ricardo@demo.mx', role: 'gerente', puesto: 'Gerente de Toyota López Mateos y Santa Anita', perms: GERENTE, ag: 'tlm', mas: ['tsa'], area: null, status: 'activo' },
+  { clave: 'monica', id: 'usmonica', name: 'Mónica Arce', email: 'monica@demo.mx', role: 'gerente', puesto: 'Gerente de Honda Colomos y López Mateos Sur', perms: GERENTE, ag: 'hco', mas: ['hlm'], area: null, status: 'activo' },
+  { clave: 'hector', id: 'ushector', name: 'Héctor Lomelí', email: 'hector@demo.mx', role: 'gerente_nuevos', puesto: 'Gerente de nuevos, Toyota López Mateos', perms: GERENTE, ag: 'tlm', mas: [], area: 'nuevo', status: 'activo' },
+  { clave: 'ale', id: 'usale000', name: 'Alejandra Pérez', email: 'alejandra@demo.mx', role: 'gerente_seminuevos', puesto: 'Gerente de seminuevos (Servidor Público, Centro Magno y patio)', perms: GERENTE, ag: 'ssp', mas: ['scm', 'pat'], area: 'seminuevo', status: 'activo' },
+  { clave: 'ivan', id: 'usivan00', name: 'Iván Ochoa', email: 'ivan@demo.mx', role: 'valuador', puesto: 'Valuador de seminuevos, Servidor Público', perms: VALUADOR, ag: 'ssp', mas: [], area: 'seminuevo', status: 'activo' },
+  { clave: 'karla', id: 'uskarla0', name: 'Karla Rentería', email: 'karla@demo.mx', role: 'valuador', puesto: 'Valuadora, Toyota Patria', perms: VALUADOR, ag: 'tpa', mas: [], area: null, status: 'activo' },
+  { clave: 'luis', id: 'usluis00', name: 'Luis Ramírez', email: 'luis@demo.mx', role: 'vendedor', puesto: 'Asesor de nuevos, Toyota López Mateos (también vende seminuevos)', perms: VENDEDOR, ag: 'tlm', mas: [], area: 'nuevo', status: 'activo' },
+  { clave: 'diana', id: 'usdiana0', name: 'Diana Flores', email: 'diana@demo.mx', role: 'vendedor', puesto: 'Asesora de nuevos, Kia Plaza del Sol', perms: VENDEDOR, ag: 'klm', mas: [], area: 'nuevo', status: 'activo' },
+  { clave: 'oscar', id: 'usoscar0', name: 'Óscar Medina', email: 'oscar@demo.mx', role: 'vendedor', puesto: 'Asesor de seminuevos, Centro Magno', perms: VENDEDOR, ag: 'scm', mas: [], area: 'seminuevo', status: 'activo' },
+  { clave: 'juan', id: 'usjuanc0', name: 'Juan Carlos Ruelas', email: 'juan@demo.mx', role: 'patio', puesto: 'Patio y traslados, Toyota López Mateos', perms: MOVER, ag: 'tlm', mas: [], area: null, status: 'activo' },
+  { clave: 'brenda', id: 'usbrenda', name: 'Brenda Castillo', email: 'brenda@demo.mx', role: 'vendedor', puesto: 'Se registró y espera aprobación', perms: [], ag: 'hyg', mas: [], area: null, status: 'pendiente' },
+] as const;
+
+type ClaveUsuario = (typeof USUARIOS_DEMO)[number]['clave'];
+const US = /* @__PURE__ */ porClave(USUARIOS_DEMO) as Record<ClaveUsuario, (typeof USUARIOS_DEMO)[number]>;
+
+// [condición, marca, modelo, versión, año, color, km, transmisión, precio, estado, agencia, placas, notas]
+type FilaCarro = [
+  'nuevo' | 'seminuevo', string, string, string, number, string, number, string, number,
+  'disponible' | 'apartado' | 'vendido' | 'taller', ClaveAgencia, string | null, string | null,
+];
+
+// Precios de ejemplo, redondeados: no son precios reales de ninguna agencia.
+const CARROS: FilaCarro[] = [
+  // Toyota
+  ['nuevo', 'Toyota', 'Corolla Cross', 'Híbrido XLE', 2027, 'Blanco', 9, 'CVT', 589900, 'disponible', 'tlm', null, null],
+  ['nuevo', 'Toyota', 'RAV4', 'Híbrida Limited', 2027, 'Gris', 12, 'CVT', 789900, 'disponible', 'tlm', null, null],
+  ['nuevo', 'Toyota', 'Hilux', 'Doble cabina SR', 2027, 'Plata', 14, 'Manual', 589900, 'apartado', 'tlm', null, 'Flotilla: faltan 2 unidades iguales.'],
+  ['nuevo', 'Toyota', 'Yaris Sedán', 'S', 2027, 'Rojo', 6, 'CVT', 339900, 'disponible', 'tlm', null, null],
+  ['nuevo', 'Toyota', 'Corolla', 'SE', 2027, 'Negro', 10, 'CVT', 489900, 'disponible', 'tpa', null, null],
+  ['nuevo', 'Toyota', 'Raize', 'XLE', 2027, 'Azul', 7, 'CVT', 389900, 'disponible', 'tpa', null, null],
+  ['nuevo', 'Toyota', 'Tacoma', 'TRD Off-Road', 2026, 'Gris', 18, 'Automática', 949900, 'disponible', 'tpa', null, null],
+  ['nuevo', 'Toyota', 'Sienna', 'Limited Híbrida', 2026, 'Blanco', 20, 'CVT', 1099900, 'disponible', 'tpa', null, null],
+  ['nuevo', 'Toyota', 'Avanza', 'XLE', 2027, 'Plata', 8, 'Automática', 409900, 'disponible', 'tsa', null, null],
+  ['nuevo', 'Toyota', 'Prius', 'Híbrido', 2027, 'Blanco', 5, 'CVT', 579900, 'disponible', 'tsa', null, null],
+  // Honda
+  ['nuevo', 'Honda', 'CR-V', 'Touring Híbrida', 2027, 'Azul', 11, 'CVT', 759900, 'disponible', 'hco', null, null],
+  ['nuevo', 'Honda', 'HR-V', 'Touring', 2027, 'Rojo', 8, 'CVT', 529900, 'disponible', 'hco', null, null],
+  ['nuevo', 'Honda', 'Civic', 'Sport', 2027, 'Gris', 6, 'CVT', 539900, 'apartado', 'hco', null, null],
+  ['nuevo', 'Honda', 'City', 'Prime', 2027, 'Blanco', 9, 'CVT', 379900, 'disponible', 'hlm', null, null],
+  ['nuevo', 'Honda', 'BR-V', 'Touring', 2027, 'Plata', 12, 'CVT', 469900, 'disponible', 'hlm', null, null],
+  // Hyundai
+  ['nuevo', 'Hyundai', 'Tucson', 'Limited', 2027, 'Blanco', 10, 'Automática', 679900, 'disponible', 'hyc', null, null],
+  ['nuevo', 'Hyundai', 'Creta', 'GLS', 2027, 'Rojo', 7, 'Automática', 449900, 'disponible', 'hyc', null, null],
+  ['nuevo', 'Hyundai', 'Santa Fe', 'Calligraphy', 2026, 'Negro', 16, 'Automática', 989900, 'disponible', 'hyg', null, null],
+  ['nuevo', 'Hyundai', 'Elantra', 'Limited', 2027, 'Gris', 9, 'CVT', 499900, 'disponible', 'hyg', null, null],
+  // Kia
+  ['nuevo', 'Kia', 'Sportage', 'SX', 2027, 'Gris', 11, 'Automática', 659900, 'disponible', 'klm', null, null],
+  ['nuevo', 'Kia', 'K4', 'GT-Line', 2027, 'Azul', 6, 'CVT', 459900, 'disponible', 'klm', null, null],
+  ['nuevo', 'Kia', 'Seltos', 'EX', 2027, 'Blanco', 9, 'CVT', 489900, 'disponible', 'klm', null, null],
+  ['nuevo', 'Kia', 'Sonet', 'EX', 2027, 'Rojo', 8, 'CVT', 399900, 'apartado', 'kco', null, null],
+  ['nuevo', 'Kia', 'Sorento', 'SX', 2026, 'Negro', 14, 'Automática', 899900, 'disponible', 'kco', null, null],
+  // Seminuevos de todas las marcas
+  ['seminuevo', 'Toyota', 'Corolla', 'LE', 2022, 'Plata', 25400, 'CVT', 379900, 'disponible', 'ssp', 'JKT-214-B', 'Un solo dueño, servicios en agencia.'],
+  ['seminuevo', 'Mazda', '3', 'i Sport Sedán', 2021, 'Rojo', 45200, 'Automática', 329900, 'disponible', 'ssp', 'JLM-617-K', 'Llaves de repuesto en la caja fuerte.'],
+  ['seminuevo', 'Nissan', 'Kicks', 'Exclusive', 2022, 'Blanco', 38100, 'CVT', 359900, 'disponible', 'ssp', 'JNK-302-C', 'Tomado a cuenta en Toyota Patria.'],
+  ['seminuevo', 'Volkswagen', 'Jetta', 'Comfortline', 2020, 'Gris', 61500, 'Automática', 289900, 'apartado', 'ssp', 'JVJ-445-H', null],
+  ['seminuevo', 'Ford', 'Ranger', 'XLT', 2021, 'Plata', 72400, 'Manual', 489900, 'disponible', 'ssp', 'JFR-120-L', null],
+  ['seminuevo', 'Honda', 'CR-V', 'Turbo Plus', 2020, 'Negro', 68200, 'CVT', 449000, 'disponible', 'scm', 'JHC-551-D', null],
+  ['seminuevo', 'Kia', 'Rio', 'EX', 2021, 'Blanco', 37200, 'Automática', 259900, 'disponible', 'scm', 'JKR-502-N', null],
+  ['seminuevo', 'Hyundai', 'Creta', 'Limited', 2022, 'Azul', 31800, 'Automática', 379900, 'vendido', 'scm', 'JHY-733-M', 'Vendido; falta entregar factura.'],
+  ['seminuevo', 'Chevrolet', 'Aveo', 'LT', 2022, 'Plata', 48200, 'Automática', 219900, 'disponible', 'scm', 'JCA-908-J', null],
+  ['seminuevo', 'Nissan', 'Versa', 'Advance', 2021, 'Rojo', 42300, 'Automática', 249900, 'disponible', 'scm', 'JNV-776-G', null],
+  ['seminuevo', 'Volkswagen', 'Tiguan', 'Comfortline', 2019, 'Blanco', 84100, 'Automática', 399900, 'disponible', 'pat', 'JVT-190-E', 'Pendiente de lavado y fotos.'],
+  ['seminuevo', 'Mazda', 'CX-5', 'i Grand Touring', 2020, 'Gris', 56700, 'Automática', 429900, 'taller', 'lyp', 'JMC-883-F', 'Reparación de defensa y pintura de salpicadera.'],
+  ['seminuevo', 'Toyota', 'RAV4', 'XLE', 2019, 'Azul', 79800, 'Automática', 409000, 'taller', 'ext', 'JTR-660-P', 'Revisión de suspensión.'],
+  ['seminuevo', 'Toyota', 'Hilux', 'Doble cabina', 2021, 'Blanco', 66000, 'Manual', 469900, 'disponible', 'tlm', 'JTH-415-R', 'Tomada a cuenta de una RAV4 nueva.'],
+  ['seminuevo', 'Honda', 'Civic', 'Turbo', 2021, 'Gris', 40100, 'CVT', 399900, 'disponible', 'hco', 'JHV-228-S', null],
+];
+
+const PREFIJO_VIN: Record<string, string> = {
+  Toyota: 'JTM', Honda: '3HG', Hyundai: 'KMH', Kia: '3KP', Nissan: '3N1', Volkswagen: '3VW', Mazda: '3MZ', Ford: '3FT', Chevrolet: '3G1',
+};
+
+const q = (v: unknown) => (v === null || v === undefined ? 'NULL' : typeof v === 'number' ? String(v) : `'${String(v).replace(/'/g, "''")}'`);
+const normalizar = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+/** Sentencias SQL que borran todo y cargan los datos de ejemplo de la demo de Grupo Dalton. */
+export async function sentenciasDemo({ ahora, password, hash }: OpcionesDemo): Promise<string[]> {
+  const hace = (horas: number) => new Date(ahora - horas * 3_600_000).toISOString();
+  let n = 0;
+  const id = (pref: string) => `${pref}${(++n).toString(36).padStart(6, '0')}`;
+
+  const sql: string[] = [];
+  for (const t of ['count_items', 'counts', 'photos', 'reports', 'car_events', 'movements', 'promos', 'cars', 'sessions', 'user_events', 'user_agencies', 'users', 'agency_events', 'agencies']) sql.push(`DELETE FROM ${t};`);
+
+  for (const a of AGENCIAS_DEMO) {
+    sql.push(
+      `INSERT INTO agencies (id, name, kind, brand, address, phone, notes, lat, lng, maps_url, active, created_at) VALUES (${[
+        a.id, a.name, a.kind, a.brand, a.address, null, a.notes, a.lat, a.lng, null, 1, hace(24 * 150),
+      ].map(q).join(', ')});`,
+    );
+  }
+  const NOMBRE_ROL: Record<string, string> = {
+    director: 'Dirección', gerente_general: 'Gerente general', gerente: 'Gerente de agencia', gerente_nuevos: 'Gerente de nuevos',
+    gerente_seminuevos: 'Gerente de seminuevos', valuador: 'Valuador', vendedor: 'Asesor de ventas', patio: 'Patio y traslados',
+  };
+  for (const u of USUARIOS_DEMO) {
+    const aprobado = u.status === 'activo' && u.clave !== 'admin';
+    // A la dirección de plaza y a los gerentes de agencia los aprobó Dirección; a los de seminuevos, su gerente de seminuevos;
+    // al gerente de nuevos y a la gente de Toyota López Mateos, su gerente de agencia; al resto, la dirección de plaza.
+    const aprobo =
+      u.role === 'gerente' || u.role === 'gerente_general' ? US.admin
+      : u.clave === 'ivan' || u.clave === 'oscar' ? US.ale
+      : u.clave === 'hector' || u.clave === 'luis' || u.clave === 'juan' ? US.ricardo
+      : US.fer;
+    const linea = u.area && !u.role.startsWith('gerente') ? ` de ${u.area === 'nuevo' ? 'nuevos' : 'seminuevos'}` : '';
+    sql.push(
+      `INSERT INTO users (id, name, email, phone, password_hash, status, permissions, agency_id, role, area, created_at, approved_by, approved_at) VALUES (${[
+        u.id, u.name, u.email, null, await hash(password), u.status, JSON.stringify(u.perms), AG[u.ag].id, u.role, u.area,
+        hace(u.clave === 'brenda' ? 5 : 24 * 120), aprobado ? aprobo.id : null, aprobado ? hace(24 * 119) : null,
+      ].map(q).join(', ')});`,
+    );
+    for (const a of [u.ag, ...u.mas]) sql.push(`INSERT INTO user_agencies (user_id, agency_id) VALUES (${q(u.id)}, ${q(AG[a].id)});`);
+    if (aprobado) {
+      sql.push(
+        `INSERT INTO user_events (id, user_id, actor_id, message, created_at) VALUES (${[id('u'), u.id, aprobo.id, `Aprobó la cuenta como ${NOMBRE_ROL[u.role]}${linea}.`, hace(24 * 119)].map(q).join(', ')});`,
+      );
+    }
+  }
+  sql.push(
+    `INSERT INTO user_events (id, user_id, actor_id, message, created_at) VALUES (${[id('u'), US.ricardo.id, US.admin.id, 'Lo agregó a Toyota Santa Anita.', hace(24 * 60)].map(q).join(', ')});`,
+    `INSERT INTO user_events (id, user_id, actor_id, message, created_at) VALUES (${[id('u'), US.karla.id, US.fer.id, 'Cambió el puesto: Asesor de ventas → Valuador.', hace(24 * 40)].map(q).join(', ')});`,
+  );
+
+  const coches = CARROS.map((f, i) => {
+    const [condition, brand, model, version, year, color, mileage, transmission, price, status, ag, plates, notes] = f;
+    const stock = `${condition === 'nuevo' ? 'N' : 'S'}-${String(3100 + i * 17).padStart(5, '0')}`;
+    const vin = `${PREFIJO_VIN[brand] ?? '3VW'}${String.fromCharCode(65 + (i % 20))}${String(year).slice(2)}${String(1000003 * (i + 11)).padStart(10, '0').slice(-10)}X`;
+    const texto = normalizar([brand, model, version, year, color, plates, vin, stock, transmission, condition, notes].filter(Boolean).join(' '));
+    return {
+      id: id('c'), condition, brand, model, version, year, color, mileage, transmission, price, status, ag, plates, notes, stock, vin,
+      agency_id: AG[ag].id as string, transit_id: null as string | null,
+      search_text: `${texto} ${texto.replace(/[-.]/g, '')}`,
+      created_at: hace(condition === 'nuevo' ? 24 * (24 - (i % 15)) : 24 * (160 - (i - 24) * 7)),
+      updated_at: '',
+    };
+  });
+  const porModelo = (modelo: string, cond?: string) => {
+    const c = coches.find((x) => x.model === modelo && (!cond || x.condition === cond));
+    if (!c) throw new Error(`No hay ${modelo} ${cond ?? ''} en los datos de ejemplo`);
+    return c;
+  };
+
+  type Ev = { car: string; user: string; type: string; message: string; at: string };
+  const eventos: Ev[] = [];
+  const ev = (car: (typeof coches)[number], u: ClaveUsuario, type: string, message: string, horas: number) =>
+    eventos.push({ car: car.id, user: US[u].id, type, message, at: hace(horas) });
+
+  type Mov = { id: string; car: string; from: string; to: string; driver: string | null; driver_name: string | null; status: string; notes: string | null; by: string; at: string; closed_by: string | null; closed_at: string | null; close_notes: string | null; transfer: number };
+  const movs: Mov[] = [];
+
+  function trasladoPasado(c: (typeof coches)[number], de: ClaveAgencia, a: ClaveAgencia, chofer: ClaveUsuario, registra: ClaveUsuario, recibe: ClaveUsuario, horas: number, duracion: number, traspaso = false, nota: string | null = null) {
+    movs.push({ id: id('m'), car: c.id, from: AG[de].id, to: AG[a].id, driver: US[chofer].id, driver_name: null, status: 'entregado', notes: nota, by: US[registra].id, at: hace(horas), closed_by: US[recibe].id, closed_at: hace(horas - duracion), close_notes: null, transfer: traspaso ? 1 : 0 });
+    ev(c, registra, 'salida', `Registró la salida de ${AG[de].name} hacia ${AG[a].name}${traspaso ? ' como traspaso (al llegar será de esa agencia)' : ''}. Lo lleva ${US[chofer].name}.${nota ? ` Nota: ${nota}` : ''}`, horas);
+    ev(c, recibe, 'llegada', `Confirmó que llegó a ${AG[a].name}. Lo trajo ${US[chofer].name}.`, horas - duracion);
+    if (traspaso) ev(c, recibe, 'traspaso', `Traspaso: ahora es de ${AG[a].name} (antes de ${AG[de].name}).`, horas - duracion - 0.01);
+  }
+  function trasladoCancelado(c: (typeof coches)[number], de: ClaveAgencia, a: ClaveAgencia, chofer: ClaveUsuario, registra: ClaveUsuario, horas: number) {
+    movs.push({ id: id('m'), car: c.id, from: AG[de].id, to: AG[a].id, driver: US[chofer].id, driver_name: null, status: 'cancelado', notes: 'Para prueba de manejo', by: US[registra].id, at: hace(horas), closed_by: US[registra].id, closed_at: hace(horas - 0.3), close_notes: 'El cliente ya no vino', transfer: 0 });
+    ev(c, registra, 'salida', `Registró la salida de ${AG[de].name} hacia ${AG[a].name}. Lo lleva ${US[chofer].name}. Nota: Para prueba de manejo`, horas);
+    ev(c, registra, 'cancelado', `Canceló el traslado a ${AG[a].name}. El carro sigue en ${AG[de].name}.`, horas - 0.3);
+  }
+  function enCamino(c: (typeof coches)[number], a: ClaveAgencia, registra: ClaveUsuario, chofer: ClaveUsuario | null, nombreLibre: string | null, horas: number, nota: string | null, traspaso = false) {
+    const m: Mov = { id: id('m'), car: c.id, from: c.agency_id, to: AG[a].id, driver: chofer ? US[chofer].id : null, driver_name: nombreLibre, status: 'transito', notes: nota, by: US[registra].id, at: hace(horas), closed_by: null, closed_at: null, close_notes: null, transfer: traspaso ? 1 : 0 };
+    movs.push(m);
+    c.transit_id = m.id;
+    ev(c, registra, 'salida', `Registró la salida de ${AG[c.ag].name} hacia ${AG[a].name}${traspaso ? ' como traspaso (al llegar será de esa agencia)' : ''}. Lo lleva ${chofer ? US[chofer].name : nombreLibre}.${nota ? ` Nota: ${nota}` : ''}`, horas);
+  }
+
+  // Historial de traslados ya cerrados
+  const corollaSemi = porModelo('Corolla', 'seminuevo');
+  const kicks = porModelo('Kicks');
+  const mazda3 = porModelo('3');
+  const tiguan = porModelo('Tiguan');
+  const cretaSemi = porModelo('Creta', 'seminuevo');
+  const raize = porModelo('Raize');
+  const rio = porModelo('Rio');
+  const aveo = porModelo('Aveo');
+  // Tomas a cuenta: el seminuevo nace en la agencia de nuevos y pasa a la red de seminuevos
+  trasladoPasado(kicks, 'tpa', 'ssp', 'karla', 'karla', 'ivan', 24 * 30, 1.2, true, 'Toma a cuenta: pasa a seminuevos.');
+  trasladoPasado(cretaSemi, 'hyg', 'scm', 'juan', 'fer', 'oscar', 24 * 21, 1.5, true, 'Toma a cuenta: pasa a seminuevos.');
+  // Reacondicionamiento: del lote al patio y de regreso
+  trasladoPasado(mazda3, 'scm', 'pat', 'juan', 'ale', 'ale', 24 * 16, 1.1);
+  trasladoPasado(mazda3, 'pat', 'ssp', 'juan', 'ale', 'ivan', 24 * 9, 1.4, true);
+  trasladoPasado(tiguan, 'scm', 'pat', 'juan', 'ale', 'ale', 24 * 6, 1.6, true);
+  // Un seminuevo que fue a enseñarse a una agencia de nuevos y regresó (sin traspaso)
+  trasladoPasado(corollaSemi, 'ssp', 'tlm', 'luis', 'ivan', 'ricardo', 24 * 4, 0.9, false, 'Lo quiere ver un cliente de López Mateos.');
+  trasladoPasado(corollaSemi, 'tlm', 'ssp', 'luis', 'luis', 'ivan', 24 * 2, 0.8);
+  // Un nuevo que fue de exhibición a otra Toyota y regresó
+  trasladoPasado(raize, 'tpa', 'tlm', 'juan', 'karla', 'hector', 24 * 12, 1, false, 'Exhibición del fin de semana.');
+  trasladoPasado(raize, 'tlm', 'tpa', 'juan', 'hector', 'karla', 24 * 9, 1.1);
+  trasladoCancelado(porModelo('Sportage'), 'klm', 'kco', 'diana', 'diana', 30);
+  // A los talleres: quien lo deja confirma la entrega
+  trasladoPasado(porModelo('CX-5'), 'scm', 'lyp', 'juan', 'juan', 'juan', 22, 1.1);
+  trasladoPasado(porModelo('RAV4', 'seminuevo'), 'ssp', 'ext', 'ivan', 'ivan', 'ivan', 24 * 3, 1.3);
+
+  // Cambios de estado y precio
+  const diaMx = (dias: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date(ahora + dias * 86_400_000));
+  const corta = (d: string) => new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
+  const apartados: [string, string | undefined, ClaveUsuario, string, number, number, string | null][] = [
+    // [modelo, condición, quién lo apartó, cliente, vence en días, hace horas, nota]
+    ['Civic', 'nuevo', 'monica', 'Fam. Hernández', 3, 26, 'Dejó enganche; entrega el sábado.'],
+    ['Hilux', 'nuevo', 'luis', 'Transportes del Valle (flotilla)', -1, 24 * 4, 'Faltan 2 unidades iguales.'],
+    ['Sonet', 'nuevo', 'diana', 'Ana Gutiérrez', 5, 30, null],
+    ['Jetta', 'seminuevo', 'luis', 'Luis Ortega', 0, 9, 'Un asesor de nuevos también aparta seminuevos.'],
+  ];
+  const ventas: { car: (typeof coches)[number]; por: ClaveUsuario; cliente: string; vence: string }[] = [];
+  for (const [modelo, cond, por, cliente, vence, horas, nota] of apartados) {
+    const car = porModelo(modelo, cond);
+    const hasta = diaMx(vence);
+    ev(car, por, 'venta', `Lo apartó para ${cliente} hasta el ${corta(hasta)}.${nota ? ` Nota: ${nota}` : ''}`, horas);
+    ventas.push({ car, por, cliente, vence: hasta });
+  }
+  ev(cretaSemi, 'oscar', 'venta', 'Lo apartó para Mariana Soto hasta el ' + corta(diaMx(-2)) + '.', 24 * 5);
+  ev(cretaSemi, 'ale', 'venta', 'Lo marcó como vendido a Mariana Soto; lo vendió Óscar Medina. Nota: Falta entregar factura.', 24 * 3);
+  ev(porModelo('CX-5'), 'juan', 'estado', 'Cambió el estado: Disponible → En taller.', 22);
+  ev(porModelo('RAV4', 'seminuevo'), 'ivan', 'estado', 'Cambió el estado: Disponible → En taller.', 24 * 3);
+  ev(mazda3, 'ale', 'editado', 'Editó precio $339,900 → $329,900.', 24 * 5);
+
+  // Traslados en curso
+  enCamino(porModelo('Sienna'), 'tlm', 'karla', 'juan', null, 1.3, 'Cliente la quiere ver hoy en López Mateos.');
+  enCamino(porModelo('Versa'), 'ssp', 'ale', 'oscar', null, 4.5, null, true);
+  enCamino(porModelo('Avanza'), 'tpa', 'ricardo', null, 'Grúa de traslados', 31, 'Va en grúa con otras unidades.', true);
+
+  // Alta de cada carro (en la agencia de origen de su primer traslado). Los dan de alta valuadores y gerentes.
+  for (const c of coches) {
+    const primero = movs.filter((m) => m.car === c.id).sort((a, b) => a.at.localeCompare(b.at))[0];
+    const origen = (Object.keys(AG) as ClaveAgencia[]).find((k) => AG[k].id === (primero?.from ?? c.agency_id))!;
+    const quien: ClaveUsuario =
+      origen === 'ssp' || origen === 'scm' ? 'ivan'
+      : origen === 'tpa' ? 'karla'
+      : origen === 'tlm' ? (c.condition === 'nuevo' ? 'hector' : 'ricardo')
+      : origen === 'tsa' ? 'ricardo'
+      : origen === 'hco' || origen === 'hlm' ? 'monica'
+      : 'fer';
+    if (AG[origen].kind !== 'agencia') throw new Error(`El carro ${c.model} se daría de alta en ${AG[origen].name}`);
+    ev(c, quien, 'creado', `Dio de alta el carro (${c.condition}) en ${AG[origen].name}.`, (ahora - Date.parse(c.created_at)) / 3_600_000);
+  }
+
+  // Avisos de ubicación abiertos
+  const avisos: { car: (typeof coches)[number]; por: ClaveUsuario; ag: ClaveAgencia | null; notas: string; horas: number }[] = [
+    { car: rio, por: 'juan', ag: 'tlm', notas: 'Está en el patio de López Mateos, junto a la entrada de servicio.', horas: 3 },
+    { car: aveo, por: 'oscar', ag: null, notas: 'Fui por él para una prueba de manejo y no estaba en el lote.', horas: 2 },
+  ];
+  for (const a of avisos) {
+    ev(a.car, a.por, 'reporte', a.ag ? `Avisó que lo vio en ${AG[a.ag].name}, aunque la app decía ${AG[a.car.ag].name}. Nota: ${a.notas}` : `Avisó que no lo encuentra en ${AG[a.car.ag].name}. Nota: ${a.notas}`, a.horas);
+  }
+
+  const responsable = new Map<string, string>();
+  for (const c of coches) {
+    const propios = movs.filter((m) => m.car === c.id).sort((a, b) => a.at.localeCompare(b.at));
+    let home = propios[0]?.from ?? c.agency_id;
+    for (const m of propios) if (m.transfer && m.status === 'entregado') home = m.to;
+    responsable.set(c.id, home);
+  }
+
+  for (const c of coches) {
+    const ult = eventos.filter((e) => e.car === c.id).sort((a, b) => b.at.localeCompare(a.at))[0];
+    c.updated_at = ult?.at ?? c.created_at;
+    sql.push(
+      `INSERT INTO cars (id, stock_number, vin, plates, brand, model, version, year, color, mileage, transmission, price, status, condition, notes, agency_id, home_agency_id, transit_id, search_text, created_by, created_at, updated_at) VALUES (${[
+        c.id, c.stock, c.vin, c.plates, c.brand, c.model, c.version, c.year, c.color, c.mileage, c.transmission, c.price, c.status, c.condition,
+        c.notes, c.agency_id, responsable.get(c.id), c.transit_id, c.search_text, US.admin.id, c.created_at, c.updated_at,
+      ].map(q).join(', ')});`,
+    );
+  }
+  // Carros que se quitaron del inventario (para el registro de altas y bajas)
+  const quitados: [string, string, string, number, string, ClaveAgencia, ClaveUsuario, ClaveUsuario, string, number, number][] = [
+    // [marca, modelo, versión, año, color, agencia, dio de alta, quitó, motivo, horas alta, horas baja]
+    ['Nissan', 'March', 'Sense', 2019, 'Azul', 'scm', 'ivan', 'ale', 'Se capturó dos veces (duplicado del S-03500).', 24 * 15, 24 * 15 - 2],
+    ['Chevrolet', 'Spark', 'LT', 2018, 'Gris', 'tpa', 'karla', 'fer', 'Se regresó al cliente: no se cerró la toma a cuenta.', 24 * 8, 24 * 6],
+  ];
+  for (const [brand, model, version, year, color, ag, alta, baja, motivo, hAlta, hBaja] of quitados) {
+    const cid = id('c');
+    const texto = normalizar([brand, model, version, year, color].join(' '));
+    sql.push(
+      `INSERT INTO cars (id, brand, model, version, year, color, status, condition, agency_id, home_agency_id, search_text, created_by, created_at, updated_at, deleted_at) VALUES (${[
+        cid, brand, model, version, year, color, 'disponible', 'seminuevo', AG[ag].id, AG[ag].id, texto, US[alta].id, hace(hAlta), hace(hBaja), hace(hBaja),
+      ].map(q).join(', ')});`,
+    );
+    eventos.push({ car: cid, user: US[alta].id, type: 'creado', message: `Dio de alta el carro (seminuevo) en ${AG[ag].name}.`, at: hace(hAlta) });
+    eventos.push({ car: cid, user: US[baja].id, type: 'eliminado', message: `Quitó el carro del inventario. Motivo: ${motivo}`, at: hace(hBaja) });
+  }
+
+  for (const m of movs) {
+    sql.push(
+      `INSERT INTO movements (id, car_id, from_agency_id, to_agency_id, driver_id, driver_name, status, notes, started_by, started_at, closed_by, closed_at, close_notes, transfer) VALUES (${[
+        m.id, m.car, m.from, m.to, m.driver, m.driver_name, m.status, m.notes, m.by, m.at, m.closed_by, m.closed_at, m.close_notes, m.transfer,
+      ].map(q).join(', ')});`,
+    );
+  }
+  for (const e of eventos) {
+    sql.push(`INSERT INTO car_events (id, car_id, user_id, type, message, created_at) VALUES (${[id('e'), e.car, e.user, e.type, e.message, e.at].map(q).join(', ')});`);
+  }
+  // Catálogo: ofertas, promociones y descripciones para clientes (de ejemplo)
+  const enDias = (d: number) => new Date(ahora + d * 86_400_000).toISOString().slice(0, 10);
+  const catalogo: [string, string | undefined, number | null, string | null, number | null, string | null][] = [
+    // [modelo, condición, precio de oferta, promoción, días de vigencia, descripción]
+    ['Corolla Cross', 'nuevo', 569900, 'Bono de $20,000', 24, 'SUV híbrida: rinde más en la ciudad y no se conecta a la corriente.'],
+    ['Sportage', 'nuevo', null, 'Tasa preferencial en financiamiento', 24, 'SUV con pantalla panorámica, cámara 360° y asistentes de manejo.'],
+    ['Creta', 'nuevo', 429900, 'Bono de $20,000', 24, 'SUV compacta, espaciosa y bien equipada.'],
+    ['CR-V', 'nuevo', null, 'Primer servicio sin costo', 30, 'SUV híbrida con gran espacio de carga.'],
+    ['Corolla', 'seminuevo', 369900, 'Precio especial', null, 'Un solo dueño, servicios al corriente.'],
+    ['3', 'seminuevo', null, null, null, 'Muy buen estado, llantas nuevas.'],
+    ['Versa', 'seminuevo', 239900, 'Rebajado', 10, null],
+  ];
+  for (const [modelo, cond, oferta, promo, dias, desc] of catalogo) {
+    const c = porModelo(modelo, cond);
+    sql.push(
+      `UPDATE cars SET sale_price = ${q(oferta)}, promo_text = ${q(promo)}, promo_until = ${q(dias === null ? null : enDias(dias))}, public_description = ${q(desc)} WHERE id = ${q(c.id)};`,
+    );
+  }
+  // La Tiguan (en preparación) no se publica todavía y aún no tiene precio
+  sql.push(`UPDATE cars SET published = 0, price = NULL WHERE id IN (${q(tiguan.id)});`);
+  const promos: [string, string, string | null, number | null][] = [
+    ['Bonos en SUVs nuevas', 'Pregunta por Corolla Cross, Creta y Sportage en nuestras agencias. Promoción de ejemplo.', 'nuevo', 24],
+    ['Seminuevos de todas las marcas', 'Plan de pagos a tu medida. Sujeto a aprobación de crédito. Promoción de ejemplo.', 'seminuevo', 30],
+  ];
+  promos.forEach(([title, body, cond, dias], i) =>
+    sql.push(
+      `INSERT INTO promos (id, title, body, condition, until, active, created_by, created_at) VALUES (${[`pr${i + 1}`, title, body, cond, dias === null ? null : enDias(dias), 1, US.admin.id, hace(24 * (3 + i))].map(q).join(', ')});`,
+    ),
+  );
+
+  for (const a of avisos) {
+    sql.push(
+      `INSERT INTO reports (id, car_id, agency_id, notes, status, created_by, created_at) VALUES (${[id('r'), a.car.id, a.ag ? AG[a.ag].id : null, a.notas, 'abierto', US[a.por].id, hace(a.horas)].map(q).join(', ')});`,
+    );
+  }
+
+  for (const v of ventas) {
+    sql.push(`UPDATE cars SET reserved_by = ${q(US[v.por].id)}, reserved_for = ${q(v.cliente)}, reserved_until = ${q(v.vence)} WHERE id = ${q(v.car.id)};`);
+  }
+  sql.push(`UPDATE cars SET sold_by = ${q(US.oscar.id)}, sold_at = ${q(hace(24 * 3))}, reserved_for = 'Mariana Soto' WHERE id = ${q(cretaSemi.id)};`);
+
+  // Historial de los lugares: alta de cada uno y algunos cambios
+  const ARTICULO: Record<string, string> = { agencia: 'la agencia', bodega: 'la bodega', taller: 'el taller', otro: 'el lugar' };
+  for (const a of AGENCIAS_DEMO) {
+    sql.push(
+      `INSERT INTO agency_events (id, agency_id, agency_name, actor_id, message, created_at) VALUES (${[
+        id('l'), a.id, a.name, US.admin.id, `Dio de alta ${ARTICULO[a.kind]} ${a.name} y lo puso en el mapa.`, hace(24 * 150),
+      ].map(q).join(', ')});`,
+    );
+  }
+  sql.push(
+    `INSERT INTO agency_events (id, agency_id, agency_name, actor_id, message, created_at) VALUES (${[
+      id('l'), AG.ext.id, AG.ext.name, US.fer.id, `Editó ${AG.ext.name}: notas, movió su ubicación en el mapa.`, hace(24 * 20),
+    ].map(q).join(', ')});`,
+  );
+
+  // Conteos de patio de ejemplo: Toyota López Mateos hace 2 días (todo cuadró) y Centro Magno hace 9 días (faltó uno).
+  // En Servidor Público nunca se ha hecho uno: la app se lo recuerda a su gente.
+  const conteos: [ClaveAgencia, ClaveUsuario, number, string | null][] = [
+    ['tlm', 'juan', 50, null],
+    ['scm', 'ale', 24 * 9, 'El estacionamiento de atrás estaba cerrado.'],
+  ];
+  for (const [ag, quien, horas, notas] of conteos) {
+    const aqui = coches.filter((c) => c.agency_id === AG[ag].id && !c.transit_id);
+    const faltante = ag === 'scm' ? aqui[aqui.length - 1] : null;
+    const vistos = aqui.filter((c) => c !== faltante);
+    const kid = id('k');
+    const at = hace(horas);
+    sql.push(
+      `INSERT INTO counts (id, agency_id, user_id, started_at, created_at, expected, found, missing, extra, notes) VALUES (${[
+        kid, AG[ag].id, US[quien].id, hace(horas + 0.5), at, aqui.length, vistos.length, faltante ? 1 : 0, 0, notas,
+      ].map(q).join(', ')});`,
+    );
+    for (const c of vistos) {
+      sql.push(`INSERT INTO count_items (count_id, car_id, result) VALUES (${q(kid)}, ${q(c.id)}, 'encontrado');`);
+      sql.push(`UPDATE cars SET seen_at = ${q(at)}, seen_by = ${q(US[quien].id)}, seen_agency_id = ${q(AG[ag].id)} WHERE id = ${q(c.id)};`);
+    }
+    if (faltante) {
+      sql.push(`INSERT INTO count_items (count_id, car_id, result) VALUES (${q(kid)}, ${q(faltante.id)}, 'faltante');`);
+      sql.push(
+        `INSERT INTO car_events (id, car_id, user_id, type, message, created_at) VALUES (${[
+          id('e'), faltante.id, US[quien].id, 'conteo', `En el conteo de patio de ${AG[ag].name} no se encontró.`, at,
+        ].map(q).join(', ')});`,
+      );
+    }
+  }
+  return sql;
+}

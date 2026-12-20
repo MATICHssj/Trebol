@@ -1,11 +1,15 @@
-import { BadgePercent, CarFront, ClipboardList, ShieldCheck, Sparkles, Download, History, House, LayoutDashboard, ListChecks, LogOut, Store, Map as IconoMapa, Menu, Plus, Route, ScanLine, Search, User, Users } from 'lucide-react';
+import { BadgePercent, CarFront, ClipboardList, ShieldCheck, Sparkles, Download, History, House, LayoutDashboard, ListChecks, LogOut, Store, Map as IconoMapa, Menu, Plus, Route, ScanLine, Search, User, Users, Wifi, WifiOff } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { DEMO, servidorDemo, WEB } from '../modo';
 import { BannerInstalar } from '../paginas/Instalar';
 import { useSesion } from '../sesion';
-import { HojasTrebol, Logo } from './Marca';
+import { Emblema, Logo } from './Marca';
 import { useConfirmar } from './ui';
+import { empezarRecorrido, HAY_RECORRIDO } from '../demo/Recorrido';
+import { simularSinSenal } from '../api';
+import { useSinSenal, vaciarPendientes } from '../pendientes';
+import { AvisoPendientes } from './SinSenal';
 
 export { Logo };
 
@@ -60,9 +64,12 @@ function BarraDemo() {
   const navegar = useNavigate();
   const { preguntar, dialogo } = useConfirmar();
   const [reiniciando, setReiniciando] = useState(false);
+  const sinSenal = useSinSenal();
   async function reiniciar() {
     if (!(await preguntar('Reiniciar la demostración', 'Se borran los cambios que hiciste y vuelven los datos de ejemplo.', 'Reiniciar', true))) return;
     setReiniciando(true);
+    simularSinSenal(false);
+    vaciarPendientes();
     await servidorDemo()?.reiniciar();
     await salir();
     navegar('/');
@@ -74,7 +81,22 @@ function BarraDemo() {
       <span className="text-white/75">
         {WEB && 'Datos de ejemplo · '}Entraste como <b className="text-white">{yo?.name}</b>
       </span>
-      <span className="ml-auto flex gap-3">
+      <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">
+        <button
+          type="button"
+          onClick={() => simularSinSenal(!sinSenal)}
+          aria-pressed={sinSenal}
+          className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-semibold ${sinSenal ? 'bg-amber-400 text-marca-950' : 'text-white/85 ring-1 ring-white/30 hover:bg-white/10'}`}
+          title="Para probar qué pasa cuando no hay internet en el patio"
+        >
+          {sinSenal ? <WifiOff className="size-3.5" /> : <Wifi className="size-3.5" />}
+          {sinSenal ? 'Sin señal (simulado)' : 'Simular sin señal'}
+        </button>
+        {HAY_RECORRIDO && (
+          <button onClick={empezarRecorrido} className="font-semibold text-oro-300 underline-offset-2 hover:underline">
+            Recorrido guiado
+          </button>
+        )}
         <button onClick={() => salir().then(() => navegar('/'))} className="font-semibold underline-offset-2 hover:underline">
           Cambiar de persona
         </button>
@@ -97,7 +119,7 @@ export function Marco() {
       {/* Barra lateral (computadora) */}
       <aside className="no-imprimir sticky top-0 hidden h-dvh w-64 shrink-0 flex-col overflow-hidden bg-marca-900 p-4 md:flex">
         <svg viewBox="-50 -50 100 100" className="pointer-events-none absolute -right-16 -bottom-14 size-64 opacity-[0.07]" aria-hidden>
-          <HojasTrebol color="#fff" />
+          <Emblema color="#fff" />
         </svg>
         <div className="mb-6 px-1">
           <Logo claro />
@@ -195,8 +217,10 @@ export function Marco() {
         )}
         {DEMO && <BarraDemo />}
         <BannerInstalar />
+        <AvisoPendientes />
 
-        <main className="mx-auto w-full max-w-5xl px-4 pt-4 pb-28 md:px-8 md:pt-8 md:pb-12">
+        {/* Al cambiar de persona (demo) se vuelve a abrir la pantalla con sus datos y permisos */}
+        <main key={yo?.id} className="mx-auto w-full max-w-5xl px-4 pt-4 pb-28 md:px-8 md:pt-8 md:pb-12">
           <Outlet />
         </main>
 

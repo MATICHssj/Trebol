@@ -1,6 +1,7 @@
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { WEB } from '../modo';
+import { GRUPO } from '../grupo';
 
 /**
  * Versión web: registra el service worker (la app funciona sin internet y se instala como app) y, cuando se
@@ -55,7 +56,7 @@ export function AvisoActualizacion() {
     <div className="no-imprimir pb-seguro fixed inset-x-3 bottom-[76px] z-50 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-marca-900 p-3 text-sm text-white shadow-xl md:bottom-4" role="status">
       <RefreshCw className={`size-5 shrink-0 text-oro-300 ${actualizando ? 'animate-spin' : ''}`} />
       <span className="flex-1">
-        <b className="block">Hay una versión nueva de Trébol</b>
+        <b className="block">Hay una versión nueva de {GRUPO.corto}</b>
         <span className="text-white/75">Actualiza para tener lo más reciente.</span>
       </span>
       <button

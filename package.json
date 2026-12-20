@@ -13,6 +13,8 @@
     "db:migrate:remote": "wrangler d1 migrations apply trebol --remote",
     "deploy": "vite build && wrangler deploy",
     "build:demo": "vite build --mode demo",
+    "build:dalton": "VITE_GRUPO=dalton vite build --mode demo",
+    "demo:dalton": "VITE_GRUPO=dalton UN_ARCHIVO=1 vite build --mode demo --outDir dist-dalton-uno && node scripts/un-archivo.mjs dist-dalton-uno entregables/grupo-dalton-demo.html",
     "build:web": "VITE_WEB=1 VITE_SITIO=clientes vite build --mode demo && VITE_WEB=1 VITE_SITIO=equipo vite build --mode demo",
     "apk:demo": "vite build --mode demo && cap sync android && cd android && ./gradlew assembleDebug"
   },

@@ -1,14 +1,25 @@
-// Genera src/mapa/base.json: alcaldías y municipios simplificados de la zona de las agencias.
+// Genera el mapa base de la demo: alcaldías y municipios simplificados de la zona de las agencias.
 // Lo usa la versión demo, donde no se pueden cargar mapas de internet.
-// Fuente: límites municipales CONABIO/INEGI 2023 (github.com/PhantomInsights/mexico-geojson).
-// Uso: node scripts/mapa-base.mjs <cdmx.json> <edomex.json>
+// Fuente: límites municipales CONABIO/INEGI 2023 (github.com/PhantomInsights/mexico-geojson, 2023/states/<Estado>.json).
+// Uso:
+//   node scripts/mapa-base.mjs cdmx <Ciudad de México.json> <México.json>   → src/mapa/base.json (Grupo Trébol)
+//   node scripts/mapa-base.mjs gdl <Jalisco.json>                           → src/mapa/base-gdl.json (demo de Grupo Dalton)
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
-const [cdmx, edomex] = process.argv.slice(2);
-if (!cdmx || !edomex) throw new Error('Uso: node scripts/mapa-base.mjs <cdmx.json> <edomex.json>');
+// Cada zona: su recuadro, el archivo que genera y qué municipios se pintan más claros (el centro de la zona)
+const ZONAS = {
+  // De Álvaro Obregón a Texcoco, y de Gustavo A. Madero a Chalco.
+  cdmx: { zona: { oeste: -99.32, este: -98.76, sur: 19.2, norte: 19.62 }, salida: 'src/mapa/base.json', entidades: ['cdmx', 'mex'] },
+  // Zona metropolitana de Guadalajara: Zapopan, Guadalajara, Tlaquepaque, Tonalá, Tlajomulco y El Salto.
+  gdl: { zona: { oeste: -103.5, este: -103.2, sur: 20.5, norte: 20.8 }, salida: 'src/mapa/base-gdl.json', entidades: ['jal'], centro: ['Guadalajara', 'Zapopan', 'San Pedro Tlaquepaque'] },
+};
 
-// Zona: de Álvaro Obregón a Texcoco, y de Gustavo A. Madero a Chalco.
-const ZONA = { oeste: -99.32, este: -98.76, sur: 19.2, norte: 19.62 };
+const [clave, ...archivos] = process.argv.slice(2);
+const Z = ZONAS[clave];
+if (!Z || archivos.length !== Z.entidades.length) {
+  throw new Error('Uso: node scripts/mapa-base.mjs cdmx <cdmx.json> <edomex.json> | node scripts/mapa-base.mjs gdl <jalisco.json>');
+}
+const ZONA = Z.zona;
 const TOLERANCIA = 0.0012; // grados (~130 m)
 
 function dentro([lng, lat]) {
@@ -64,7 +75,7 @@ function centro(anillo) {
 }
 
 const salida = [];
-for (const [archivo, entidad] of [[cdmx, 'cdmx'], [edomex, 'mex']]) {
+for (const [archivo, entidad] of archivos.map((a, i) => [a, Z.entidades[i]])) {
   const datos = JSON.parse(readFileSync(archivo, 'utf8'));
   for (const f of datos.features) {
     const g = f.geometry;
@@ -76,11 +87,13 @@ for (const [archivo, entidad] of [[cdmx, 'cdmx'], [edomex, 'mex']]) {
       .filter((anillo) => anillo.length >= 4 && area(anillo) > 0.00002);
     if (!anillos.length) continue;
     const mayor = anillos.reduce((a, b) => (area(a) > area(b) ? a : b));
-    salida.push({ n: f.properties.NOMGEO, e: entidad, c: centro(mayor), p: anillos });
+    // e: 'cdmx' = se pinta en blanco (el centro de la zona); el resto, un poco más gris
+    const e = Z.centro ? (Z.centro.includes(f.properties.NOMGEO) ? 'cdmx' : entidad) : entidad;
+    salida.push({ n: f.properties.NOMGEO, e, c: centro(mayor), p: anillos });
   }
 }
 
 mkdirSync('src/mapa', { recursive: true });
 const json = JSON.stringify({ fuente: 'CONABIO/INEGI 2023, simplificado', zona: ZONA, municipios: salida });
-writeFileSync('src/mapa/base.json', json);
-console.log(`✓ src/mapa/base.json: ${salida.length} municipios, ${(json.length / 1024).toFixed(0)} KB`);
+writeFileSync(Z.salida, json);
+console.log(`✓ ${Z.salida}: ${salida.length} municipios, ${(json.length / 1024).toFixed(0)} KB`);

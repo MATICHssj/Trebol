@@ -9,6 +9,8 @@ import { Campo, Cargando, Encabezado, MensajeError } from '../componentes/ui';
 import { useAgencias } from '../datos';
 import { useSesion } from '../sesion';
 import { reducirImagen } from '../util';
+import { GRUPO } from '../grupo';
+import { agenciaMultimarca } from '../../shared/reglas';
 
 const MARCAS = [
   'Audi', 'BMW', 'BYD', 'Chevrolet', 'Chirey', 'Dodge', 'Fiat', 'Ford', 'GMC', 'Honda', 'Hyundai', 'JAC', 'Jeep', 'Kia', 'Mazda',
@@ -26,7 +28,7 @@ type Form = Record<
 >;
 
 const VACIO: Form = {
-  stock_number: '', vin: '', plates: '', brand: 'Chevrolet', model: '', version: '', year: '', color: '', mileage: '',
+  stock_number: '', vin: '', plates: '', brand: GRUPO.marcaInicial, model: '', version: '', year: '', color: '', mileage: '',
   transmission: '', price: '', status: 'disponible', condition: 'nuevo', notes: '', agency_id: '', home_agency_id: '',
 };
 
@@ -53,6 +55,12 @@ export function CarroFormulario() {
     const tipo = yo?.area ?? params.get('tipo');
     return { ...VACIO, agency_id: ag, home_agency_id: '', condition: tipo === 'seminuevo' ? 'seminuevo' : 'nuevo' };
   });
+  // Un carro nuevo de una agencia de marca es de esa marca: se propone al dar de alta
+  const marcaAgencia = agencias.find((a) => a.id === f.agency_id)?.brand;
+  useEffect(() => {
+    if (editando || !marcaAgencia || agenciaMultimarca({ brand: marcaAgencia })) return;
+    setF((x) => (x.condition === 'nuevo' && (!x.brand || x.brand === GRUPO.marcaInicial) ? { ...x, brand: marcaAgencia } : x));
+  }, [editando, marcaAgencia, f.condition]);
   const [enTransito, setEnTransito] = useState(false);
   const [cargando, setCargando] = useState(editando);
   const [error, setError] = useState<string | null>(null);
@@ -213,7 +221,7 @@ export function CarroFormulario() {
 
       <Seccion titulo="Descripción">
         <Campo etiqueta="Marca *">
-          <input className="entrada" required list="marcas" value={f.brand} onChange={cambiar('brand')} placeholder="Ej. Chevrolet" />
+          <input className="entrada" required list="marcas" value={f.brand} onChange={cambiar('brand')} placeholder={`Ej. ${GRUPO.marcaInicial || 'Toyota'}`} />
         </Campo>
         <Campo etiqueta="Modelo *">
           <input className="entrada" required list={f.brand.trim().toLowerCase() === 'chevrolet' ? 'modelos-chevrolet' : undefined} value={f.model} onChange={cambiar('model')} placeholder="Ej. Tracker" />
