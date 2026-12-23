@@ -4,7 +4,9 @@
 // teléfono guarda sus propios datos), así que el enlace lleva también lo que se va a mostrar: los datos del auto que
 // puede ver cualquiera (nunca placas, VIN, notas ni quién lo movió) y el nombre y los colores de la agencia.
 // Así el QR abre bien en cualquier celular, aunque el auto se haya capturado en otro.
-import { limpiarMarca, type Marca } from '../../shared/cliente';
+import type { Marca } from '../../shared/cliente';
+import { esColor } from '../../shared/colores';
+import { esEmblema } from '../../shared/emblema';
 import type { Carro, CarroPublico } from '../../shared/tipos';
 import { GRUPO } from '../grupo';
 import { DEMO } from '../modo';
@@ -67,12 +69,18 @@ function empacar(f: CarroPublico): string {
     GRUPO.nombre,
     GRUPO.color.slice(1),
     GRUPO.acento.slice(1),
-    // El logo no cabe en un código QR: van las iniciales
-    GRUPO.logo ? 'iniciales' : GRUPO.emblema,
+    // El logo no cabe en un código QR: va el emblema
+    GRUPO.emblema,
     FORMATO,
   ]
     .map(cod)
     .join(',');
+}
+
+/** La marca que trae el enlace; si algo viene mal escrito, se queda la del sitio. */
+function marcaDe(nombre: string | null, color: string, acento: string, emblema: string): Partial<Marca> {
+  if (!nombre || !esColor(color) || !esColor(acento) || !esEmblema(emblema)) return {};
+  return { nombre, corto: nombre, color, acento, emblema, logo: null };
 }
 
 /** ¿El enlace trae la ficha del auto? */
@@ -106,7 +114,7 @@ export function fichaDelEnlace(hash: string, id: string): { carro: CarroPublico;
         fotos: [],
         agencia: texto(13, 60),
       },
-      marca: limpiarMarca({ nombre: dec(p[14]), color: `#${p[15]}`, acento: `#${p[16]}`, emblema: p[17] }),
+      marca: marcaDe(texto(14, 40), `#${p[15]}`, `#${p[16]}`, p[17]),
     };
   } catch {
     return null;

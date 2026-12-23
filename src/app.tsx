@@ -17,7 +17,6 @@ import { Movimientos } from './paginas/Movimientos';
 import { UbicacionFormulario } from './paginas/UbicacionFormulario';
 import { Ubicaciones } from './paginas/Ubicaciones';
 import { Resumen } from './paginas/Resumen';
-import { Personalizar } from './paginas/Personalizar';
 import { FichaQR } from './publico/FichaQR';
 import { Usuarios } from './paginas/Usuarios';
 import { AltasBajas } from './paginas/AltasBajas';
@@ -31,9 +30,7 @@ import { ProveedorApartado, useApartado } from './espacio';
 import { ProveedorSesion, useSesion } from './sesion';
 import { Recorrido } from './demo/Recorrido';
 import { iniciarPendientes } from './pendientes';
-import { marcaRecordada, recordarMarca, useMarca } from './grupo';
-import type { Marca } from '../shared/cliente';
-import { api } from './api';
+import { GRUPO } from './grupo';
 
 const Escanear = lazy(() => import('./paginas/Escanear').then((m) => ({ default: m.Escanear })));
 const Etiqueta = lazy(() => import('./paginas/Etiqueta').then((m) => ({ default: m.Etiqueta })));
@@ -92,8 +89,7 @@ function Ficha({ previa }: { previa?: boolean }) {
 
 function Aplicacion() {
   const { yo, cargando } = useSesion();
-  const marca = useMarca();
-  if (cargando) return <Cargando texto={`Abriendo ${marca.corto}…`} />;
+  if (cargando) return <Cargando texto={`Abriendo ${GRUPO.corto}…`} />;
 
   if (!yo) {
     return (
@@ -144,7 +140,6 @@ function Aplicacion() {
         <Route path="cuenta" element={<Cuenta />} />
         <Route path="instalar" element={<Instalar />} />
         <Route path="mas" element={<Mas />} />
-        <Route path="personalizar" element={<Personalizar />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
@@ -159,9 +154,6 @@ const Enrutador = nativo ? HashRouter : WEB ? BrowserRouter : DEMO ? MemoryRoute
 const basename = WEB ? import.meta.env.BASE_URL.replace(/\/$/, '') : undefined;
 
 export function montarApp(raiz: Root) {
-  // Se abre con la última personalización conocida y se actualiza en cuanto contesta el servidor
-  marcaRecordada();
-  api<Partial<Marca>>('/marca').then(recordarMarca).catch(() => {});
   // Lo que se registró sin señal se envía solo al volver la conexión
   iniciarPendientes();
   raiz.render(

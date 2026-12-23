@@ -1,6 +1,6 @@
-import { CircleCheck, Download, LoaderCircle, Presentation, Palette } from 'lucide-react';
+import { CircleCheck, Download, LoaderCircle, Presentation } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { api } from '../api';
 import { IlustracionAgencia, Logo } from '../componentes/Marca';
 import { Campo, MensajeError } from '../componentes/ui';
@@ -30,13 +30,13 @@ function Pantalla({ children }: { children: ReactNode }) {
         </div>
       </div>
       <div className="tarjeta relative mt-4 w-[calc(100%-2rem)] max-w-sm p-6 shadow-xl shadow-marca-900/10">{children}</div>
-      <p className="mt-6 max-w-xs text-center text-xs text-slate-500">
-        {WEB
-          ? 'Versión beta: los datos son de ejemplo y se guardan solo en este teléfono o computadora.'
-          : DEMO
-            ? 'Demostración: los datos son de ejemplo y se guardan solo en este navegador.'
-            : 'Versión de prueba con datos de ejemplo.'}
-      </p>
+      {DEMO && (
+        <p className="mt-6 max-w-xs text-center text-xs text-slate-500">
+          {WEB
+            ? 'Versión beta: los datos son de ejemplo y se guardan solo en este teléfono o computadora.'
+            : 'Demostración: los datos son de ejemplo y se guardan solo en este navegador.'}
+        </p>
+      )}
       <Version className="mt-2 max-w-xs" />
       <p className="mt-2 text-xs text-slate-400">Funciona con {PRODUCTO.nombre}</p>
     </div>
@@ -46,7 +46,6 @@ function Pantalla({ children }: { children: ReactNode }) {
 export function Entrar() {
   const { entrar } = useSesion();
   const ubicacion = useLocation();
-  const navegar = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -67,12 +66,11 @@ export function Entrar() {
 
   const veniaDeQR = ubicacion.pathname.startsWith('/c/');
 
-  async function entrarComo(correo: string, ruta?: string) {
+  async function entrarComo(correo: string) {
     setEnviando(true);
     setError(null);
     try {
       await entrar(correo, PASSWORD_DEMO);
-      if (ruta) navegar(ruta);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -87,7 +85,7 @@ export function Entrar() {
         <button
           type="button"
           onClick={empezarRecorrido}
-          className="mb-3 flex w-full items-center gap-3 rounded-2xl bg-marca-900 p-4 text-left text-white shadow-md transition hover:bg-marca-950"
+          className="mb-6 flex w-full items-center gap-3 rounded-2xl bg-marca-900 p-4 text-left text-white shadow-md transition hover:bg-marca-950"
         >
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10">
             <Presentation className="size-6 text-oro-300" />
@@ -95,22 +93,6 @@ export function Entrar() {
           <span>
             <span className="block font-bold">Ver el recorrido guiado</span>
             <span className="block text-sm text-white/75">Para presentar: {TOTAL_PASOS} pasos, con la persona y la pantalla de cada uno.</span>
-          </span>
-        </button>
-      )}
-      {DEMO && (
-        <button
-          type="button"
-          disabled={enviando}
-          onClick={() => entrarComo('admin@demo.mx', '/personalizar')}
-          className="mb-6 flex w-full items-center gap-3 rounded-2xl p-4 text-left ring-1 ring-slate-200 transition hover:bg-marca-50 hover:ring-marca-300"
-        >
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-oro-100">
-            <Palette className="size-6 text-oro-700" />
-          </span>
-          <span>
-            <span className="block font-bold text-slate-900">Ponerle nombre, colores y logo</span>
-            <span className="block text-sm text-slate-600">Para enseñarla ya con la imagen de la agencia a la que visitas.</span>
           </span>
         </button>
       )}

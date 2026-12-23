@@ -10,7 +10,7 @@ const cliente = JSON.parse(readFileSync(`clientes/${process.env.CLIENTE || 'tu-a
 const RES = 'android/app/src/main/res';
 const FONDO = variablesDeColor(cliente.color, cliente.acento)['--color-marca-700'];
 const emblema = (escala) =>
-  `<g transform="translate(50 50) scale(${escala})">${emblemaSvg(cliente.logo ? 'iniciales' : cliente.emblema, cliente.nombre, '#ffffff')}</g>`;
+  `<g transform="translate(50 50) scale(${escala})">${emblemaSvg(cliente.emblema, cliente.nombre, '#ffffff')}</g>`;
 const svg = (w, h, cuerpo) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${w}" height="${h}">${cuerpo}</svg>`);
 
 async function medidas(archivo) {

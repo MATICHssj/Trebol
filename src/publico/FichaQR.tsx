@@ -6,7 +6,7 @@ import type { CarroPublico } from '../../shared/tipos';
 import { api, urlFoto } from '../api';
 import { Logo } from '../componentes/Marca';
 import { Cargando } from '../componentes/ui';
-import { GRUPO, useMarca } from '../grupo';
+import { GRUPO } from '../grupo';
 import { DEMO } from '../modo';
 import { colorHex, numero, precio, useDatos } from '../util';
 import { AutoIlustrado, CARROCERIAS, carroceria } from './autos';
@@ -103,7 +103,6 @@ function Precio({ c }: { c: CarroPublico }) {
 
 /** La ficha de un auto. `carro` viene dentro del enlace en la demo; si no, se pide al servidor con el id. */
 export function FichaQR({ id, carro }: { id: string; carro?: CarroPublico }) {
-  useMarca();
   const { datos, error, recargar } = useDatos<{ carro: CarroPublico | null }>(
     () =>
       carro

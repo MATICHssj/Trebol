@@ -11,7 +11,6 @@ import {
   ShieldCheck,
   UserCheck,
   Users,
-  Palette,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -150,7 +149,6 @@ export function Panel() {
           <Acceso a="/actividad" icono={<History className="size-5" />} titulo="Registro de actividad" texto="Quién hizo qué, dónde y cuándo; con filtros y Excel." />
           <Acceso a="/altas-bajas" icono={<ClipboardList className="size-5" />} titulo="Altas y bajas" texto="Quién da de alta y quién quita carros, y por qué." />
           <Acceso a="/conteo/mia" icono={<ListChecks className="size-5" />} titulo="Conteo de patio" texto="Pasar lista y ver los conteos de cada agencia." />
-          {puede('agencias.gestionar') && <Acceso a="/personalizar" icono={<Palette className="size-5" />} titulo="Personalizar" texto="Nombre, colores y logo de la agencia en la app, las etiquetas y la página del QR." />}
           {puede('exportar') && (
             <Acceso
               onClick={exportar}

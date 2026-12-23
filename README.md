@@ -1,23 +1,22 @@
 # Patio al Día · software de inventario para agencias de autos
 
-App para el **personal** de una agencia o de un grupo de agencias: dice **dónde está cada carro**, **quién lo movió** y **en qué estado está**. Se vende a cada agencia con **su nombre, sus colores y su logo**, en una copia propia con sus datos aparte.
+App para el **personal** de una agencia o de un grupo de agencias: dice **dónde está cada carro**, **quién lo movió** y **en qué estado está**. Es una base que nosotros entregamos a cada agencia ya preparada con **su nombre, sus colores y su logo**, en una copia propia con sus datos aparte.
 
 «Patio al Día» es el nombre provisional del producto y se cambia en un solo lugar: `shared/producto.ts`. Antes de venderlo hay que revisar la marca en el IMPI.
 
 - **Solo para el personal**: todo pide cuenta. La única página abierta es la que abre el QR de un carro (`/c/<id>`).
 - **QR para visitantes**: quien está en la agencia escanea la etiqueta del parabrisas y ve la información de **ese** carro y nada más: fotos, precio, oferta, características y en qué agencia está. No muestra placas, VIN, notas, historial ni otros carros, y no hay catálogo. Si el carro ya no está disponible, lo dice.
-- **Personalizar** (Dirección y gerencia general): nombre, logo, emblema y colores, con vista previa. Cambian la app, las etiquetas y la página del QR.
+- **La marca la ponemos nosotros**: nombre, colores y logo se fijan al preparar la copia. En la app no hay opción para cambiarlos.
+- **Lo demás lo maneja el cliente**: agregar y quitar agencias, talleres y patios, personal y puestos, autos, precios y ofertas.
 
 ## Un cliente nuevo
 
-1. Copia `clientes/tu-agencia.json` como `clientes/<id>.json` y pon su nombre, colores (`color` y `acento`) y emblema (`iniciales`, `auto`, `estrella`, `escudo` o `trebol`). Los demás tonos se calculan solos. Opcionales: `logo` (imagen en `data:`), `marcaInicial` (marca que se propone al dar de alta), `aviso` (texto en la entrada de la demo), `mapa` y `lugares` (nombres y ubicaciones de los datos de ejemplo).
-2. **Demo para enseñársela**: `npm run demo -- <id>` genera `entregables/demo-<id>.html`, un solo archivo que se abre con doble clic, sin internet. Para una visita rápida basta la demo normal y el botón «Ponerle nombre, colores y logo».
-3. **Copia real**: ver [Entregar a un cliente](#entregar-a-un-cliente-cloudflare).
+1. Copia `clientes/tu-agencia.json` como `clientes/<id>.json` y pon su nombre, colores (`color` y `acento`) y emblema (`iniciales`, `auto`, `estrella`, `escudo` o `trebol`). Los demás tonos se calculan solos. Opcionales: `marcaInicial` (marca que se propone al dar de alta), `aviso` (texto en la entrada de la demo), `mapa` y `lugares` (nombres y ubicaciones de los datos de ejemplo).
+2. **Logo**: guárdalo junto, como `clientes/<id>.png` (o `.jpg`, `.webp`, `.svg`). Sale en la app, en las etiquetas y en la página del QR. Sin logo se usa el emblema, que también es el ícono de la app y del mapa.
+3. **Demo para enseñársela**: `npm run demo -- <id>` genera `entregables/demo-<id>.html`, un solo archivo que se abre con doble clic, sin internet.
+4. **Copia real**: ver [Entregar a un cliente](#entregar-a-un-cliente-cloudflare).
 
-| Dónde | Qué cambia |
-| --- | --- |
-| `clientes/<id>.json` + `CLIENTE=<id>` al compilar | Todo lo de fábrica, también el nombre y el ícono con que la app queda **instalada** en el teléfono |
-| «Personalizar», dentro de la app | Nombre, logo y colores de lo que se ve; se guarda en la base de esa agencia. No cambia el ícono de una app ya instalada |
+Para cambiar la marca de una copia ya entregada, se edita su archivo y se vuelve a publicar.
 
 `clientes/trebol.json` y `clientes/dalton.json` son ejemplos de presentación. No uses el nombre ni el logo de una agencia en algo público sin su permiso.
 
@@ -52,7 +51,7 @@ App para el **personal** de una agencia o de un grupo de agencias: dice **dónde
 - **¿Quién puede hacer qué?**: tabla de permisos por puesto, con qué carros y a quién administra cada uno, las reglas que siempre aplican y quién tiene permisos distintos a los de su puesto.
 - **Apartar y vender**: permiso propio (asesores y gerentes) que vale para nuevos y seminuevos sin importar la línea. Al apartar se anota el cliente y hasta cuándo (la app avisa cuando vence); al vender, quién lo vendió. Cuenta en las ventas de cada persona.
 - **Línea principal**: el gerente de nuevos solo administra a la gente de nuevos y solo da de alta, edita, quita y publica nuevos (igual el de seminuevos); a quien trabaja en las dos líneas lo administra el gerente de la agencia.
-- **Agencias y lugares**: crear, ponerlos en el mapa, editar, desactivar (la app dice qué falta: carros, traslados, carros suyos fuera, personal), reactivar o eliminar si nunca se usó. Cada cambio queda en el registro.
+- **Agencias y lugares** (Dirección y gerencia general): agregar, ponerlos en el mapa, editar, desactivar (la app dice qué falta: carros, traslados, carros suyos fuera, personal), reactivar o eliminar si nunca se usó. Cada cambio queda en el registro.
 - **Todo lo que parece tocable lleva a algún lado**: nombres de agencias abren su panel y nombres de personas su ficha, en la ficha del carro, la bitácora y el registro.
 - **Altas y bajas**: quién dio de alta cada carro (por omisión, los valuadores) y quién lo quitó, con motivo obligatorio; los carros quitados se pueden devolver al inventario.
 - **Cuentas con registro y aprobación**: cualquiera se registra eligiendo su agencia; el gerente de esa agencia (o Dirección) la aprueba y le asigna puesto.
@@ -91,7 +90,7 @@ Todo queda en el historial del carro y en la bitácora.
 | Base de datos | Cloudflare D1, que es SQLite (`migrations/`) |
 | Fotos | Se reducen en el celular (1280 px, ~300 KB) y van a D1, que en el plan gratis guarda unas 1,700. Con R2 activado (`wrangler.jsonc`) van a R2: 10 GB gratis, unas 35,000 |
 | Tipos compartidos | `shared/` (permisos, tipos, normalización de texto) |
-| Personalización | `clientes/*.json` al compilar; tabla `settings` y `worker/rutas/marca.ts` dentro de la app. Tonos en `shared/colores.ts` |
+| Marca del cliente | `clientes/<id>.json` y su logo, al compilar. Tonos en `shared/colores.ts` |
 | APK Android | Capacitor (`android/`) |
 
 Una agencia pequeña o mediana cabe en el plan gratuito de Cloudflare.
@@ -111,7 +110,7 @@ La primera cuenta que se registra en una base vacía queda como administrador.
 
 ## Demostración
 
-La demo no necesita servidor: la misma API (`worker/`) corre dentro del navegador sobre SQLite (sql.js), con los datos de ejemplo de `shared/demo.ts`. Los cambios se guardan solo en ese navegador. «Reiniciar datos» los deja como al principio, pero conserva la personalización. Trae un **recorrido guiado** de 14 pasos para presentarla, acceso rápido por persona y el botón «Simular sin señal».
+La demo no necesita servidor: la misma API (`worker/`) corre dentro del navegador sobre SQLite (sql.js), con los datos de ejemplo de `shared/demo.ts`. Los cambios se guardan solo en ese navegador. «Reiniciar datos» los deja como al principio. Trae un **recorrido guiado** de 14 pasos para presentarla, acceso rápido por persona y el botón «Simular sin señal».
 
 - `npm run demo -- <cliente>`: un solo archivo en `entregables/`.
 - `npm run build:demo`: carpeta `dist-demo/` (la usa el APK de demostración).
@@ -146,7 +145,7 @@ CLIENTE=<id> npm run deploy
 ```
 
 4. Abre la dirección y regístrate: **la primera cuenta queda como administrador**. Hazlo antes de compartir el enlace.
-5. Da de alta los lugares y el personal, carga los carros e imprime las etiquetas. Los códigos guardan la dirección del sitio: si después se cambia de dirección o se pone un dominio, hay que reimprimirlos o dejar la anterior redirigiendo.
+5. Se dan de alta los lugares y el personal, se cargan los carros y se imprimen las etiquetas. Los códigos guardan la dirección del sitio: si después se cambia de dirección o se pone un dominio, hay que reimprimirlos o dejar la anterior redirigiendo.
 
 Fotos en R2 (cuando pasen de ~1,500 fotos): activa R2 en Cloudflare (pide método de pago aunque los primeros 10 GB sean gratis), `npx wrangler r2 bucket create patio-al-dia-fotos`, quita el comentario de `r2_buckets` en `wrangler.jsonc` y vuelve a publicar. Las fotos que ya estaban siguen funcionando desde la base.
 

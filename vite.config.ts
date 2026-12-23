@@ -16,16 +16,24 @@ import { PRODUCTO } from './shared/producto.ts';
 const ID = process.env.CLIENTE || 'tu-agencia';
 const ficha = path.resolve('clientes', `${ID}.json`);
 if (!/^[a-z0-9-]+$/.test(ID) || !fs.existsSync(ficha)) {
-  const hay = fs.readdirSync('clientes').map((f) => f.replace(/\.json$/, '')).join(', ');
+  const hay = fs.readdirSync('clientes').filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).join(', ');
   throw new Error(`No existe clientes/${ID}.json. Clientes: ${hay}`);
 }
-const CLIENTE = JSON.parse(fs.readFileSync(ficha, 'utf8')) as Cliente;
+const CLIENTE = { ...JSON.parse(fs.readFileSync(ficha, 'utf8')), logo: await logoDe(ID) } as Cliente;
 if (CLIENTE.id !== ID) throw new Error(`En clientes/${ID}.json el «id» debe ser «${ID}»`);
+
+/** El logo del cliente (clientes/<id>.png, .jpg, .webp o .svg), reducido a lo que se ve en la app. null si no hay. */
+async function logoDe(id: string): Promise<string | null> {
+  const archivo = ['png', 'jpg', 'jpeg', 'webp', 'svg'].map((e) => path.resolve('clientes', `${id}.${e}`)).find((f) => fs.existsSync(f));
+  if (!archivo) return null;
+  const png = await sharp(archivo).trim().resize({ width: 480, height: 240, fit: 'inside', withoutEnlargement: !archivo.endsWith('.svg') }).png({ palette: true }).toBuffer();
+  return `data:image/png;base64,${png.toString('base64')}`;
+}
 
 const TONOS = variablesDeColor(CLIENTE.color, CLIENTE.acento);
 const DESCRIPCION = CLIENTE.aviso ?? `${PRODUCTO.lema}: la app del personal de ${CLIENTE.nombre}.`;
 const icono = (o: { tam?: number; completo?: boolean; escala?: number } = {}) =>
-  iconoSvg({ emblema: CLIENTE.logo ? 'iniciales' : CLIENTE.emblema, nombre: CLIENTE.nombre, fondo: TONOS['--color-marca-700'], ...o });
+  iconoSvg({ emblema: CLIENTE.emblema, nombre: CLIENTE.nombre, fondo: TONOS['--color-marca-700'], ...o });
 
 const VERSION = process.env.npm_package_version ?? '0.0.0';
 const commit = (process.env.GITHUB_SHA ?? '').slice(0, 7) || (() => {

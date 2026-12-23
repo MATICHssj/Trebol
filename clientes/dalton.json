@@ -6,7 +6,6 @@
   "color": "#1a355b",
   "acento": "#ea7666",
   "emblema": "estrella",
-  "logo": null,
   "aviso": "Propuesta de demostración con datos de ejemplo. No es un sitio oficial de Grupo Dalton.",
   "mapa": { "base": "gdl", "centro": [20.665, -103.39], "zona": "zona metropolitana de Guadalajara" },
   "lugares": {

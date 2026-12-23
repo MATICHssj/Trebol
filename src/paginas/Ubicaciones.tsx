@@ -80,7 +80,7 @@ function Tarjeta({ a, elegida, elegir }: { a: Agencia; elegida: boolean; elegir:
         {a.lat === null && <span className="self-center text-xs text-amber-700">Sin ubicación en el mapa</span>}
         {puede('agencias.gestionar') && (
           <Link to={`/ubicaciones/${a.id}/editar`} className="btn px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-100">
-            <Pencil className="size-3.5" /> {a.lat === null ? 'Ponerla en el mapa' : 'Editar'}
+            <Pencil className="size-3.5" /> {a.lat === null ? 'Ponerla en el mapa' : 'Editar o quitar'}
           </Link>
         )}
       </div>
@@ -121,8 +121,8 @@ export function Ubicaciones() {
         acciones={
           puede('agencias.gestionar') && (
             <Link to="/ubicaciones/nueva" className="btn-primario">
-              <Plus className="size-4" /> <span className="hidden sm:inline">Nuevo lugar</span>
-              <span className="sm:hidden">Nuevo</span>
+              <Plus className="size-4" /> <span className="hidden sm:inline">Agregar agencia o taller</span>
+              <span className="sm:hidden">Agregar</span>
             </Link>
           )
         }

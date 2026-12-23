@@ -117,19 +117,19 @@ const PASOS: Paso[] = [
     haz: 'Escanea el código de la pantalla con tu celular. Si no tienes otro a la mano, toca «Ver la página que abre».',
   },
   {
-    titulo: 'Con tu nombre, tus colores y tu logo',
+    titulo: 'Agregar y quitar agencias',
     persona: 'fernanda@demo.mx',
-    ruta: '/personalizar',
+    ruta: '/ubicaciones',
     texto:
-      'Cada agencia tiene su propia app: su nombre, su logo y sus colores en la pantalla, en las etiquetas y en la página que abre el QR. Se cambia aquí mismo y se ve al momento.',
-    haz: 'Sube el logo de la agencia, toca «Usar el color del logo» y guarda.',
+      'El grupo maneja sus propios lugares: agrega una agencia, un patio o un taller cuando abre, cambia sus datos y lo quita cuando cierra. Si todavía tiene autos o personal, la app dice qué falta mover antes de quitarlo. Su historial se conserva.',
+    haz: 'Toca «Agregar», ponle nombre, toca el mapa y guarda. Después ábrela con «Editar o quitar».',
   },
   {
     titulo: 'Cómo se pondría en marcha',
     persona: 'fernanda@demo.mx',
-    ruta: '/ubicaciones',
+    ruta: '/personal',
     texto:
-      '1) Se instala una copia solo para la agencia, con sus datos aparte. 2) Se dan de alta sus lugares en este mapa y su personal. 3) Se cargan los autos y se imprimen las etiquetas. 4) Prueba de dos semanas en una agencia antes de abrirla a todas.',
+      '1) Recibes la app lista, con tu nombre, tu logo, tus colores y tus datos aparte. 2) Das de alta tus agencias, talleres y personal. 3) Se cargan los autos y se imprimen las etiquetas. 4) Prueba de dos semanas en una agencia antes de abrirla a todas.',
   },
 ];
 

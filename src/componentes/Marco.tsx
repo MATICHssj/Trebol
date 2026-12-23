@@ -1,4 +1,4 @@
-import { CarFront, ClipboardList, ShieldCheck, Sparkles, Download, History, House, LayoutDashboard, ListChecks, LogOut, Map as IconoMapa, Menu, Plus, Route, ScanLine, User, Users, Wifi, WifiOff, Palette } from 'lucide-react';
+import { CarFront, ClipboardList, ShieldCheck, Sparkles, Download, History, House, LayoutDashboard, ListChecks, LogOut, Map as IconoMapa, Menu, Plus, Route, ScanLine, User, Users, Wifi, WifiOff } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { DEMO, servidorDemo, WEB } from '../modo';
@@ -171,11 +171,6 @@ export function Marco() {
           {(puede('usuarios.gestionar') || puede('usuarios.agencia') || puede('carros.eliminar')) && (
             <EnlaceLateral a="/altas-bajas" icono={<ClipboardList className="size-[18px]" />}>
               Altas y bajas
-            </EnlaceLateral>
-          )}
-          {puede('agencias.gestionar') && (
-            <EnlaceLateral a="/personalizar" icono={<Palette className="size-[18px]" />}>
-              Personalizar
             </EnlaceLateral>
           )}
           <EnlaceLateral a="/instalar" icono={<Download className="size-[18px]" />}>

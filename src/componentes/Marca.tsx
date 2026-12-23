@@ -2,17 +2,14 @@
 import { emblemaSvg as dibujar } from '../../shared/emblema';
 import { GRUPO } from '../grupo';
 
-// Un logo propio trae sus colores y no siempre se distingue sobre un fondo: donde va de un solo color se usan las iniciales.
-const emblemaPlano = () => (GRUPO.logo ? 'iniciales' : GRUPO.emblema);
-
 /** Emblema de la agencia en un solo color, centrado en (0,0) dentro de un cuadro de ~80 unidades. */
 export function Emblema({ color = 'currentColor' }: { color?: string }) {
-  return <g dangerouslySetInnerHTML={{ __html: dibujar(emblemaPlano(), GRUPO.nombre, color) }} />;
+  return <g dangerouslySetInnerHTML={{ __html: dibujar(GRUPO.emblema, GRUPO.nombre, color) }} />;
 }
 
 /** El emblema como texto SVG (para los pines del mapa, que Leaflet pinta como HTML). */
 export function emblemaSvg(color: string): string {
-  return `<svg viewBox="-40 -40 80 80" aria-hidden="true">${dibujar(emblemaPlano(), GRUPO.nombre, color)}</svg>`;
+  return `<svg viewBox="-40 -40 80 80" aria-hidden="true">${dibujar(GRUPO.emblema, GRUPO.nombre, color)}</svg>`;
 }
 
 /** Ícono de la agencia: el emblema sobre su color. */
