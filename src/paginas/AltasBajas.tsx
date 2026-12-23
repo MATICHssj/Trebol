@@ -30,7 +30,7 @@ interface Registro {
 }
 
 const ESTILO = {
-  creado: { icono: <ArrowUpCircle className="size-5" />, clase: 'bg-trebol-100 text-trebol-700', nombre: 'Alta' },
+  creado: { icono: <ArrowUpCircle className="size-5" />, clase: 'bg-exito-100 text-exito-700', nombre: 'Alta' },
   eliminado: { icono: <ArrowDownCircle className="size-5" />, clase: 'bg-red-100 text-red-700', nombre: 'Baja' },
   restaurado: { icono: <RotateCcw className="size-5" />, clase: 'bg-sky-100 text-sky-700', nombre: 'Devuelto' },
 };

@@ -1,70 +1,79 @@
-// Identidad del grupo de agencias. El mismo código sirve para varios grupos: se elige al compilar con VITE_GRUPO.
-//   (sin valor) → Grupo Trébol (la app de siempre)
-//   dalton      → demostración para Grupo Dalton (propuesta; no es un sitio oficial del grupo)
+// Identidad de la agencia que usa la app: nombre, colores y logo.
+//  1. Al compilar se elige el cliente con CLIENTE=<id> (clientes/<id>.json; sin valor, «tu-agencia»).
+//  2. Encima va lo que la agencia cambió en «Personalizar», que se guarda en su base de datos y se aplica al abrir la app.
+import { useSyncExternalStore } from 'react';
+import { limpiarMarca, type Cliente, type Marca } from '../shared/cliente';
+import { variablesDeColor } from '../shared/colores';
+import { iconoSvg } from '../shared/emblema';
 
-export type IdGrupo = 'trebol' | 'dalton';
+/** El cliente con el que se compiló esta versión (lo pone vite.config.ts). */
+export const CLIENTE: Cliente = __CLIENTE__;
 
-export interface Grupo {
-  id: IdGrupo;
-  /** Nombre del grupo, para la app del equipo: «Grupo Trébol» */
-  nombre: string;
-  /** Nombre corto, en frases como «Abriendo Trébol…» */
-  corto: string;
-  /** Nombre del sitio para clientes (catálogo) */
-  clientes: string;
-  /** Subtítulo del logo en la app del equipo */
-  lema: string;
-  /** Subtítulo del logo en el sitio para clientes */
-  lemaClientes: string;
-  /** Prefijo de las claves que se guardan en el navegador, para que dos grupos no se mezclen */
-  clave: string;
-  /** Color de la barra del navegador (azul oscuro de la marca) */
-  colorTema: string;
-  /** Centro del mapa cuando todavía no hay agencias */
-  centroMapa: [number, number];
-  /** Zona donde están las agencias (textos de ayuda) */
-  zona: string;
-  /** Aviso fijo de la demostración: no es un sitio oficial */
-  avisoDemo: string | null;
-  /** Ejemplos en el buscador del catálogo */
-  ejemploBusqueda: string;
-  /** Marca que se propone al dar de alta un carro (si la agencia de la persona no vende una sola marca) */
-  marcaInicial: string;
+const { nombre, corto, lema, color, acento, emblema, logo } = CLIENTE;
+/** La marca con la que se compiló, sin los cambios hechos en la app. */
+export const MARCA_ORIGINAL: Readonly<Marca> = { nombre, corto, lema, color, acento, emblema, logo };
+
+/** La marca que se ve ahora mismo. Se lee al pintar; para volver a pintar cuando cambia, useMarca(). */
+export const GRUPO: Marca = { ...MARCA_ORIGINAL };
+
+/** Prefijo de lo que se guarda en el navegador, para que dos clientes no se mezclen. */
+export const CLAVE = CLIENTE.id;
+const CLAVE_MARCA = `${CLAVE}.marca`;
+
+let version = 0;
+const oyentes = new Set<() => void>();
+
+/** Pone los colores, el título y el ícono de la pestaña según GRUPO. */
+function pintar() {
+  const raiz = document.documentElement;
+  const tonos = variablesDeColor(GRUPO.color, GRUPO.acento);
+  for (const [k, v] of Object.entries(tonos)) raiz.style.setProperty(k, v);
+  document.title = GRUPO.nombre;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', tonos['--color-marca-800']);
+  const icono = GRUPO.logo ?? `data:image/svg+xml,${encodeURIComponent(iconoSvg({ emblema: GRUPO.emblema, nombre: GRUPO.nombre, fondo: tonos['--color-marca-700'] }))}`;
+  const enlace = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  if (enlace) {
+    enlace.removeAttribute('type');
+    enlace.href = icono;
+  }
 }
 
-const TREBOL: Grupo = {
-  id: 'trebol',
-  nombre: 'Grupo Trébol',
-  corto: 'Trébol',
-  clientes: 'Trébol Agencias',
-  lema: 'Inventario de nuevos y seminuevos',
-  lemaClientes: 'Grupo Trébol',
-  clave: 'trebol',
-  colorTema: '#12408a',
-  centroMapa: [19.4, -99.03],
-  zona: 'Ciudad de México y Estado de México',
-  avisoDemo: null,
-  ejemploBusqueda: 'Onix, Tracker, pickup…',
-  marcaInicial: 'Chevrolet',
-};
+/** Aplica una personalización encima de la original (null = la original). No la guarda: sirve también de vista previa. */
+export function aplicarMarca(cambios: unknown) {
+  Object.assign(GRUPO, MARCA_ORIGINAL, limpiarMarca(cambios));
+  pintar();
+  version++;
+  oyentes.forEach((f) => f());
+}
 
-const DALTON: Grupo = {
-  id: 'dalton',
-  nombre: 'Grupo Dalton',
-  corto: 'Dalton',
-  clientes: 'Grupo Dalton',
-  lema: 'Inventario de nuevos y seminuevos',
-  lemaClientes: 'Autos nuevos y seminuevos',
-  clave: 'dalton',
-  colorTema: '#1a355b',
-  centroMapa: [20.665, -103.39],
-  zona: 'zona metropolitana de Guadalajara',
-  avisoDemo: 'Propuesta de demostración con datos de ejemplo. No es un sitio oficial de Grupo Dalton.',
-  ejemploBusqueda: 'Corolla, CR-V, Sportage…',
-  marcaInicial: '',
-};
+/** Aplica la personalización y la recuerda en este dispositivo, para abrir ya con ella (también sin internet). */
+export function recordarMarca(cambios: Partial<Marca> | null) {
+  aplicarMarca(cambios);
+  try {
+    if (cambios && Object.keys(cambios).length) localStorage.setItem(CLAVE_MARCA, JSON.stringify(cambios));
+    else localStorage.removeItem(CLAVE_MARCA);
+  } catch {
+    /* sin almacenamiento: se vuelve a pedir al servidor cada vez */
+  }
+}
 
-/** El grupo con el que se compiló esta versión. */
-export const GRUPO: Grupo = import.meta.env.VITE_GRUPO === 'dalton' ? DALTON : TREBOL;
+/** Al abrir: la última personalización conocida, sin esperar al servidor. */
+export function marcaRecordada() {
+  try {
+    aplicarMarca(JSON.parse(localStorage.getItem(CLAVE_MARCA) ?? 'null'));
+  } catch {
+    aplicarMarca(null);
+  }
+}
 
-export const ES_DALTON = GRUPO.id === 'dalton';
+/** Vuelve a pintar el componente (y lo que tenga dentro) cuando cambia la personalización. */
+export function useMarca(): Marca {
+  useSyncExternalStore(
+    (f) => {
+      oyentes.add(f);
+      return () => oyentes.delete(f);
+    },
+    () => version,
+  );
+  return GRUPO;
+}

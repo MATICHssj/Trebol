@@ -28,7 +28,7 @@ export function rangoAntiguedad(dias: number): { clave: string; nombre: string; 
   if (dias > 90) return { clave: 'mas90', nombre: 'Más de 90 días', color: 'bg-red-100 text-red-800' };
   if (dias > 60) return { clave: 'de61a90', nombre: '61 a 90 días', color: 'bg-amber-100 text-amber-800' };
   if (dias > 30) return { clave: 'de31a60', nombre: '31 a 60 días', color: 'bg-sky-100 text-sky-800' };
-  return { clave: 'hasta30', nombre: 'Hasta 30 días', color: 'bg-trebol-100 text-trebol-800' };
+  return { clave: 'hasta30', nombre: 'Hasta 30 días', color: 'bg-exito-100 text-exito-800' };
 }
 
 /** Horas transcurridas desde una fecha. */

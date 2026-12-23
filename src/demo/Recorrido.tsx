@@ -7,6 +7,7 @@ import { api, simularSinSenal } from '../api';
 import { vaciarPendientes } from '../pendientes';
 import { PASSWORD_DEMO, servidorDemo } from '../modo';
 import { useSesion } from '../sesion';
+import { conLugares } from './datos';
 
 interface Paso {
   titulo: string;
@@ -19,16 +20,18 @@ interface Paso {
   ruta?: string;
   /** O la ficha del primer carro que se encuentra con esta búsqueda */
   carro?: string;
+  /** Pantalla de ese carro que se abre, si no es su ficha: «/etiqueta» */
+  subruta?: string;
 }
 
-// Recorrido de la demo de Grupo Dalton (plaza Guadalajara)
-const PASOS_DALTON: Paso[] = [
+// {toyota1}, {semi2}… son los lugares de los datos de ejemplo, con el nombre que les pone cada cliente
+const PASOS: Paso[] = [
   {
-    titulo: 'Todo el grupo en una pantalla',
+    titulo: 'Todas las agencias en una pantalla',
     persona: 'fernanda@demo.mx',
     ruta: '/',
     texto:
-      'Fernanda dirige la plaza Guadalajara: 11 agencias de Toyota, Honda, Hyundai y Kia y dos lotes de seminuevos, además de un patio de preparación y dos talleres. Al entrar ve lo que le toca hoy, cada agencia con sus nuevos y seminuevos, y lo que va en camino.',
+      'Fernanda es la gerente general. Al entrar ve lo que le toca hoy, cada agencia con sus nuevos y seminuevos, lo que está en taller y lo que va en camino. Los lugares, las personas y los autos son de ejemplo.',
     haz: 'Baja a «Nuestras agencias» y toca la marca Toyota para filtrar.',
   },
   {
@@ -42,22 +45,22 @@ const PASOS_DALTON: Paso[] = [
     titulo: 'Un auto en camino',
     carro: 'sienna',
     texto:
-      'Karla, de Toyota Patria, registró la salida, y Juan Carlos la va manejando a López Mateos para que la vea un cliente. Queda «en camino» hasta que alguien de López Mateos confirme que llegó. Quien la lleva no puede confirmar su propia entrega.',
+      'Karla, de {toyota2}, registró la salida, y Juan Carlos la va manejando a {toyota1} para que la vea un cliente. Queda «en camino» hasta que alguien de {toyota1} confirme que llegó. Quien la lleva no puede confirmar su propia entrega.',
   },
   {
     titulo: 'Nadie lleva dos autos a la vez',
     persona: 'ricardo@demo.mx',
     carro: 'corolla cross',
     texto:
-      'Ricardo, gerente de Toyota López Mateos, quiere mandar la Corolla Cross a Patria con Juan Carlos. La app no lo deja, porque Juan Carlos ya aparece llevando la Sienna. Así no se registran movimientos imposibles.',
-    haz: 'Toca «Registrar salida», elige Toyota Patria y como chofer a Juan Carlos Ruelas. Luego cierra la ventana.',
+      'Ricardo, gerente de {toyota1}, quiere mandar la Corolla Cross a {toyota2} con Juan Carlos. La app no lo deja, porque Juan Carlos ya aparece llevando la Sienna. Así no se registran movimientos imposibles.',
+    haz: 'Toca «Registrar salida», elige {toyota2} y como chofer a Juan Carlos Ruelas. Luego cierra la ventana.',
   },
   {
     titulo: 'Confirmar la llegada',
     persona: 'ricardo@demo.mx',
     carro: 'sienna',
     texto:
-      'La Sienna llegó. Ricardo es de López Mateos, así que él confirma. Desde ese momento todos ven que está ahí, y el historial guarda quién la sacó, quién la llevó, quién la recibió y cuánto tardó.',
+      'La Sienna llegó. Ricardo es de {toyota1}, así que él confirma. Desde ese momento todos ven que está ahí, y el historial guarda quién la sacó, quién la llevó, quién la recibió y cuánto tardó.',
     haz: 'Toca «Confirmar llegada» y baja al historial.',
   },
   {
@@ -65,16 +68,16 @@ const PASOS_DALTON: Paso[] = [
     persona: 'ricardo@demo.mx',
     carro: 'corolla cross',
     texto:
-      'Un Toyota nuevo puede ir de visita a una agencia Kia, para exhibición o prueba de manejo, pero no traspasarse: sigue siendo de su agencia Toyota. Así no se pierde de qué agencia es cada auto nuevo. Los seminuevos sí se traspasan libres entre agencias.',
-    haz: 'Toca «Registrar salida» y elige Kia Plaza del Sol: no aparece la opción de traspaso, y la app explica por qué.',
+      'Si el grupo vende varias marcas, un Toyota nuevo puede ir de visita a una agencia Kia, para exhibición o prueba de manejo, pero no traspasarse: sigue siendo de su agencia Toyota. Los seminuevos sí se traspasan libres entre agencias.',
+    haz: 'Toca «Registrar salida» y elige {kia}: no aparece la opción de traspaso, y la app explica por qué.',
   },
   {
     titulo: 'Avisos cuando algo no cuadra',
     persona: 'alejandra@demo.mx',
     carro: 'kia rio',
     texto:
-      'Juan Carlos vio el Kia Rio en el patio de López Mateos, aunque la app decía Centro Magno. Su aviso no mueve nada a ciegas: el auto queda «en duda» para todos hasta que Alejandra, gerente de seminuevos, lo confirma o lo descarta.',
-    haz: 'En la ficha, toca «Sí, está en Toyota López Mateos».',
+      'Juan Carlos vio el Kia Rio en el patio de {toyota1}, aunque la app decía {semi2}. Su aviso no mueve nada a ciegas: el auto queda «en duda» para todos hasta que Alejandra, gerente de seminuevos, lo confirma o lo descarta.',
+    haz: 'En la ficha, toca «Sí, está en {toyota1}».',
   },
   {
     titulo: 'Pasar lista en el patio',
@@ -89,14 +92,14 @@ const PASOS_DALTON: Paso[] = [
     carro: 'yaris',
     texto:
       'En los patios y talleres a veces no hay señal. Si eso pasa, la salida o la llegada se guarda en el teléfono y se envía sola al regresar la señal. Si mientras tanto alguien más movió ese auto, la app lo avisa y no guarda nada encima.',
-    haz: 'Arriba, en la barra de la demo, activa «Simular sin señal». Registra la salida del Yaris a Toyota Patria y después desactiva «Simular sin señal».',
+    haz: 'Arriba, en la barra de la demo, activa «Simular sin señal». Registra la salida del Yaris a {toyota2} y después desactiva «Simular sin señal».',
   },
   {
     titulo: 'Quién puede hacer qué',
     persona: 'fernanda@demo.mx',
     ruta: '/permisos',
     texto:
-      'Puestos con jerarquía: dirección de plaza, gerentes de agencia, gerentes de nuevos y de seminuevos, valuadores, asesores y patio. Un gerente de nuevos no edita seminuevos, y un asesor de nuevos sí puede apartar y vender un seminuevo. Cada quien administra solo a quien está debajo de su puesto.',
+      'Hay puestos con jerarquía: dirección, gerentes, valuadores, asesores y patio. Un gerente de nuevos no edita seminuevos, y un asesor de nuevos sí puede apartar y vender un seminuevo. Cada quien administra solo a quien está debajo de su puesto.',
   },
   {
     titulo: 'Todo queda registrado',
@@ -105,25 +108,33 @@ const PASOS_DALTON: Paso[] = [
       'La bitácora de traslados dice de dónde salió cada auto, a dónde fue, quién lo llevó, quién lo recibió y cuánto tardó. Se filtra por agencia, persona y fechas, y se descarga en Excel.',
   },
   {
-    titulo: 'Lo que ve el cliente',
-    ruta: '/catalogo',
+    titulo: 'Un QR en cada auto',
+    persona: 'fernanda@demo.mx',
+    carro: 'corolla cross',
+    subruta: '/etiqueta',
     texto:
-      'El mismo inventario alimenta un catálogo para clientes, sin placas, VIN ni notas internas. El QR de la etiqueta del parabrisas abre la ficha del auto en cualquier celular, sin instalar nada.',
+      'Cada auto lleva su etiqueta en el parabrisas. Si un visitante la escanea con su celular, ve la información de ese auto y nada más: ni placas, ni VIN, ni notas, ni otros autos. No instala nada ni crea una cuenta. Al personal, el mismo código le abre la ficha interna.',
+    haz: 'Escanea el código de la pantalla con tu celular. Si no tienes otro a la mano, toca «Ver la página que abre».',
+  },
+  {
+    titulo: 'Con tu nombre, tus colores y tu logo',
+    persona: 'fernanda@demo.mx',
+    ruta: '/personalizar',
+    texto:
+      'Cada agencia tiene su propia app: su nombre, su logo y sus colores en la pantalla, en las etiquetas y en la página que abre el QR. Se cambia aquí mismo y se ve al momento.',
+    haz: 'Sube el logo de la agencia, toca «Usar el color del logo» y guarda.',
   },
   {
     titulo: 'Cómo se pondría en marcha',
     persona: 'fernanda@demo.mx',
-    ruta: '/',
+    ruta: '/ubicaciones',
     texto:
-      '1) Servidor en la nube, con los mismos datos en todos los teléfonos. 2) Cada quien entra con su cuenta de Google. 3) Piloto de 2 a 4 semanas en dos o tres agencias. 4) Las demás agencias y plazas (San Luis Potosí, Ciudad de México y León) se dan de alta desde el mapa.',
+      '1) Se instala una copia solo para la agencia, con sus datos aparte. 2) Se dan de alta sus lugares en este mapa y su personal. 3) Se cargan los autos y se imprimen las etiquetas. 4) Prueba de dos semanas en una agencia antes de abrirla a todas.',
   },
 ];
 
-// La condición se escribe literal para que la app de Trébol no incluya el recorrido de Dalton
-const PASOS: Paso[] = import.meta.env.VITE_GRUPO === 'dalton' ? PASOS_DALTON : [];
-
-/** ¿Esta demo trae recorrido guiado? */
-export const HAY_RECORRIDO = PASOS.length > 0;
+/** Cuántos pasos tiene el recorrido (para anunciarlo en la entrada). */
+export const TOTAL_PASOS = PASOS.length;
 
 const EVENTO = 'demo:recorrido';
 const CLAVE = 'demo.recorrido.paso';
@@ -153,7 +164,7 @@ function guardarPaso(i: number | null) {
 export function Recorrido() {
   const { yo, entrar } = useSesion();
   const navegar = useNavigate();
-  const [paso, setPaso] = useState<number | null>(() => (HAY_RECORRIDO ? leerPaso() : null));
+  const [paso, setPaso] = useState<number | null>(leerPaso);
   const [chico, setChico] = useState(false);
   const [preparando, setPreparando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -179,7 +190,7 @@ export function Recorrido() {
         if (persona && (reiniciar || yo?.email !== persona)) await entrar(persona, PASSWORD_DEMO);
         if (p.carro) {
           const lista = await api<{ id: string }[]>(`/carros?estado=todos&q=${encodeURIComponent(p.carro)}`);
-          navegar(lista[0] ? `/carros/${lista[0].id}` : `/buscar?q=${encodeURIComponent(p.carro)}`);
+          navegar(lista[0] ? `/carros/${lista[0].id}${p.subruta ?? ''}` : `/buscar?q=${encodeURIComponent(p.carro)}`);
         } else if (p.ruta) {
           navegar(p.ruta);
         }
@@ -263,10 +274,10 @@ export function Recorrido() {
         {!chico && (
           <div className="max-h-[38dvh] overflow-y-auto px-4 pt-3 pb-2 md:max-h-none">
             <h2 className="text-base leading-snug font-extrabold text-slate-900">{p.titulo}</h2>
-            <p className="mt-1 text-sm leading-relaxed text-slate-600">{p.texto}</p>
+            <p className="mt-1 text-sm leading-relaxed text-slate-600">{conLugares(p.texto)}</p>
             {p.haz && (
               <p className="mt-2 rounded-xl bg-oro-100 px-3 py-2 text-sm text-slate-800">
-                <b>Muéstralo:</b> {p.haz}
+                <b>Muéstralo:</b> {conLugares(p.haz)}
               </p>
             )}
             {error && <p className="mt-2 text-sm text-red-700">{error}</p>}

@@ -2,10 +2,8 @@
 
 @theme {
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  /* Tipografía del sitio para clientes (Trébol Agencias) */
-  --font-auto: 'Plus Jakarta Sans Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
   --color-noche: #0b1220;
-  /* Azul de agencia */
+  /* Color principal y acento de la agencia: estos son los de respaldo; src/grupo.ts pone los del cliente al abrir */
   --color-marca-50: #eef5ff;
   --color-marca-100: #d9e8ff;
   --color-marca-200: #b5d2ff;
@@ -16,16 +14,16 @@
   --color-marca-800: #12408a;
   --color-marca-900: #0d3068;
   --color-marca-950: #0a2250;
-  /* Verde trébol */
-  --color-trebol-50: #ecf9f0;
-  --color-trebol-100: #d1f0db;
-  --color-trebol-200: #a6e1b8;
-  --color-trebol-300: #6fd394;
-  --color-trebol-500: #22a052;
-  --color-trebol-600: #178a43;
-  --color-trebol-700: #12703a;
-  --color-trebol-800: #0f5a30;
-  /* Dorado (acento de agencia) */
+  /* Verde: disponible, llegó, guardado. Es igual para todos los clientes */
+  --color-exito-50: #ecf9f0;
+  --color-exito-100: #d1f0db;
+  --color-exito-200: #a6e1b8;
+  --color-exito-300: #6fd394;
+  --color-exito-500: #22a052;
+  --color-exito-600: #178a43;
+  --color-exito-700: #12703a;
+  --color-exito-800: #0f5a30;
+  /* Acento */
   --color-oro-100: #fbf1d9;
   --color-oro-300: #ecc76b;
   --color-oro-400: #e0b04a;
@@ -107,7 +105,7 @@ body {
   flex-direction: column;
   align-items: center;
   font-family: var(--font-sans);
-  filter: drop-shadow(0 3px 4px rgb(13 48 104 / 0.3));
+  filter: drop-shadow(0 3px 4px rgb(15 23 42 / 0.3));
   transition: transform 0.15s;
 }
 .pin-cabeza {
@@ -119,7 +117,7 @@ body {
   place-items: center;
   border: 2.5px solid #fff;
   color: #fff;
-  background: #174ea6;
+  background: var(--color-marca-700);
 }
 .pin-cabeza svg {
   width: 22px;
@@ -193,7 +191,7 @@ body {
   padding: 1px 6px;
   border-radius: 6px;
   background: rgb(255 255 255 / 0.92);
-  color: #0d3068;
+  color: var(--color-marca-900);
   font: 700 11px/16px var(--font-sans);
 }
 .mapa-lejos .pin:not(.pin-agencia):not(.pin-sel):not(.pin-nuevo) .pin-nombre,

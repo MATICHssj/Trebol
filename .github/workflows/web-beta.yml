@@ -6,7 +6,7 @@ name: Versión web beta
 on:
   push:
     branches: [main, 'claude/**']
-    paths: ['src/**', 'shared/**', 'worker/**', 'migrations/**', 'public/**', 'index.html', 'package*.json', 'vite.config.ts', '.github/workflows/web-beta.yml']
+    paths: ['src/**', 'shared/**', 'worker/**', 'migrations/**', 'clientes/**', 'index.html', 'package*.json', 'vite.config.ts', '.github/workflows/web-beta.yml']
   workflow_dispatch:
 
 permissions:
@@ -32,7 +32,7 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
-      # Dos sitios: Trébol Agencias (catálogo para clientes) en la raíz y Grupo Trébol (app del equipo) en /equipo/
+      # Un solo sitio: la app del personal en la raíz y, en /c/…, la ficha que abre el QR de cada auto
       - name: Construir la versión web
         run: SITIO_ORIGEN="https://${GITHUB_REPOSITORY_OWNER,,}.github.io" npm run build:web
         env:
@@ -49,5 +49,4 @@ jobs:
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -q -m "Publicar versión web beta (${GITHUB_SHA::7})"
           git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
-          echo "Trébol Agencias: https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${{ github.event.repository.name }}/" >> "$GITHUB_STEP_SUMMARY"
-          echo "Grupo Trébol (equipo): https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${{ github.event.repository.name }}/equipo/" >> "$GITHUB_STEP_SUMMARY"
+          echo "Demo publicada: https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${{ github.event.repository.name }}/" >> "$GITHUB_STEP_SUMMARY"

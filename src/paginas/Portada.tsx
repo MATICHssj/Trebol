@@ -3,7 +3,6 @@ import {
   History,
   ListChecks,
   ArrowRight,
-  BadgePercent,
   ClipboardList,
   Users,
   CarFront,
@@ -15,7 +14,6 @@ import {
   Route,
   ScanLine,
   Search,
-  Store,
   Tag,
   Truck,
   Wrench,
@@ -115,7 +113,7 @@ export function Portada() {
               </Link>
             )}
             {ofertas.length > 0 && (
-              <a href="#ofertas" className="inline-flex items-center gap-1.5 rounded-full bg-trebol-500/90 px-3 py-1.5 font-semibold hover:bg-trebol-500">
+              <a href="#ofertas" className="inline-flex items-center gap-1.5 rounded-full bg-exito-500/90 px-3 py-1.5 font-semibold hover:bg-exito-500">
                 <Tag className="size-4" /> {ofertas.length} con oferta
               </a>
             )}
@@ -155,11 +153,11 @@ export function Portada() {
             Mi agencia
           </Acceso>
           {puede('carros.agregar') ? (
-            <Acceso a="/carros/nuevo" color="bg-trebol-500 text-white" icono={<Plus className="size-6" />}>
+            <Acceso a="/carros/nuevo" color="bg-exito-500 text-white" icono={<Plus className="size-6" />}>
               Agregar carro
             </Acceso>
           ) : (
-            <Acceso a="/resumen" color="bg-trebol-500 text-white" icono={<LayoutDashboard className="size-6" />}>
+            <Acceso a="/resumen" color="bg-exito-500 text-white" icono={<LayoutDashboard className="size-6" />}>
               Resumen
             </Acceso>
           )}
@@ -180,18 +178,6 @@ export function Portada() {
           <Acceso a="/actividad" color="bg-slate-800 text-oro-300" icono={<History className="size-6" />}>
             Registro
           </Acceso>
-          <Acceso a="/catalogo" color="bg-oro-100 text-oro-700" icono={<Store className="size-6" />}>
-            Catálogo clientes
-          </Acceso>
-          {puede('catalogo.gestionar') ? (
-            <Acceso a="/promociones" color="bg-trebol-100 text-trebol-800" icono={<BadgePercent className="size-6" />}>
-              Promociones
-            </Acceso>
-          ) : (
-            <Acceso a="/resumen" color="bg-trebol-100 text-trebol-800" icono={<LayoutDashboard className="size-6" />}>
-              Resumen
-            </Acceso>
-          )}
           {(puede('usuarios.gestionar') || puede('usuarios.agencia')) && (
             <>
               <Acceso a="/panel" color="bg-marca-900 text-oro-300" icono={<ShieldCheck className="size-6" />}>
@@ -320,15 +306,7 @@ export function Portada() {
             {/* Ofertas */}
             {ofertas.length > 0 && (
               <section id="ofertas" className="scroll-mt-20">
-                <Titulo
-                  mas={
-                    <Link to="/catalogo" className="text-sm font-semibold text-marca-700 hover:underline">
-                      Catálogo para clientes
-                    </Link>
-                  }
-                >
-                  Ofertas del momento
-                </Titulo>
+                <Titulo>Ofertas del momento</Titulo>
                 <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] md:mx-0 md:px-0">
                   {ofertas.map((c) => (
                     <Link key={c.id} to={`/carros/${c.id}`} className="w-60 shrink-0 snap-start overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200 transition hover:shadow-md">
@@ -337,7 +315,7 @@ export function Portada() {
                         <span className="absolute top-2 left-2">
                           <InsigniaCondicion condicion={c.condition} />
                         </span>
-                        <span className="absolute right-2 bottom-2 inline-flex max-w-[90%] items-center gap-1 truncate rounded-full bg-trebol-500 px-2 py-0.5 text-[11px] font-bold text-white">
+                        <span className="absolute right-2 bottom-2 inline-flex max-w-[90%] items-center gap-1 truncate rounded-full bg-exito-500 px-2 py-0.5 text-[11px] font-bold text-white">
                           <Tag className="size-3" /> {c.promo_text ?? 'Oferta'}
                         </span>
                       </div>

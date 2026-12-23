@@ -4,20 +4,16 @@ import { useEffect, useRef } from 'react';
 import type { Punto, TipoUbicacion } from '../../shared/mapas';
 import type { Agencia } from '../../shared/tipos';
 import { DEMO } from '../modo';
-import baseCdmx from './base.json';
-import baseGdl from './base-gdl.json';
-import { GRUPO } from '../grupo';
+import base from '#mapa-base';
+import { CLIENTE } from '../grupo';
 import { emblemaSvg } from '../componentes/Marca';
 
-const CENTRO: L.LatLngTuple = GRUPO.centroMapa;
-// Mapa base de la demo según la zona del grupo (la condición literal deja fuera del build el que no se usa)
-const base = import.meta.env.VITE_GRUPO === 'dalton' ? baseGdl : baseCdmx;
+const CENTRO: L.LatLngTuple = CLIENTE.mapa.centro;
 
 // Íconos en texto SVG para los pines (Leaflet los pinta como HTML).
 const svgLinea = (d: string) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const ICONOS: Record<TipoUbicacion, string> = {
-  agencia: emblemaSvg('#ffffff'),
+const ICONOS: Record<Exclude<TipoUbicacion, 'agencia'>, string> = {
   taller: svgLinea('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>'),
   bodega: svgLinea('<path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35Z"/><path d="M6 18h12"/><path d="M6 14h12"/><rect width="12" height="12" x="6" y="10"/>'),
   otro: svgLinea('<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>'),
@@ -43,7 +39,7 @@ function iconoPin(a: Agencia, seleccionado: boolean, conteos: boolean) {
     iconSize: [40, 48],
     iconAnchor: [20, 46],
     html: `<div class="pin pin-${a.kind}${seleccionado ? ' pin-sel' : ''}">
-      <div class="pin-cabeza">${siglas ? `<b class="pin-siglas">${escapar(siglas)}</b>` : ICONOS[a.kind]}</div>
+      <div class="pin-cabeza">${siglas ? `<b class="pin-siglas">${escapar(siglas)}</b>` : a.kind === 'agencia' ? emblemaSvg('#ffffff') : ICONOS[a.kind]}</div>
       ${conteos && n ? `<b class="pin-n">${n}</b>` : ''}
       ${conteos && llegando ? `<i class="pin-llegando">+${llegando}</i>` : ''}
       <span class="pin-nombre">${escapar(a.name)}</span>
@@ -62,8 +58,7 @@ const iconoNuevo = L.divIcon({
 function dibujarBase(mapa: L.Map) {
   const capa = L.layerGroup().addTo(mapa);
   const etiquetas = L.layerGroup();
-  type Municipio = { n: string; e: string; c: [number, number]; p: [number, number][][] };
-  for (const m of (base as unknown as { municipios: Municipio[] }).municipios) {
+  for (const m of base.municipios) {
     L.polygon(
       m.p.map((anillo) => anillo.map(([lng, lat]) => [lat, lng] as L.LatLngTuple)),
       { color: '#b9c8de', weight: 1, fillColor: m.e === 'cdmx' ? '#ffffff' : '#f6f8fc', fillOpacity: 1, interactive: false },

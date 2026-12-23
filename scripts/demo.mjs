@@ -1,15 +1,17 @@
-// Junta una build de la demo en un solo archivo HTML que se abre con doble clic (sin servidor ni internet).
-// Uso:
-//   VITE_GRUPO=dalton UN_ARCHIVO=1 npx vite build --mode demo --outDir dist-uno
-//   node scripts/un-archivo.mjs dist-uno entregables/grupo-dalton-demo.html
+// Arma la demo de un cliente en un solo archivo HTML, que se abre con doble clic (sin servidor ni internet).
+// Uso: npm run demo -- <cliente>     → entregables/demo-<cliente>.html   (sin cliente: «tu-agencia»)
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const [entrada, salida] = process.argv.slice(2);
-if (!entrada || !salida) {
-  console.error('Uso: node scripts/un-archivo.mjs <carpeta de la build> <archivo .html de salida>');
-  process.exit(1);
-}
+const cliente = process.argv[2] ?? process.env.CLIENTE ?? 'tu-agencia';
+const entrada = path.join('dist-demo', 'un-archivo');
+const salida = path.join('entregables', `demo-${cliente}.html`);
+const r = spawnSync('npx', ['vite', 'build', '--mode', 'demo', '--outDir', entrada], {
+  stdio: 'inherit',
+  env: { ...process.env, CLIENTE: cliente, UN_ARCHIVO: '1' },
+});
+if (r.status !== 0) process.exit(r.status ?? 1);
 
 let html = fs.readFileSync(path.join(entrada, 'index.html'), 'utf8');
 const leer = (ref) => fs.readFileSync(path.join(entrada, ref.replace(/^\.?\//, '')), 'utf8');

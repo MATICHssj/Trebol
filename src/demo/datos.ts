@@ -1,10 +1,11 @@
-// Datos de ejemplo de la demostración según el grupo con el que se compiló (src/grupo.ts).
-// La condición se escribe literal para que el build deje fuera los datos del otro grupo.
-import { sentenciasDemo as sentenciasDalton, USUARIOS_DEMO as usuariosDalton } from '../../shared/demo-dalton';
-import { sentenciasDemo as sentenciasTrebol, USUARIOS_DEMO as usuariosTrebol } from '../../shared/demo';
+// Datos de ejemplo de la demostración, con los lugares del cliente con el que se compiló (clientes/<id>.json).
+import { personasDemo, ponerNombres, sentenciasDemo as sentencias, type OpcionesDemo } from '../../shared/demo';
+import { CLIENTE } from '../grupo';
 
-export const sentenciasDemo = import.meta.env.VITE_GRUPO === 'dalton' ? sentenciasDalton : sentenciasTrebol;
+export const sentenciasDemo = (o: Omit<OpcionesDemo, 'lugares'>) => sentencias({ ...o, lugares: CLIENTE.lugares });
 
 /** Personas de la demostración, para entrar con un toque. */
-export const USUARIOS_DEMO: readonly { email: string; name: string; puesto: string; status: string }[] =
-  import.meta.env.VITE_GRUPO === 'dalton' ? usuariosDalton : usuariosTrebol;
+export const USUARIOS_DEMO = personasDemo(CLIENTE.lugares);
+
+/** Pone el nombre de los lugares en un texto: «Gerente de {honda}». */
+export const conLugares = ponerNombres(CLIENTE.lugares);

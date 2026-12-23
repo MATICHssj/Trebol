@@ -1,4 +1,4 @@
-import { BadgePercent, CarFront, ClipboardList, ShieldCheck, Sparkles, Download, History, House, LayoutDashboard, ListChecks, LogOut, Store, Map as IconoMapa, Menu, Plus, Route, ScanLine, Search, User, Users, Wifi, WifiOff } from 'lucide-react';
+import { CarFront, ClipboardList, ShieldCheck, Sparkles, Download, History, House, LayoutDashboard, ListChecks, LogOut, Map as IconoMapa, Menu, Plus, Route, ScanLine, User, Users, Wifi, WifiOff, Palette } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { DEMO, servidorDemo, WEB } from '../modo';
@@ -6,7 +6,7 @@ import { BannerInstalar } from '../paginas/Instalar';
 import { useSesion } from '../sesion';
 import { Emblema, Logo } from './Marca';
 import { useConfirmar } from './ui';
-import { empezarRecorrido, HAY_RECORRIDO } from '../demo/Recorrido';
+import { empezarRecorrido } from '../demo/Recorrido';
 import { simularSinSenal } from '../api';
 import { useSinSenal, vaciarPendientes } from '../pendientes';
 import { AvisoPendientes } from './SinSenal';
@@ -77,7 +77,7 @@ function BarraDemo() {
   return (
     <div className="no-imprimir flex flex-wrap items-center gap-x-3 gap-y-1 bg-marca-950 px-4 py-2 text-[13px] text-white md:px-8">
       {dialogo}
-      <span className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${WEB ? 'bg-oro-400 text-marca-950' : 'bg-trebol-500'}`}>{WEB ? 'BETA' : 'DEMO'}</span>
+      <span className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${WEB ? 'bg-oro-400 text-marca-950' : 'bg-exito-500'}`}>{WEB ? 'BETA' : 'DEMO'}</span>
       <span className="text-white/75">
         {WEB && 'Datos de ejemplo · '}Entraste como <b className="text-white">{yo?.name}</b>
       </span>
@@ -92,11 +92,9 @@ function BarraDemo() {
           {sinSenal ? <WifiOff className="size-3.5" /> : <Wifi className="size-3.5" />}
           {sinSenal ? 'Sin señal (simulado)' : 'Simular sin señal'}
         </button>
-        {HAY_RECORRIDO && (
-          <button onClick={empezarRecorrido} className="font-semibold text-oro-300 underline-offset-2 hover:underline">
-            Recorrido guiado
-          </button>
-        )}
+        <button onClick={empezarRecorrido} className="font-semibold text-oro-300 underline-offset-2 hover:underline">
+          Recorrido guiado
+        </button>
         <button onClick={() => salir().then(() => navegar('/'))} className="font-semibold underline-offset-2 hover:underline">
           Cambiar de persona
         </button>
@@ -160,14 +158,6 @@ export function Marco() {
             Resumen general
           </EnlaceLateral>
           <div className="my-3 border-t border-white/15" />
-          <EnlaceLateral a="/catalogo" icono={<Store className="size-[18px]" />}>
-            Catálogo para clientes
-          </EnlaceLateral>
-          {puede('catalogo.gestionar') && (
-            <EnlaceLateral a="/promociones" icono={<BadgePercent className="size-[18px]" />}>
-              Promociones
-            </EnlaceLateral>
-          )}
           {(puede('usuarios.gestionar') || puede('usuarios.agencia') || puede('agencias.gestionar')) && (
             <EnlaceLateral a="/panel" icono={<ShieldCheck className="size-[18px]" />}>
               Panel de administración
@@ -181,6 +171,11 @@ export function Marco() {
           {(puede('usuarios.gestionar') || puede('usuarios.agencia') || puede('carros.eliminar')) && (
             <EnlaceLateral a="/altas-bajas" icono={<ClipboardList className="size-[18px]" />}>
               Altas y bajas
+            </EnlaceLateral>
+          )}
+          {puede('agencias.gestionar') && (
+            <EnlaceLateral a="/personalizar" icono={<Palette className="size-[18px]" />}>
+              Personalizar
             </EnlaceLateral>
           )}
           <EnlaceLateral a="/instalar" icono={<Download className="size-[18px]" />}>

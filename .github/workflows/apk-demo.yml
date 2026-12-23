@@ -5,7 +5,7 @@ name: APK de la demo
 on:
   push:
     branches: [main, 'claude/**']
-    paths: ['src/**', 'shared/**', 'worker/**', 'migrations/**', 'android/**', 'public/**', 'index.html', 'package*.json', 'vite.config.ts', 'capacitor.config.json', '.github/workflows/apk-demo.yml']
+    paths: ['src/**', 'shared/**', 'worker/**', 'migrations/**', 'android/**', 'clientes/**', 'index.html', 'package*.json', 'vite.config.ts', 'capacitor.config.json', '.github/workflows/apk-demo.yml']
   workflow_dispatch:
 
 jobs:
@@ -40,10 +40,10 @@ jobs:
         run: ./gradlew assembleDebug --no-daemon
 
       - name: Renombrar
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk trebol-demo.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk demo-agencias.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: trebol-demo-apk
-          path: trebol-demo.apk
+          name: demo-agencias-apk
+          path: demo-agencias.apk
           retention-days: 30

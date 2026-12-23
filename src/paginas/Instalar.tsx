@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { Logo } from '../componentes/Marca';
 import { Encabezado } from '../componentes/ui';
 import { comoApp, DEMO, VERSION, WEB } from '../modo';
-import { GRUPO } from '../grupo';
+import { CLAVE, GRUPO } from '../grupo';
 
 interface EventoInstalar extends Event {
   prompt: () => Promise<void>;
@@ -87,7 +87,7 @@ function Ventajas() {
       ].map(([icono, t, d]) => (
         <li key={t as string} className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
           <b className="flex items-center gap-1.5 text-slate-900">
-            <span className="text-trebol-600">{icono}</span> {t}
+            <span className="text-exito-600">{icono}</span> {t}
           </b>
           <span className="text-slate-600">{d}</span>
         </li>
@@ -139,7 +139,7 @@ function GuiaInstalar() {
   if (comoApp()) {
     return (
       <div className="space-y-4">
-        <div className="flex items-start gap-3 rounded-2xl border border-trebol-200 bg-trebol-50 p-4 text-sm text-trebol-900">
+        <div className="flex items-start gap-3 rounded-2xl border border-exito-200 bg-exito-50 p-4 text-sm text-exito-900">
           <CircleCheck className="mt-0.5 size-5 shrink-0" />
           <span>
             <b className="block">Ya estás usando la app instalada.</b>
@@ -188,7 +188,7 @@ function GuiaInstalar() {
       )}
 
       {lista && (
-        <div className="flex items-start gap-3 rounded-2xl border border-trebol-200 bg-trebol-50 p-4 text-sm text-trebol-900">
+        <div className="flex items-start gap-3 rounded-2xl border border-exito-200 bg-exito-50 p-4 text-sm text-exito-900">
           <CircleCheck className="mt-0.5 size-5 shrink-0" />
           <span>
             <b className="block">¡Listo! {GRUPO.corto} quedó instalada.</b>
@@ -210,7 +210,7 @@ function GuiaInstalar() {
       {equipo === 'android' && (
         <section className="tarjeta space-y-4 p-5">
           <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-            <Smartphone className="size-5 text-trebol-600" /> Instalar en Android
+            <Smartphone className="size-5 text-exito-600" /> Instalar en Android
           </h2>
           {!lista && botonInstalar}
           {rechazada && <p className="text-sm text-slate-600">No se instaló. Puedes volver a intentarlo o seguir los pasos de abajo.</p>}
@@ -253,7 +253,7 @@ function GuiaInstalar() {
       {equipo === 'iphone' && (
         <section className="tarjeta space-y-4 p-5">
           <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-            <Smartphone className="size-5 text-trebol-600" /> Instalar en iPhone o iPad
+            <Smartphone className="size-5 text-exito-600" /> Instalar en iPhone o iPad
           </h2>
           {esIOS && !safariIOS && (
             <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
@@ -289,7 +289,7 @@ function GuiaInstalar() {
       {equipo === 'compu' && (
         <section className="tarjeta space-y-4 p-5">
           <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-            <Monitor className="size-5 text-trebol-600" /> Instalar en la computadora
+            <Monitor className="size-5 text-exito-600" /> Instalar en la computadora
           </h2>
           {!lista && botonInstalar}
           <ol className="space-y-3">
@@ -369,7 +369,7 @@ export function PantallaInstalar() {
   );
 }
 
-const CLAVE_OCULTO = `${GRUPO.clave}.instalar.oculto`;
+const CLAVE_OCULTO = `${CLAVE}.instalar.oculto`;
 
 /** Aviso arriba de la pantalla en el celular mientras la app no esté instalada. */
 export function BannerInstalar() {
@@ -383,7 +383,7 @@ export function BannerInstalar() {
   const { instaladaAhora: lista } = useInstalacion();
   if (!WEB || oculto || comoApp() || lista || (!esAndroid && !esIOS)) return null;
   return (
-    <div className="no-imprimir flex items-center gap-3 bg-trebol-600 px-4 py-2 text-sm text-white">
+    <div className="no-imprimir flex items-center gap-3 bg-exito-600 px-4 py-2 text-sm text-white">
       <Download className="size-4 shrink-0" />
       <Link to="/instalar" className="flex-1 font-semibold underline-offset-2 hover:underline">
         Instala {GRUPO.corto} en tu teléfono: se abre como app propia, sin el navegador.

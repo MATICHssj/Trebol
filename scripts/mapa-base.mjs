@@ -2,14 +2,14 @@
 // Lo usa la versión demo, donde no se pueden cargar mapas de internet.
 // Fuente: límites municipales CONABIO/INEGI 2023 (github.com/PhantomInsights/mexico-geojson, 2023/states/<Estado>.json).
 // Uso:
-//   node scripts/mapa-base.mjs cdmx <Ciudad de México.json> <México.json>   → src/mapa/base.json (Grupo Trébol)
-//   node scripts/mapa-base.mjs gdl <Jalisco.json>                           → src/mapa/base-gdl.json (demo de Grupo Dalton)
+//   node scripts/mapa-base.mjs cdmx <Ciudad de México.json> <México.json>   → src/mapa/base-cdmx.json
+//   node scripts/mapa-base.mjs gdl <Jalisco.json>                           → src/mapa/base-gdl.json
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 // Cada zona: su recuadro, el archivo que genera y qué municipios se pintan más claros (el centro de la zona)
 const ZONAS = {
   // De Álvaro Obregón a Texcoco, y de Gustavo A. Madero a Chalco.
-  cdmx: { zona: { oeste: -99.32, este: -98.76, sur: 19.2, norte: 19.62 }, salida: 'src/mapa/base.json', entidades: ['cdmx', 'mex'] },
+  cdmx: { zona: { oeste: -99.32, este: -98.76, sur: 19.2, norte: 19.62 }, salida: 'src/mapa/base-cdmx.json', entidades: ['cdmx', 'mex'] },
   // Zona metropolitana de Guadalajara: Zapopan, Guadalajara, Tlaquepaque, Tonalá, Tlajomulco y El Salto.
   gdl: { zona: { oeste: -103.5, este: -103.2, sur: 20.5, norte: 20.8 }, salida: 'src/mapa/base-gdl.json', entidades: ['jal'], centro: ['Guadalajara', 'Zapopan', 'San Pedro Tlaquepaque'] },
 };

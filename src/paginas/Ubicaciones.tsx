@@ -29,7 +29,7 @@ export function BotonesLlegar({ lugar, chico }: { lugar: { lat: number | null; l
 function Conteos({ a }: { a: Agencia }) {
   const partes = [
     { n: a.carros ?? 0, t: (a.carros ?? 0) === 1 ? 'carro' : 'carros', c: 'text-slate-900' },
-    { n: a.disponibles ?? 0, t: 'disponibles', c: 'text-trebol-700' },
+    { n: a.disponibles ?? 0, t: 'disponibles', c: 'text-exito-700' },
     { n: a.en_taller ?? 0, t: 'en taller', c: 'text-orange-700' },
     { n: a.llegando ?? 0, t: 'llegando', c: 'text-violet-700' },
   ].filter((p, i) => i === 0 || p.n > 0);
@@ -49,7 +49,7 @@ function Tarjeta({ a, elegida, elegir }: { a: Agencia; elegida: boolean; elegir:
   return (
     <article
       id={`ubic-${a.id}`}
-      className={`tarjeta p-4 transition ${elegida ? 'border-trebol-500 ring-2 ring-trebol-200' : ''} ${a.active ? '' : 'opacity-60'}`}
+      className={`tarjeta p-4 transition ${elegida ? 'border-exito-500 ring-2 ring-exito-200' : ''} ${a.active ? '' : 'opacity-60'}`}
       onClick={elegir}
     >
       <div className="flex items-start gap-3">

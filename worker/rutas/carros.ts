@@ -1058,13 +1058,13 @@ movimientos.get('/', async (c) => {
 });
 
 // ---------------------------------------------------------------------------
-// Catálogo para clientes: publicar, precio de oferta y promoción
+// Ficha del QR (lo que ve quien escanea el auto): mostrarla u ocultarla, precio de oferta, promoción y descripción
 
-carros.put('/:id/catalogo', async (c) => {
+carros.put('/:id/ficha', async (c) => {
   exigir(c, 'catalogo.gestionar');
   const id = c.req.param('id');
   const antes = await buscarCarro(c.env.DB, id);
-  exigirLinea(c, antes.condition, 'publicar ni poner ofertas a');
+  exigirLinea(c, antes.condition, 'cambiar la ficha del QR de');
   const b = await c.req.json<Record<string, unknown>>();
   const published = b.published === undefined ? antes.published : b.published === true || b.published === 1 ? 1 : 0;
   const salePrice = b.sale_price === undefined ? antes.sale_price : entero(b.sale_price, 'El precio de oferta', 0, 100_000_000);
@@ -1076,20 +1076,20 @@ carros.put('/:id/catalogo', async (c) => {
   const desc = b.public_description === undefined ? antes.public_description : texto(b.public_description, 2000);
 
   const cambios: string[] = [];
-  if (published !== antes.published) cambios.push(published ? 'lo publicó en el catálogo' : 'lo ocultó del catálogo');
+  if (published !== antes.published) cambios.push(published ? 'se muestra al escanear' : 'no se muestra al escanear');
   if (salePrice !== antes.sale_price) {
     cambios.push(salePrice === null ? 'quitó el precio de oferta' : `puso precio de oferta ${fmtPrecio(salePrice)} (normal ${fmtPrecio(antes.price)})`);
   }
   if (promoText !== antes.promo_text) cambios.push(promoText ? `promoción «${promoText}»` : 'quitó la promoción');
   if (promoUntil !== antes.promo_until) cambios.push(promoUntil ? `vigente hasta el ${promoUntil}` : 'sin fecha de vencimiento');
-  if (desc !== antes.public_description) cambios.push('descripción para clientes');
+  if (desc !== antes.public_description) cambios.push('descripción');
   if (!cambios.length) return c.json({ ok: true, sinCambios: true });
 
   await c.env.DB.batch([
     c.env.DB.prepare(
       'UPDATE cars SET published = ?, sale_price = ?, promo_text = ?, promo_until = ?, public_description = ?, updated_at = ? WHERE id = ?',
     ).bind(published, salePrice, promoText, promoUntil, desc, ahora(), id),
-    evento(c.env.DB, id, c.var.user.id, 'catalogo', `Catálogo: ${cambios.join(', ')}.`),
+    evento(c.env.DB, id, c.var.user.id, 'catalogo', `Ficha del QR: ${cambios.join(', ')}.`),
   ]);
   return c.json({ ok: true });
 });

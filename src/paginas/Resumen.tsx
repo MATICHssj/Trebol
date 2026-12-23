@@ -66,7 +66,7 @@ export function Resumen({ tipo = '', incrustado = false }: { tipo?: '' | 'nuevo'
         acciones={
           puede('exportar') && (
             <button className="btn-secundario" onClick={exportar} disabled={exportando}>
-              {exportando ? <LoaderCircle className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4 text-trebol-700" />}
+              {exportando ? <LoaderCircle className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4 text-exito-700" />}
               <span className="hidden sm:inline">Exportar a Excel</span>
               <span className="sm:hidden">Excel</span>
             </button>
@@ -87,7 +87,7 @@ export function Resumen({ tipo = '', incrustado = false }: { tipo?: '' | 'nuevo'
 
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
         <Cifra valor={enInventario} nombre="En inventario" color="text-slate-900" a={`/buscar${tipo ? `?tipo=${tipo}` : ''}`} />
-        <Cifra valor={r.por_estado.disponible ?? 0} nombre="Disponibles" color="text-trebol-700" a={`/buscar?estado=disponible${qt}`} />
+        <Cifra valor={r.por_estado.disponible ?? 0} nombre="Disponibles" color="text-exito-700" a={`/buscar?estado=disponible${qt}`} />
         <Cifra valor={r.por_estado.apartado ?? 0} nombre="Apartados" color="text-amber-700" a={`/buscar?estado=apartado${qt}`} />
         <Cifra valor={r.por_estado.taller ?? 0} nombre="En taller" color="text-orange-700" a={`/buscar?estado=taller${qt}`} />
         <Cifra valor={r.en_transito} nombre="En camino" color="text-violet-700" a={`/buscar?agencia=transito&estado=todos${qt}`} />
@@ -106,7 +106,7 @@ export function Resumen({ tipo = '', incrustado = false }: { tipo?: '' | 'nuevo'
           const a = r.antiguedad;
           const total = a.hasta30 + a.de31a60 + a.de61a90 + a.mas90 || 1;
           const tramos = [
-            { n: a.hasta30, t: 'Hasta 30 días', c: 'bg-trebol-500', enlace: `/buscar?agrupar=antiguedad${qt}` },
+            { n: a.hasta30, t: 'Hasta 30 días', c: 'bg-exito-500', enlace: `/buscar?agrupar=antiguedad${qt}` },
             { n: a.de31a60, t: '31 a 60', c: 'bg-sky-500', enlace: `/buscar?agrupar=antiguedad&dias=31${qt}` },
             { n: a.de61a90, t: '61 a 90', c: 'bg-amber-500', enlace: `/buscar?agrupar=antiguedad&dias=61${qt}` },
             { n: a.mas90, t: 'Más de 90', c: 'bg-red-500', enlace: `/buscar?agrupar=antiguedad&dias=90${qt}` },
@@ -204,7 +204,7 @@ export function Resumen({ tipo = '', incrustado = false }: { tipo?: '' | 'nuevo'
                       </Link>
                     </td>
                     <td className="px-2 text-right font-bold tabular-nums">{a.total}</td>
-                    <td className="px-2 text-right tabular-nums text-trebol-700">{a.disponible || '·'}</td>
+                    <td className="px-2 text-right tabular-nums text-exito-700">{a.disponible || '·'}</td>
                     <td className="px-2 text-right tabular-nums text-amber-700">{a.apartado || '·'}</td>
                     <td className="px-2 text-right tabular-nums text-orange-700">{a.taller || '·'}</td>
                     <td className="px-4 text-right tabular-nums text-violet-700">{a.llegando ? `+${a.llegando}` : '·'}</td>

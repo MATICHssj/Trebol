@@ -82,7 +82,7 @@ export function Cuenta() {
           </Campo>
         </div>
         {msg.error && <MensajeError texto={msg.error} />}
-        {msg.datos && <p className="text-sm font-medium text-trebol-700">{msg.datos}</p>}
+        {msg.datos && <p className="text-sm font-medium text-exito-700">{msg.datos}</p>}
         <button className="btn-primario" disabled={guardando === 'datos'}>
           {guardando === 'datos' && <LoaderCircle className="size-4 animate-spin" />} Guardar
         </button>
@@ -124,7 +124,7 @@ export function Cuenta() {
           </Campo>
         </div>
         {msg.errorP && <MensajeError texto={msg.errorP} />}
-        {msg.password && <p className="text-sm font-medium text-trebol-700">{msg.password}</p>}
+        {msg.password && <p className="text-sm font-medium text-exito-700">{msg.password}</p>}
         <button className="btn-secundario" disabled={guardando === 'password'}>
           {guardando === 'password' && <LoaderCircle className="size-4 animate-spin" />} Cambiar contraseña
         </button>

@@ -1,7 +1,7 @@
 import { DEMO, servidorDemo } from './modo';
-import { GRUPO } from './grupo';
+import { CLAVE } from './grupo';
 
-const CLAVE_TOKEN = DEMO ? `${GRUPO.clave}.demo.token` : `${GRUPO.clave}.token`;
+const CLAVE_TOKEN = DEMO ? `${CLAVE}.demo.token` : `${CLAVE}.token`;
 let tokenEnMemoria: string | null = null;
 
 export function leerToken(): string | null {

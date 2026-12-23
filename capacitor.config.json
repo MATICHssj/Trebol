@@ -1,8 +1,8 @@
 {
-  "appId": "app.trebol.inventario.demo",
-  "appName": "Trébol Demo",
+  "appId": "app.inventario.agencias.demo",
+  "appName": "Patio al Día",
   "webDir": "dist-demo",
   "android": {
-    "backgroundColor": "#12408a"
+    "backgroundColor": "#024b54"
   }
 }

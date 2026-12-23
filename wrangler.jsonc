@@ -1,6 +1,7 @@
 {
+  // Cada agencia que compra tiene su propia copia: su nombre aquí («name») y su propia base («database_id»). Ver README.
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "trebol",
+  "name": "patio-al-dia",
   "main": "./worker/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -11,17 +12,17 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "trebol",
+      "database_name": "patio-al-dia",
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
     }
   ],
   // Fotos en R2 (recomendado al pasar de ~1,500 fotos: la base gratis llega a 500 MB). Para activarlo:
   //   1) En Cloudflare, activa R2 (pide un método de pago aunque los primeros 10 GB sean gratis).
-  //   2) npx wrangler r2 bucket create trebol-fotos
+  //   2) npx wrangler r2 bucket create patio-al-dia-fotos
   //   3) Quita las barras de las 3 líneas de abajo y vuelve a publicar. Las fotos que ya estaban siguen en la base.
   // "r2_buckets": [
-  //   { "binding": "FOTOS", "bucket_name": "trebol-fotos" }
+  //   { "binding": "FOTOS", "bucket_name": "patio-al-dia-fotos" }
   // ],
   "observability": { "enabled": true }
 }

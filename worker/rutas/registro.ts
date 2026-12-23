@@ -439,7 +439,7 @@ registro.get('/pendientes', async (c) => {
         nivel: 'info',
         icono: 'foto',
         titulo: r.sin_foto === 1 ? '1 carro sin foto' : `${r.sin_foto} carros sin foto`,
-        detalle: 'Con foto se reconocen más rápido en el patio y se ven mejor en el catálogo.',
+        detalle: 'Con foto se reconocen más rápido en el patio y se ven mejor al escanear el QR.',
         enlace: `/buscar?falta=foto${unaAgencia}${tl}`,
         n: r.sin_foto,
       });

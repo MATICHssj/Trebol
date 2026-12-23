@@ -193,7 +193,7 @@ agencias.post('/leer-enlace', async (c) => {
     for (let i = 0; i < 4 && !punto; i++) {
       let r: Response;
       try {
-        r = await fetch(final, { redirect: 'manual', headers: { 'User-Agent': 'Mozilla/5.0 (TrebolInventario)' } });
+        r = await fetch(final, { redirect: 'manual', headers: { 'User-Agent': 'Mozilla/5.0 (InventarioAgencias)' } });
       } catch {
         error(400, 'No se pudo abrir ese enlace. Copia la dirección completa desde el navegador o marca el punto en el mapa.');
       }
@@ -217,7 +217,7 @@ agencias.get('/buscar-direccion', async (c) => {
   const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=mx&limit=6&accept-language=es&q=${encodeURIComponent(q)}`;
   let r: Response;
   try {
-    r = await fetch(url, { headers: { 'User-Agent': 'TrebolInventario/0.1' } });
+    r = await fetch(url, { headers: { 'User-Agent': 'InventarioAgencias/0.1' } });
   } catch {
     error(400, 'No se pudo buscar la dirección. Intenta pegando un enlace de Google Maps.');
   }

@@ -8,11 +8,15 @@ interface ImportMetaEnv {
   readonly VITE_FECHA?: string;
   /** Commit corto con el que se compiló */
   readonly VITE_COMMIT?: string;
-  /** Sitio de la versión web: 'clientes' (Trébol Agencias, el catálogo) o 'equipo' (Grupo Trébol) */
+  /** Dirección completa del sitio web publicado, con «/» al final (la usan los QR de la demo) */
   readonly VITE_SITIO?: string;
-  /** Ruta base de cada sitio en la versión web */
-  readonly VITE_BASE_CLIENTES?: string;
-  readonly VITE_BASE_EQUIPO?: string;
-  /** Grupo de agencias: sin valor (Grupo Trébol) o 'dalton' (demostración para Grupo Dalton) */
-  readonly VITE_GRUPO?: string;
+}
+
+/** Datos del cliente (clientes/<id>.json) */
+declare const __CLIENTE__: import('../shared/cliente').Cliente;
+
+/** Mapa dibujado de la zona del cliente (src/mapa/base-<zona>.json) */
+declare module '#mapa-base' {
+  const base: { municipios: { n: string; e: string; c: [number, number]; p: [number, number][][] }[] };
+  export default base;
 }

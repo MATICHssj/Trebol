@@ -9,7 +9,7 @@ import { Campo, Cargando, Encabezado, MensajeError } from '../componentes/ui';
 import { useAgencias } from '../datos';
 import { useSesion } from '../sesion';
 import { reducirImagen } from '../util';
-import { GRUPO } from '../grupo';
+import { CLIENTE } from '../grupo';
 import { agenciaMultimarca } from '../../shared/reglas';
 
 const MARCAS = [
@@ -22,13 +22,16 @@ const MODELOS_CHEVROLET = [
 ];
 const COLORES = ['Blanco', 'Negro', 'Gris', 'Plata', 'Rojo', 'Azul', 'Verde', 'Beige', 'Café', 'Vino', 'Naranja', 'Amarillo', 'Dorado'];
 
+/** Marca que se propone si la agencia de la persona no vende una sola */
+const MARCA_INICIAL = CLIENTE.marcaInicial ?? '';
+
 type Form = Record<
   'stock_number' | 'vin' | 'plates' | 'brand' | 'model' | 'version' | 'year' | 'color' | 'mileage' | 'transmission' | 'price' | 'status' | 'condition' | 'notes' | 'agency_id' | 'home_agency_id',
   string
 >;
 
 const VACIO: Form = {
-  stock_number: '', vin: '', plates: '', brand: GRUPO.marcaInicial, model: '', version: '', year: '', color: '', mileage: '',
+  stock_number: '', vin: '', plates: '', brand: MARCA_INICIAL, model: '', version: '', year: '', color: '', mileage: '',
   transmission: '', price: '', status: 'disponible', condition: 'nuevo', notes: '', agency_id: '', home_agency_id: '',
 };
 
@@ -59,14 +62,14 @@ export function CarroFormulario() {
   const marcaAgencia = agencias.find((a) => a.id === f.agency_id)?.brand;
   useEffect(() => {
     if (editando || !marcaAgencia || agenciaMultimarca({ brand: marcaAgencia })) return;
-    setF((x) => (x.condition === 'nuevo' && (!x.brand || x.brand === GRUPO.marcaInicial) ? { ...x, brand: marcaAgencia } : x));
+    setF((x) => (x.condition === 'nuevo' && (!x.brand || x.brand === MARCA_INICIAL) ? { ...x, brand: marcaAgencia } : x));
   }, [editando, marcaAgencia, f.condition]);
   const [enTransito, setEnTransito] = useState(false);
   const [cargando, setCargando] = useState(editando);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState<string | null>(null);
   const [fotos, setFotos] = useState<File[]>([]);
-  // Catálogo para clientes (solo con permiso)
+  // Ficha del QR (solo con permiso)
   const [cat, setCat] = useState({ published: true, sale_price: '', promo_text: '', promo_until: '', public_description: '' });
   const [catOriginal, setCatOriginal] = useState('');
   const entradaFotos = useRef<HTMLInputElement>(null);
@@ -132,10 +135,10 @@ export function CarroFormulario() {
       let carroId = id;
       if (editando) {
         await api(`/carros/${id}`, { method: 'PUT', body: cuerpo });
-        if (puede('catalogo.gestionar') && JSON.stringify(cat) !== catOriginal) await api(`/carros/${id}/catalogo`, { method: 'PUT', body: cat });
+        if (puede('catalogo.gestionar') && JSON.stringify(cat) !== catOriginal) await api(`/carros/${id}/ficha`, { method: 'PUT', body: cat });
       } else {
         carroId = (await api<{ id: string }>('/carros', { body: cuerpo })).id;
-        if (puede('catalogo.gestionar')) await api(`/carros/${carroId}/catalogo`, { method: 'PUT', body: cat });
+        if (puede('catalogo.gestionar')) await api(`/carros/${carroId}/ficha`, { method: 'PUT', body: cat });
         for (let i = 0; i < fotos.length; i++) {
           setGuardando(`Subiendo foto ${i + 1} de ${fotos.length}…`);
           const blob = await reducirImagen(fotos[i]);
@@ -221,7 +224,7 @@ export function CarroFormulario() {
 
       <Seccion titulo="Descripción">
         <Campo etiqueta="Marca *">
-          <input className="entrada" required list="marcas" value={f.brand} onChange={cambiar('brand')} placeholder={`Ej. ${GRUPO.marcaInicial || 'Toyota'}`} />
+          <input className="entrada" required list="marcas" value={f.brand} onChange={cambiar('brand')} placeholder={`Ej. ${MARCA_INICIAL || 'Toyota'}`} />
         </Campo>
         <Campo etiqueta="Modelo *">
           <input className="entrada" required list={f.brand.trim().toLowerCase() === 'chevrolet' ? 'modelos-chevrolet' : undefined} value={f.model} onChange={cambiar('model')} placeholder="Ej. Tracker" />
@@ -317,10 +320,10 @@ export function CarroFormulario() {
       )}
 
       {puede('catalogo.gestionar') && (
-        <Seccion titulo="Para clientes (catálogo)" nota="Lo que ve un cliente en el catálogo y al escanear el QR. No pongas datos internos.">
+        <Seccion titulo="Al escanear el QR" nota="Lo que ve cualquier persona que escanee este carro en la agencia. No pongas datos internos.">
           <label className="flex items-center gap-3 text-sm sm:col-span-2">
             <input type="checkbox" className="size-5 accent-marca-700" checked={cat.published} onChange={(e) => setCat({ ...cat, published: e.target.checked })} />
-            Publicar en el catálogo (solo se muestra mientras esté «Disponible»)
+            Mostrar la información del carro (solo mientras esté «Disponible»)
           </label>
           <Campo etiqueta="Precio de oferta" ayuda="Vacío = sin oferta">
             <input className="entrada" inputMode="numeric" value={cat.sale_price} onChange={(e) => setCat({ ...cat, sale_price: e.target.value })} />
@@ -334,7 +337,7 @@ export function CarroFormulario() {
             </Campo>
           </div>
           <div className="sm:col-span-2">
-            <Campo etiqueta="Descripción para clientes">
+            <Campo etiqueta="Descripción">
               <textarea className="entrada min-h-20" maxLength={2000} value={cat.public_description} onChange={(e) => setCat({ ...cat, public_description: e.target.value })} placeholder="Equipamiento, estado, por qué vale la pena…" />
             </Campo>
           </div>

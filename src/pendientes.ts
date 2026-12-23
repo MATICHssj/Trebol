@@ -4,7 +4,7 @@
 // muestra: nunca se guarda nada encima de lo que ya registró alguien más.
 import { useEffect, useState } from 'react';
 import { alCambiarSenal, api, ErrorApi, leerToken, sinSenalSimulada } from './api';
-import { GRUPO } from './grupo';
+import { CLAVE as CLAVE_CLIENTE } from './grupo';
 import { DEMO } from './modo';
 
 export interface Pendiente {
@@ -32,7 +32,7 @@ interface Estado {
   enviando: boolean;
 }
 
-const CLAVE = `${GRUPO.clave}${DEMO ? '.demo' : ''}.pendientes`;
+const CLAVE = `${CLAVE_CLIENTE}${DEMO ? '.demo' : ''}.pendientes`;
 let estado: Estado = { cola: [], rechazados: [], enviados: [], enviando: false };
 const oyentes = new Set<(e: Estado) => void>();
 

@@ -30,7 +30,7 @@ export function Pendientes() {
   if (!datos) return null;
   if (!datos.length) {
     return (
-      <p className="flex items-center gap-2 rounded-2xl bg-trebol-50 px-4 py-3 text-sm font-medium text-trebol-800 ring-1 ring-trebol-200">
+      <p className="flex items-center gap-2 rounded-2xl bg-exito-50 px-4 py-3 text-sm font-medium text-exito-800 ring-1 ring-exito-200">
         <CircleCheck className="size-5 shrink-0" /> Estás al día: no tienes nada pendiente.
       </p>
     );

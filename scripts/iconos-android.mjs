@@ -1,15 +1,16 @@
-// Íconos y pantalla de inicio del APK (trébol blanco sobre azul), con las medidas de la plantilla de Capacitor.
+// Íconos y pantalla de inicio del APK con el emblema y el color del cliente, en las medidas de la plantilla de Capacitor.
+// Uso: CLIENTE=<id> node scripts/iconos-android.mjs
 import sharp from 'sharp';
-import { readdirSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, renameSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { variablesDeColor } from '../shared/colores.ts';
+import { emblemaSvg } from '../shared/emblema.ts';
 
+const cliente = JSON.parse(readFileSync(`clientes/${process.env.CLIENTE || 'tu-agencia'}.json`, 'utf8'));
 const RES = 'android/app/src/main/res';
-const AZUL = '#174ea6';
-const CORAZON = 'M0 0 C -14 -11 -22 -21 -15 -30 C -9 -37 -2 -34 0 -28 C 2 -34 9 -37 15 -30 C 22 -21 14 -11 0 0 Z';
-const hojas = (escala) =>
-  `<g transform="translate(50 50) scale(${escala})" fill="#ffffff">${[45, 135, 225, 315]
-    .map((a) => `<path d="${CORAZON}" transform="rotate(${a}) translate(0 -3)"/>`)
-    .join('')}</g>`;
+const FONDO = variablesDeColor(cliente.color, cliente.acento)['--color-marca-700'];
+const emblema = (escala) =>
+  `<g transform="translate(50 50) scale(${escala})">${emblemaSvg(cliente.logo ? 'iniciales' : cliente.emblema, cliente.nombre, '#ffffff')}</g>`;
 const svg = (w, h, cuerpo) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${w}" height="${h}">${cuerpo}</svg>`);
 
 async function medidas(archivo) {
@@ -25,23 +26,21 @@ for (const dir of readdirSync(RES)) {
     if (!nombre.endsWith('.png')) continue;
     const [w, h] = await medidas(archivo);
     let imagen;
-    if (nombre === 'ic_launcher.png') imagen = svg(w, h, `<rect width="100" height="100" rx="22" fill="${AZUL}"/>${hojas(1.02)}`);
-    else if (nombre === 'ic_launcher_round.png') imagen = svg(w, h, `<circle cx="50" cy="50" r="50" fill="${AZUL}"/>${hojas(0.95)}`);
-    else if (nombre === 'ic_launcher_foreground.png') imagen = svg(w, h, hojas(0.72)); // zona segura del ícono adaptable
+    if (nombre === 'ic_launcher.png') imagen = svg(w, h, `<rect width="100" height="100" rx="22" fill="${FONDO}"/>${emblema(1.02)}`);
+    else if (nombre === 'ic_launcher_round.png') imagen = svg(w, h, `<circle cx="50" cy="50" r="50" fill="${FONDO}"/>${emblema(0.95)}`);
+    else if (nombre === 'ic_launcher_foreground.png') imagen = svg(w, h, emblema(0.72)); // zona segura del ícono adaptable
     else if (nombre === 'splash.png') {
-      // Fondo azul con el trébol al centro (sin deformar en pantallas apaisadas)
+      // Fondo del color de la agencia con el emblema al centro (sin deformar en pantallas apaisadas)
       const lado = Math.round(Math.min(w, h) * 0.28);
-      const trebol = await sharp(svg(lado, lado, hojas(1.05))).png().toBuffer();
-      await sharp({ create: { width: w, height: h, channels: 4, background: AZUL } })
-        .composite([{ input: trebol, gravity: 'center' }])
+      const centro = await sharp(svg(lado, lado, emblema(1.05))).png().toBuffer();
+      await sharp({ create: { width: w, height: h, channels: 4, background: FONDO } })
+        .composite([{ input: centro, gravity: 'center' }])
         .png()
         .toFile(archivo + '.tmp');
-      const { renameSync } = await import('node:fs');
       renameSync(archivo + '.tmp', archivo);
       continue;
     } else continue;
     await sharp(imagen).png().toFile(archivo + '.tmp');
-    const { renameSync } = await import('node:fs');
     renameSync(archivo + '.tmp', archivo);
   }
 }

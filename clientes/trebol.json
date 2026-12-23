@@ -1,0 +1,12 @@
+{
+  "id": "trebol",
+  "nombre": "Grupo Trébol",
+  "corto": "Trébol",
+  "lema": "Inventario de nuevos y seminuevos",
+  "color": "#174ea6",
+  "acento": "#e0b04a",
+  "emblema": "trebol",
+  "logo": null,
+  "marcaInicial": "Chevrolet",
+  "mapa": { "base": "cdmx", "centro": [19.4, -99.03], "zona": "Ciudad de México y Estado de México" }
+}

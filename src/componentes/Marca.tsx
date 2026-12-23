@@ -1,48 +1,22 @@
-// Identidad visual del grupo: trébol de cuatro corazones, azul de agencia y verde trébol.
-// En la demostración de Grupo Dalton el emblema es una estrella de cuatro puntas genérica (no el logo del grupo).
-import { ES_DALTON, GRUPO } from '../grupo';
+// Identidad visual de la agencia (src/grupo.ts): su logo, o un emblema de un solo color, y las ilustraciones con sus colores.
+import { emblemaSvg as dibujar } from '../../shared/emblema';
+import { GRUPO } from '../grupo';
 
-/** Trazo de un corazón con la punta en (0,0), apuntando hacia el centro del trébol. */
-const CORAZON = 'M0 0 C -14 -11 -22 -21 -15 -30 C -9 -37 -2 -34 0 -28 C 2 -34 9 -37 15 -30 C 22 -21 14 -11 0 0 Z';
+// Un logo propio trae sus colores y no siempre se distingue sobre un fondo: donde va de un solo color se usan las iniciales.
+const emblemaPlano = () => (GRUPO.logo ? 'iniciales' : GRUPO.emblema);
 
-/** Las cuatro hojas del trébol, centradas en (0,0), dentro de un cuadro de ~80 unidades. */
-export function HojasTrebol({ color = 'currentColor' }: { color?: string }) {
-  return (
-    <g fill={color}>
-      {[45, 135, 225, 315].map((a) => (
-        <path key={a} d={CORAZON} transform={`rotate(${a}) translate(0 -3)`} />
-      ))}
-    </g>
-  );
-}
-
-const ESTRELLA = 'M0 -34 L8 -8 L34 0 L8 8 L0 34 L-8 8 L-34 0 L-8 -8 Z';
-
-/** Emblema del grupo, centrado en (0,0) dentro de un cuadro de ~80 unidades: el trébol, o la estrella de la demo de Dalton. */
+/** Emblema de la agencia en un solo color, centrado en (0,0) dentro de un cuadro de ~80 unidades. */
 export function Emblema({ color = 'currentColor' }: { color?: string }) {
-  if (ES_DALTON) {
-    return (
-      <g fill={color}>
-        <path d={ESTRELLA} />
-        <path d={ESTRELLA} transform="rotate(45) scale(.6)" opacity=".55" />
-      </g>
-    );
-  }
-  return <HojasTrebol color={color} />;
+  return <g dangerouslySetInnerHTML={{ __html: dibujar(emblemaPlano(), GRUPO.nombre, color) }} />;
 }
 
 /** El emblema como texto SVG (para los pines del mapa, que Leaflet pinta como HTML). */
 export function emblemaSvg(color: string): string {
-  if (ES_DALTON) {
-    return `<svg viewBox="-40 -40 80 80" aria-hidden="true"><g fill="${color}"><path d="${ESTRELLA}"/><path d="${ESTRELLA}" transform="rotate(45) scale(.6)" opacity=".55"/></g></svg>`;
-  }
-  return `<svg viewBox="-40 -40 80 80" aria-hidden="true"><g fill="${color}">${[45, 135, 225, 315]
-    .map((a) => `<path d="${CORAZON}" transform="rotate(${a}) translate(0 -3)"/>`)
-    .join('')}</g></svg>`;
+  return `<svg viewBox="-40 -40 80 80" aria-hidden="true">${dibujar(emblemaPlano(), GRUPO.nombre, color)}</svg>`;
 }
 
-/** Ícono de la app: el emblema en blanco sobre azul. */
-export function IconoGrupo({ className = 'size-10', fondo = '#174ea6', hojas = '#ffffff' }: { className?: string; fondo?: string; hojas?: string }) {
+/** Ícono de la agencia: el emblema sobre su color. */
+export function IconoGrupo({ className = 'size-10', fondo = 'var(--color-marca-700)', hojas = '#ffffff' }: { className?: string; fondo?: string; hojas?: string }) {
   return (
     <svg viewBox="0 0 100 100" className={className} aria-hidden>
       <rect width="100" height="100" rx="24" fill={fondo} />
@@ -53,23 +27,18 @@ export function IconoGrupo({ className = 'size-10', fondo = '#174ea6', hojas = '
   );
 }
 
-export function Logo({
-  chico,
-  claro,
-  nombre = GRUPO.nombre,
-  lema = GRUPO.lema,
-}: {
-  chico?: boolean;
-  claro?: boolean;
-  nombre?: string;
-  lema?: string;
-}) {
+export function Logo({ chico, claro, lema = GRUPO.lema }: { chico?: boolean; claro?: boolean; lema?: string }) {
+  const alto = chico ? 'h-8' : 'h-10';
   return (
-    <div className="flex items-center gap-2.5">
-      <IconoGrupo className={chico ? 'size-8' : 'size-10'} fondo={claro ? '#ffffff' : '#174ea6'} hojas={claro ? '#22a052' : '#ffffff'} />
-      <div className="leading-tight">
-        <div className={`font-extrabold tracking-tight ${claro ? 'text-white' : 'text-marca-900'} ${chico ? 'text-base' : 'text-lg'}`}>{nombre}</div>
-        <div className={`text-[11px] font-medium ${claro ? 'text-white/70' : 'text-slate-500'}`}>{lema}</div>
+    <div className="flex min-w-0 items-center gap-2.5">
+      {GRUPO.logo ? (
+        <img src={GRUPO.logo} alt="" className={`${alto} w-auto max-w-[7.5rem] shrink-0 rounded-lg bg-white object-contain ${claro ? 'p-1' : ''}`} />
+      ) : (
+        <IconoGrupo className={`shrink-0 ${chico ? 'size-8' : 'size-10'}`} fondo={claro ? '#ffffff' : undefined} hojas={claro ? 'var(--color-marca-700)' : '#ffffff'} />
+      )}
+      <div className="min-w-0 leading-tight">
+        <div className={`truncate font-extrabold tracking-tight ${claro ? 'text-white' : 'text-marca-900'} ${chico ? 'text-base' : 'text-lg'}`}>{GRUPO.nombre}</div>
+        {lema && <div className={`truncate text-[11px] font-medium ${claro ? 'text-white/70' : 'text-slate-500'}`}>{lema}</div>}
       </div>
     </div>
   );
@@ -78,12 +47,12 @@ export function Logo({
 function Auto({ x, color, flip }: { x: number; color: string; flip?: boolean }) {
   return (
     <g transform={`translate(${x} 214) ${flip ? 'scale(-1 1)' : ''}`}>
-      <ellipse cx="0" cy="30" rx="62" ry="6" fill="#0d3068" opacity=".18" />
+      <ellipse cx="0" cy="30" rx="62" ry="6" fill="var(--color-marca-900)" opacity=".18" />
       <path
         d="M-58 18c0-9 5-14 14-15l21-4 18-15c5-4 10-5 16-5h30c7 0 12 2 16 6l15 14 16 3c9 2 13 6 13 15v6c0 3-2 5-5 5h-11a15 15 0 0 0-30 0h-48a15 15 0 0 0-30 0h-10c-3 0-5-2-5-5z"
         fill={color}
       />
-      <path d="M-8 -12c3-3 6-4 10-4h12v16h-35zM20 -16h13c4 0 7 2 9 4l11 12h-33z" fill="#e8f1ff" opacity=".9" />
+      <path d="M-8 -12c3-3 6-4 10-4h12v16h-35zM20 -16h13c4 0 7 2 9 4l11 12h-33z" fill="var(--color-marca-50)" opacity=".9" />
       <circle cx="-30" cy="28" r="11" fill="#1e293b" />
       <circle cx="-30" cy="28" r="4.5" fill="#cbd5e1" />
       <circle cx="54" cy="28" r="11" fill="#1e293b" />
@@ -98,12 +67,12 @@ export function IlustracionAgencia({ className = '' }: { className?: string }) {
     <svg viewBox="0 0 480 260" className={className} role="img" aria-label={`Agencia de autos de ${GRUPO.nombre}`}>
       <defs>
         <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#2f74e0" />
-          <stop offset="1" stopColor="#174ea6" />
+          <stop offset="0" stopColor="var(--color-marca-500)" />
+          <stop offset="1" stopColor="var(--color-marca-700)" />
         </linearGradient>
         <linearGradient id="vidrio" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#d9e8ff" />
-          <stop offset="1" stopColor="#84b4fb" />
+          <stop offset="0" stopColor="var(--color-marca-100)" />
+          <stop offset="1" stopColor="var(--color-marca-300)" />
         </linearGradient>
       </defs>
       <rect width="480" height="260" fill="url(#cielo)" />
@@ -112,26 +81,26 @@ export function IlustracionAgencia({ className = '' }: { className?: string }) {
       </g>
       {/* edificio */}
       <rect x="70" y="70" width="340" height="150" rx="6" fill="#f8fafc" />
-      <rect x="70" y="70" width="340" height="34" rx="6" fill="#12408a" />
-      <rect x="70" y="96" width="340" height="8" fill="#0d3068" opacity=".35" />
+      <rect x="70" y="70" width="340" height="34" rx="6" fill="var(--color-marca-800)" />
+      <rect x="70" y="96" width="340" height="8" fill="var(--color-marca-900)" opacity=".35" />
       <g transform="translate(112 87) scale(.33)">
         <Emblema color="#ffffff" />
       </g>
       <text x="132" y="93" fill="#ffffff" fontFamily="Inter, system-ui, sans-serif" fontWeight="800" fontSize="15" letterSpacing=".5">
         {GRUPO.nombre.toUpperCase()}
       </text>
-      <text x="398" y="93" textAnchor="end" fill="#b5d2ff" fontFamily="Inter, system-ui, sans-serif" fontWeight="600" fontSize="10">
+      <text x="398" y="93" textAnchor="end" fill="var(--color-marca-200)" fontFamily="Inter, system-ui, sans-serif" fontWeight="600" fontSize="10">
         Nuevos · Seminuevos
       </text>
       {/* ventanales */}
       {[0, 1, 2, 3, 4].map((i) => (
         <rect key={i} x={86 + i * 64} y="116" width="56" height="92" rx="3" fill="url(#vidrio)" />
       ))}
-      <rect x="214" y="146" width="52" height="62" fill="#0d3068" opacity=".85" />
+      <rect x="214" y="146" width="52" height="62" fill="var(--color-marca-900)" opacity=".85" />
       {/* piso */}
-      <rect x="0" y="220" width="480" height="40" fill="#0d3068" />
-      <rect x="0" y="220" width="480" height="3" fill="#22a052" />
-      <Auto x={140} color="#22a052" />
+      <rect x="0" y="220" width="480" height="40" fill="var(--color-marca-900)" />
+      <rect x="0" y="220" width="480" height="3" fill="var(--color-oro-400)" />
+      <Auto x={140} color="var(--color-oro-400)" />
       <Auto x={330} color="#f8fafc" flip />
     </svg>
   );
@@ -197,9 +166,9 @@ export function FachadaFondo({ className = '' }: { className?: string }) {
           <stop offset="1" stopColor="#ffffff" stopOpacity=".06" />
         </linearGradient>
         <linearGradient id="fachada-desvanecer" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#0a2250" stopOpacity=".95" />
-          <stop offset=".45" stopColor="#0a2250" stopOpacity=".35" />
-          <stop offset="1" stopColor="#0a2250" stopOpacity="0" />
+          <stop offset="0" stopColor="var(--color-marca-950)" stopOpacity=".95" />
+          <stop offset=".45" stopColor="var(--color-marca-950)" stopOpacity=".35" />
+          <stop offset="1" stopColor="var(--color-marca-950)" stopOpacity="0" />
         </linearGradient>
       </defs>
       {/* edificio */}
@@ -218,12 +187,12 @@ export function FachadaFondo({ className = '' }: { className?: string }) {
       <rect x="558" y="190" width="84" height="90" fill="#ffffff" opacity=".16" />
       {/* columnas y techo */}
       <rect x="60" y="58" width="1080" height="12" rx="6" fill="#ffffff" opacity=".18" />
-      <rect x="60" y="286" width="1080" height="6" fill="#e0b04a" opacity=".55" />
+      <rect x="60" y="286" width="1080" height="6" fill="var(--color-oro-400)" opacity=".55" />
       {/* banderines */}
       {[40, 1150].map((x) => (
         <g key={x} opacity=".35">
           <rect x={x} y="40" width="4" height="252" fill="#ffffff" />
-          <rect x={x + 4} y="48" width="26" height="70" rx="3" fill="#22a052" />
+          <rect x={x + 4} y="48" width="26" height="70" rx="3" fill="var(--color-oro-400)" />
         </g>
       ))}
       {/* piso */}

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Trébol Demo</string>
-    <string name="title_activity_main">Trébol Demo</string>
-    <string name="package_name">app.trebol.inventario.demo</string>
-    <string name="custom_url_scheme">app.trebol.inventario.demo</string>
+    <string name="app_name">Patio al Día</string>
+    <string name="title_activity_main">Patio al Día</string>
+    <string name="package_name">app.inventario.agencias.demo</string>
+    <string name="custom_url_scheme">app.inventario.agencias.demo</string>
 </resources>

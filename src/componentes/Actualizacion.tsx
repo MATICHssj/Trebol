@@ -1,10 +1,10 @@
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { WEB } from '../modo';
+import { DEMO, WEB } from '../modo';
 import { GRUPO } from '../grupo';
 
 /**
- * Versión web: registra el service worker (la app funciona sin internet y se instala como app) y, cuando se
+ * Registra el service worker (la app funciona sin internet y se instala como app) y, cuando se
  * publica una versión nueva en la nube, avisa con «Actualizar». Busca versión nueva al abrirla y cada 30 minutos.
  */
 export function AvisoActualizacion() {
@@ -12,7 +12,7 @@ export function AvisoActualizacion() {
   const [actualizando, setActualizando] = useState(false);
 
   useEffect(() => {
-    if (!WEB || !('serviceWorker' in navigator)) return;
+    if (import.meta.env.DEV || (DEMO && !WEB) || !('serviceWorker' in navigator)) return;
     const base = import.meta.env.BASE_URL;
     let registro: ServiceWorkerRegistration | undefined;
     let recargando = false;
@@ -60,7 +60,7 @@ export function AvisoActualizacion() {
         <span className="text-white/75">Actualiza para tener lo más reciente.</span>
       </span>
       <button
-        className="rounded-xl bg-trebol-500 px-3 py-2 font-semibold hover:bg-trebol-600"
+        className="rounded-xl bg-exito-500 px-3 py-2 font-semibold hover:bg-exito-600"
         disabled={actualizando}
         onClick={() => {
           setActualizando(true);

@@ -11,7 +11,7 @@ export const TIPO_REGISTRO: Record<string, string> = {
   estado: 'Cambio de estado',
   venta: 'Apartado o venta',
   ubicacion: 'Corrección de ubicación',
-  catalogo: 'Catálogo',
+  catalogo: 'Ficha del QR',
   reporte: 'Aviso de ubicación',
   conteo: 'Conteo de patio',
   personal: 'Personal',

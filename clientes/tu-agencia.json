@@ -1,0 +1,11 @@
+{
+  "id": "tu-agencia",
+  "nombre": "Tu Agencia",
+  "corto": "Tu Agencia",
+  "lema": "Inventario de nuevos y seminuevos",
+  "color": "#0b5c66",
+  "acento": "#f4a63a",
+  "emblema": "auto",
+  "logo": null,
+  "mapa": { "base": "cdmx", "centro": [19.4, -99.1], "zona": "Ciudad de México y Estado de México" }
+}

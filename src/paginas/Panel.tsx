@@ -1,5 +1,4 @@
 import {
-  BadgePercent,
   ChevronRight,
   ClipboardList,
   FileSpreadsheet,
@@ -12,6 +11,7 @@ import {
   ShieldCheck,
   UserCheck,
   Users,
+  Palette,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -129,7 +129,7 @@ export function Panel() {
         <Cifra n={k.por_aprobar} nombre="Cuentas por aprobar" a="/personal" color={k.por_aprobar ? 'text-amber-700' : 'text-slate-900'} />
         <Cifra n={k.carros} nombre="Carros en inventario" a="/buscar" />
         <Cifra n={k.apartados} nombre="Apartados" a="/buscar?estado=apartado" color="text-amber-700" />
-        <Cifra n={k.vendidos_mes} nombre="Vendidos este mes" a="/buscar?estado=vendido" color="text-trebol-700" />
+        <Cifra n={k.vendidos_mes} nombre="Vendidos este mes" a="/buscar?estado=vendido" color="text-exito-700" />
         <Cifra n={k.avisos} nombre="Ubicaciones en duda" a="/buscar?agencia=revisar" color={k.avisos ? 'text-orange-700' : 'text-slate-900'} />
         <Cifra n={k.demorados} nombre="Traslados demorados" a="/movimientos?estado=transito" color={k.demorados ? 'text-red-700' : 'text-slate-900'} />
         <Cifra n={d.lugares.filter((l) => l.active).length} nombre="Lugares" a="/ubicaciones" />
@@ -150,7 +150,7 @@ export function Panel() {
           <Acceso a="/actividad" icono={<History className="size-5" />} titulo="Registro de actividad" texto="Quién hizo qué, dónde y cuándo; con filtros y Excel." />
           <Acceso a="/altas-bajas" icono={<ClipboardList className="size-5" />} titulo="Altas y bajas" texto="Quién da de alta y quién quita carros, y por qué." />
           <Acceso a="/conteo/mia" icono={<ListChecks className="size-5" />} titulo="Conteo de patio" texto="Pasar lista y ver los conteos de cada agencia." />
-          {puede('catalogo.gestionar') && <Acceso a="/promociones" icono={<BadgePercent className="size-5" />} titulo="Catálogo y promociones" texto="Lo que ven los clientes: ofertas y promociones." />}
+          {puede('agencias.gestionar') && <Acceso a="/personalizar" icono={<Palette className="size-5" />} titulo="Personalizar" texto="Nombre, colores y logo de la agencia en la app, las etiquetas y la página del QR." />}
           {puede('exportar') && (
             <Acceso
               onClick={exportar}
@@ -202,7 +202,7 @@ export function Panel() {
                   </div>
                   <div className="mt-1 flex flex-wrap gap-1 text-[11px] font-semibold">
                     {[
-                      [e.act.ventas, 'ventas', 'bg-trebol-100 text-trebol-800'],
+                      [e.act.ventas, 'ventas', 'bg-exito-100 text-exito-800'],
                       [e.act.altas, 'altas', 'bg-marca-100 text-marca-800'],
                       [e.act.traslados, 'traslados', 'bg-violet-100 text-violet-800'],
                       [e.act.conteos, 'conteos', 'bg-sky-100 text-sky-800'],

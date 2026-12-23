@@ -135,7 +135,7 @@ export function Permisos() {
                   {ROLES.map((r) => (
                     <td key={r.clave} className={`px-2 text-center ${r.clave === mio ? 'bg-marca-50' : ''}`}>
                       {r.permisos.includes(p.clave) ? (
-                        <Check className="mx-auto size-5 text-trebol-600" aria-label="Sí" />
+                        <Check className="mx-auto size-5 text-exito-600" aria-label="Sí" />
                       ) : (
                         <Minus className="mx-auto size-4 text-slate-300" aria-label="No" />
                       )}
@@ -202,7 +202,7 @@ export function Permisos() {
                     </span>
                     <span className="mt-1 flex flex-wrap gap-1 text-xs">
                       {mas.map((x) => (
-                        <span key={x} className="rounded-full bg-trebol-100 px-2 py-0.5 font-semibold text-trebol-800">
+                        <span key={x} className="rounded-full bg-exito-100 px-2 py-0.5 font-semibold text-exito-800">
                           + {nombre(x)}
                         </span>
                       ))}
@@ -217,7 +217,7 @@ export function Permisos() {
               ))}
             </ul>
           ) : (
-            <p className="rounded-2xl bg-trebol-50 p-3 text-sm text-trebol-800 ring-1 ring-trebol-200">Todos tienen exactamente los permisos de su puesto.</p>
+            <p className="rounded-2xl bg-exito-50 p-3 text-sm text-exito-800 ring-1 ring-exito-200">Todos tienen exactamente los permisos de su puesto.</p>
           )}
         </section>
       )}

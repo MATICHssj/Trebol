@@ -51,7 +51,7 @@ const COLOR_ROL: Record<Rol, string> = {
   gerente: 'bg-marca-700 text-white',
   gerente_nuevos: 'bg-sky-700 text-white',
   gerente_seminuevos: 'bg-slate-700 text-white',
-  valuador: 'bg-trebol-500 text-white',
+  valuador: 'bg-exito-500 text-white',
   vendedor: 'bg-sky-100 text-sky-800',
   patio: 'bg-slate-200 text-slate-700',
 };

@@ -53,12 +53,12 @@ export function AvisoPendientes() {
       )}
 
       {enviados.length > 0 && (
-        <div className="flex items-start gap-3 rounded-2xl bg-trebol-50 p-3 text-sm text-trebol-900 ring-1 ring-trebol-200">
-          <CircleCheck className="mt-0.5 size-5 shrink-0 text-trebol-600" />
+        <div className="flex items-start gap-3 rounded-2xl bg-exito-50 p-3 text-sm text-exito-900 ring-1 ring-exito-200">
+          <CircleCheck className="mt-0.5 size-5 shrink-0 text-exito-600" />
           <p className="min-w-0 flex-1">
             <b>Listo, ya se envió:</b> {enviados.join(' · ')}
           </p>
-          <button type="button" onClick={olvidarEnviados} className="rounded-lg p-0.5 text-trebol-700 hover:bg-trebol-100" aria-label="Cerrar">
+          <button type="button" onClick={olvidarEnviados} className="rounded-lg p-0.5 text-exito-700 hover:bg-exito-100" aria-label="Cerrar">
             <X className="size-4" />
           </button>
         </div>

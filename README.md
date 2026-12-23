@@ -1,12 +1,32 @@
-# Trébol · Inventario de carros entre agencias
+# Patio al Día · software de inventario para agencias de autos
 
-App para saber **dónde está cada carro**, **quién lo movió** y **en qué estado está**, en un grupo de agencias de seminuevos.
+App para el **personal** de una agencia o de un grupo de agencias: dice **dónde está cada carro**, **quién lo movió** y **en qué estado está**. Se vende a cada agencia con **su nombre, sus colores y su logo**, en una copia propia con sus datos aparte.
 
-- **Portada**: saludo con las cifras del día, buscador, accesos rápidos (inventario, mi agencia, agregar, escanear, mapa, movimientos, catálogo, promociones), tarjetas por agencia con nuevos y seminuevos, ofertas del momento e inventario organizado por agencia, talleres y en camino.
+«Patio al Día» es el nombre provisional del producto y se cambia en un solo lugar: `shared/producto.ts`. Antes de venderlo hay que revisar la marca en el IMPI.
+
+- **Solo para el personal**: todo pide cuenta. La única página abierta es la que abre el QR de un carro (`/c/<id>`).
+- **QR para visitantes**: quien está en la agencia escanea la etiqueta del parabrisas y ve la información de **ese** carro y nada más: fotos, precio, oferta, características y en qué agencia está. No muestra placas, VIN, notas, historial ni otros carros, y no hay catálogo. Si el carro ya no está disponible, lo dice.
+- **Personalizar** (Dirección y gerencia general): nombre, logo, emblema y colores, con vista previa. Cambian la app, las etiquetas y la página del QR.
+
+## Un cliente nuevo
+
+1. Copia `clientes/tu-agencia.json` como `clientes/<id>.json` y pon su nombre, colores (`color` y `acento`) y emblema (`iniciales`, `auto`, `estrella`, `escudo` o `trebol`). Los demás tonos se calculan solos. Opcionales: `logo` (imagen en `data:`), `marcaInicial` (marca que se propone al dar de alta), `aviso` (texto en la entrada de la demo), `mapa` y `lugares` (nombres y ubicaciones de los datos de ejemplo).
+2. **Demo para enseñársela**: `npm run demo -- <id>` genera `entregables/demo-<id>.html`, un solo archivo que se abre con doble clic, sin internet. Para una visita rápida basta la demo normal y el botón «Ponerle nombre, colores y logo».
+3. **Copia real**: ver [Entregar a un cliente](#entregar-a-un-cliente-cloudflare).
+
+| Dónde | Qué cambia |
+| --- | --- |
+| `clientes/<id>.json` + `CLIENTE=<id>` al compilar | Todo lo de fábrica, también el nombre y el ícono con que la app queda **instalada** en el teléfono |
+| «Personalizar», dentro de la app | Nombre, logo y colores de lo que se ve; se guarda en la base de esa agencia. No cambia el ícono de una app ya instalada |
+
+`clientes/trebol.json` y `clientes/dalton.json` son ejemplos de presentación. No uses el nombre ni el logo de una agencia en algo público sin su permiso.
+
+## Qué hace
+
+- **Portada**: saludo con las cifras del día, buscador, accesos rápidos (inventario, mi agencia, agregar, escanear, mapa, movimientos), tarjetas por agencia con nuevos y seminuevos, ofertas del momento e inventario organizado por agencia, talleres y en camino.
 - **Inventario sencillo**: lista agrupada por modelo con buscador, pestañas Todos/Nuevos/Seminuevos con conteos, agencia y, solo si se necesitan, más filtros.
-- **Catálogo para clientes** (`/catalogo`, sin cuenta): autos disponibles con fotos, precio, precio de oferta, promociones y en qué agencia verlos (Cómo llegar, llamar, WhatsApp). No muestra placas, VIN, notas ni historial. Cada auto tiene su ficha pública.
-- **Un solo QR por carro**: a un cliente le abre la ficha pública; al personal con sesión, la ficha interna. Etiqueta para el parabrisas (con precio y promoción), etiqueta interna para el llavero y cartel con el QR del catálogo para la sala de exhibición.
-- **Ofertas y promociones**: con el permiso «Catálogo para clientes» se publica u oculta cada auto, se pone precio de oferta con vigencia y texto de promoción, y se administran las promociones generales del catálogo.
+- **Un solo QR por carro**: a un visitante le abre la ficha de ese carro; al personal con sesión, la ficha interna. Hay etiqueta para el parabrisas (con precio y oferta) y para el llavero.
+- **Ofertas**: con el permiso «Ficha del QR» se decide si la información de cada carro se muestra al escanear, y se pone precio de oferta con vigencia, texto de promoción y descripción.
 - **Apartados** («Mi agencia»): al entrar, cada persona ve el apartado de su agencia: lo que hay en piso (separado en nuevos y seminuevos), lo que viene llegando, sus carros que están fuera (en taller, en otra agencia o en camino), los de otras agencias que tiene y lo que salió. Puede cambiar a otra agencia o al apartado **General** del grupo, y filtrar todo a **Nuevos** o **Seminuevos**.
 - **De quién es vs. dónde está**: cada carro tiene su agencia responsable aparte del lugar donde está. Un traslado puede ser **traspaso** (al llegar pasa a la otra agencia) o solo de visita.
 - **Mapa de agencias y talleres**: cada lugar del grupo (agencias, talleres, bodegas u otros) en el mapa, con cuántos carros tiene, cuántos van llegando y botones de «Cómo llegar» (Google Maps y Waze).
@@ -24,10 +44,10 @@ App para saber **dónde está cada carro**, **quién lo movió** y **en qué est
 - **Cada agencia abre su inventario**: en Inicio › Nuestras agencias, tocar una agencia abre su panel con todos sus carros (nuevos, seminuevos, llegando, fuera); tocar «Nuevos» o «Seminuevos» abre solo esa parte. Lo mismo desde el mapa y el resumen general.
 - **Lo que te toca hoy**: al entrar, cada persona ve sus pendientes según su puesto: llegadas por confirmar, el carro que lleva, traslados demorados, avisos de ubicación, cuentas por aprobar, carros sin foto o sin precio, carros de lento movimiento y agencias donde toca pasar lista. Cada uno lleva directo a donde se resuelve.
 - **Conteo de patio**: pasar lista a los carros de una agencia escaneando su etiqueta QR (o marcándolos en la lista). Al terminar dice cuáles faltan y cuáles están ahí aunque la app diga otra cosa, y puede dejar aviso de ubicación de esos carros. El avance se guarda si sales de la pantalla. Cada carro guarda la última vez que alguien lo vio en patio.
-- **Registro de actividad**: todo lo que pasó en un solo lugar (altas, bajas, traslados, cambios, catálogo, avisos, conteos y cambios al personal), agrupado por día, con búsqueda y filtros por tipo, agencia, persona, nuevos/seminuevos y fechas, y exportación a Excel.
+- **Registro de actividad**: todo lo que pasó en un solo lugar (altas, bajas, traslados, cambios, avisos, conteos y cambios al personal), agrupado por día, con búsqueda y filtros por tipo, agencia, persona, nuevos/seminuevos y fechas, y exportación a Excel.
 - **Ficha de cada persona**: tocar cualquier nombre en la app abre su ficha con puesto, agencias, cómo contactarla (llamar, WhatsApp, correo), el carro que lleva en este momento, sus cifras (altas, bajas, traslados, conteos) y su actividad reciente.
 - **Días en inventario**: cada carro muestra cuántos días lleva desde su alta; el inventario se puede agrupar por antigüedad y filtrar «más de 90 días», «sin foto» o «sin precio», y el resumen muestra cuántos hay en cada rango.
-- **Compartir un carro** por WhatsApp o con el menú de compartir del teléfono, con un texto listo (modelo, color, precio, promoción y, si está publicado, el enlace del catálogo).
+- **Compartir un carro** por WhatsApp o con el menú de compartir del teléfono, con un texto listo (modelo, color, precio, promoción y, si se muestra, el enlace de su ficha).
 - **Panel de administración** (gerentes y Dirección): su alcance explicado, cifras (personas a su cargo, cuentas por aprobar, apartados, vendidos del mes, ubicaciones en duda, traslados demorados), accesos a todo lo que administran, su equipo con lo que hizo cada quien en 30 días (ventas, altas, traslados, conteos) y sus agencias (último conteo, avisos, sin ubicación en el mapa).
 - **¿Quién puede hacer qué?**: tabla de permisos por puesto, con qué carros y a quién administra cada uno, las reglas que siempre aplican y quién tiene permisos distintos a los de su puesto.
 - **Apartar y vender**: permiso propio (asesores y gerentes) que vale para nuevos y seminuevos sin importar la línea. Al apartar se anota el cliente y hasta cuándo (la app avisa cuando vence); al vender, quién lo vendió. Cuenta en las ventas de cada persona.
@@ -71,9 +91,10 @@ Todo queda en el historial del carro y en la bitácora.
 | Base de datos | Cloudflare D1, que es SQLite (`migrations/`) |
 | Fotos | Se reducen en el celular (1280 px, ~300 KB) y van a D1, que en el plan gratis guarda unas 1,700. Con R2 activado (`wrangler.jsonc`) van a R2: 10 GB gratis, unas 35,000 |
 | Tipos compartidos | `shared/` (permisos, tipos, normalización de texto) |
-| APK Android | Capacitor (`android/`), carga la versión publicada |
+| Personalización | `clientes/*.json` al compilar; tabla `settings` y `worker/rutas/marca.ts` dentro de la app. Tonos en `shared/colores.ts` |
+| APK Android | Capacitor (`android/`) |
 
-Todo corre en el plan gratuito de Cloudflare.
+Una agencia pequeña o mediana cabe en el plan gratuito de Cloudflare.
 
 ## Desarrollo local
 
@@ -84,58 +105,57 @@ npm run db:seed:local         # datos de ejemplo; la contraseña queda en seed/c
 npm run dev                   # http://localhost:5173
 ```
 
+Para verla como un cliente, antepón `CLIENTE=<id>` a cualquier comando.
+
 La primera cuenta que se registra en una base vacía queda como administrador.
 
-## Demostración (artefacto)
+## Demostración
 
-`npm run build:demo` genera en `dist-demo/` una versión que no necesita servidor: la misma API (`worker/`) corre dentro del navegador sobre SQLite (sql.js), con los datos de ejemplo de `shared/demo.ts`. Los cambios se guardan solo en ese navegador y se pueden reiniciar. Tiene acceso rápido por persona para probar los permisos.
+La demo no necesita servidor: la misma API (`worker/`) corre dentro del navegador sobre SQLite (sql.js), con los datos de ejemplo de `shared/demo.ts`. Los cambios se guardan solo en ese navegador. «Reiniciar datos» los deja como al principio, pero conserva la personalización. Trae un **recorrido guiado** de 14 pasos para presentarla, acceso rápido por persona y el botón «Simular sin señal».
 
-### Demostración para Grupo Dalton (propuesta)
+- `npm run demo -- <cliente>`: un solo archivo en `entregables/`.
+- `npm run build:demo`: carpeta `dist-demo/` (la usa el APK de demostración).
+- `npm run build:web`: el sitio de prueba, en `dist-web/`.
 
-El mismo código sirve para otro grupo de agencias: `VITE_GRUPO=dalton` cambia nombre, colores, emblema, mapa (zona metropolitana de Guadalajara) y datos de ejemplo (`shared/demo-dalton.ts`: agencias Toyota, Honda, Hyundai y Kia, lotes de seminuevos, patio y talleres; personas ficticias). Trae un **recorrido guiado** de 13 pasos para presentarla («Ver el recorrido guiado» al entrar, o «Recorrido guiado» en la barra de la demo) y el botón «Simular sin señal».
+### Sitio de prueba (GitHub Pages)
 
-```bash
-npm run demo:dalton     # entregables/grupo-dalton-demo.html: un solo archivo, se abre con doble clic, sin internet
-```
+El workflow `.github/workflows/web-beta.yml` publica solo, con cada cambio, la demo neutra («Tu Agencia») en la dirección gratuita `https://<usuario>.github.io/<repositorio>/`, sin dominio propio.
 
-Es una **propuesta con datos de ejemplo**, no un sitio oficial del grupo: lo dice en la entrada y en el catálogo, no usa logotipos del grupo y no se publica (no aparece en el workflow de GitHub Pages; `noindex`). Antes de usar nombres, logotipos o datos reales hace falta la autorización del grupo.
+- **En la raíz**, la app del personal: se instala en Android, iPhone y computadora (`/instalar/`), funciona sin internet y avisa cuando hay versión nueva.
+- **En `/c/<id>`**, la ficha del QR. Es una página ligera: no carga la app ni se queda guardada en el teléfono del visitante.
+- Como en la demo cada teléfono tiene sus propios datos, el código lleva lo que se va a mostrar (`/c/<id>#f=…`: datos del auto, nombre y colores). Por eso abre en cualquier celular, aunque se escanee desde la pantalla de una computadora. No lleva fotos ni logo. En la versión real el enlace es solo `/c/<id>` y se consulta en vivo: si cambia el precio, no hay que reimprimir la etiqueta.
+- La dirección anterior `/equipo/` lleva a la nueva.
+- No aparece en buscadores (`noindex` y `robots.txt`).
 
-## Versión web beta (GitHub Pages)
+## Entregar a un cliente (Cloudflare)
 
-Son **dos sitios** con el mismo código:
+Cada agencia tiene su propia copia y su propia base: los datos de una nunca se mezclan con los de otra. No hace falta dominio: Cloudflare da una dirección gratuita `https://<nombre>.<cuenta>.workers.dev`.
 
-- **Trébol Agencias** (clientes), en la dirección principal: solo el catálogo, la ficha de cada auto y la que abre el QR. Es una página normal (no se instala).
-- **Grupo Trébol** (equipo), en `/equipo/`: la app del personal, instalable con el nombre «Grupo Trébol».
-
-`npm run build:web` genera en `dist-web/` (y `dist-web/equipo/`) la demo con su propia dirección: los mismos datos de ejemplo en el navegador (cada teléfono o computadora tiene los suyos, sin iniciar sesión real), pero instalable como app (PWA) y que se actualiza desde la nube.
-
-- **Se publica sola**: el workflow `.github/workflows/web-beta.yml` la construye con cada cambio y sube los archivos compilados a la rama `gh-pages`, que GitHub Pages sirve en `https://<usuario>.github.io/<repositorio>/`.
-- **Instalar** (`/equipo/instalar/`, sin entrar): se elige Android, iPhone o computadora y se siguen los pasos; en Chrome (Android y computadora) hay botón de instalar. Queda como app propia: ícono, pantalla completa, sin la barra del navegador, en la lista de apps. Tiene código QR y enlace para mandarla por WhatsApp.
-- **Se actualiza sola**: el service worker busca versión nueva al abrir la app y cada 30 minutos; cuando la hay, aparece «Hay una versión nueva · Actualizar».
-- **Sin internet**: la app y sus datos quedan guardados en el teléfono.
-- **QR y enlaces de cada auto**: como en la beta cada teléfono tiene sus propios datos, la etiqueta del parabrisas y el enlace que se comparte llevan los datos que ve el cliente (`/c/<id>#f=…`: precio, promoción, agencia; nunca placas, VIN ni notas). Así abren el auto correcto en cualquier celular. Si cambia el precio o la promoción, hay que reimprimir la etiqueta. El teléfono y la ubicación de la agencia salen de la agencia registrada, no del enlace. En la versión real el enlace es solo `/c/<id>` y se consulta en vivo.
-- **Cartel del catálogo**: QR para la sala de exhibición con todo el catálogo o solo los autos de una agencia.
-- No aparece en buscadores (`noindex` y `robots.txt`). Lleva la etiqueta **Beta** y muestra su versión (número, fecha y commit) en «Más» y en «Instalar».
-
-## Publicar en Cloudflare
+1. En `wrangler.jsonc`, pon en `name` el nombre de la copia (será parte de la dirección).
+2. Crea la base, copia su `database_id` a `wrangler.jsonc` y crea las tablas:
 
 ```bash
-npx wrangler d1 create trebol           # copia el database_id a wrangler.jsonc
+npx wrangler d1 create patio-al-dia
 npm run db:migrate:remote
-npm run deploy
 ```
 
-Fotos en R2 (cuando pasen de ~1,500 fotos): activa R2 en Cloudflare (pide método de pago aunque los primeros 10 GB sean gratis), `npx wrangler r2 bucket create trebol-fotos`, quita el comentario de `r2_buckets` en `wrangler.jsonc` y vuelve a publicar. Las fotos que ya estaban siguen funcionando desde la base.
-
-Para cargar los datos de ejemplo en la base publicada: `npx wrangler d1 execute trebol --remote --file=seed/demo.sql` (**borra todo lo que haya**).
-
-## APK de Android
-
-El proyecto `android/` es una envoltura de Capacitor que abre la URL publicada (ver `capacitor.config.json`), así que los cambios a la web llegan solos a la app sin volver a instalar el APK. Para compilarlo se necesitan el JDK 21 y el Android SDK:
+3. Publica con los datos del cliente:
 
 ```bash
-npx cap sync android
-cd android && ./gradlew assembleDebug    # android/app/build/outputs/apk/debug/app-debug.apk
+CLIENTE=<id> npm run deploy
 ```
 
-Copia el APK a `public/descargas/trebol.apk` antes de `npm run deploy` y aparecerá el botón «Descargar APK» en la página «Instalar la app».
+4. Abre la dirección y regístrate: **la primera cuenta queda como administrador**. Hazlo antes de compartir el enlace.
+5. Da de alta los lugares y el personal, carga los carros e imprime las etiquetas. Los códigos guardan la dirección del sitio: si después se cambia de dirección o se pone un dominio, hay que reimprimirlos o dejar la anterior redirigiendo.
+
+Fotos en R2 (cuando pasen de ~1,500 fotos): activa R2 en Cloudflare (pide método de pago aunque los primeros 10 GB sean gratis), `npx wrangler r2 bucket create patio-al-dia-fotos`, quita el comentario de `r2_buckets` en `wrangler.jsonc` y vuelve a publicar. Las fotos que ya estaban siguen funcionando desde la base.
+
+## APK de Android (demostración)
+
+El workflow `.github/workflows/apk-demo.yml` compila el APK de la demo. En una computadora con JDK 21 y el Android SDK:
+
+```bash
+npm run apk:demo    # android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+`CLIENTE=<id> node scripts/iconos-android.mjs` vuelve a dibujar su ícono y su pantalla de inicio. El nombre está en `capacitor.config.json` y en `android/app/src/main/res/values/strings.xml`.

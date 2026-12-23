@@ -6,6 +6,7 @@ import { api, ErrorApi } from '../api';
 import { LectorQR } from '../componentes/LectorQR';
 import { Campo, Cargando, EnlacePersona, Encabezado, FotoCarro, InsigniaCondicion, MensajeError, Modal, Vacio } from '../componentes/ui';
 import { useAgencias } from '../datos';
+import { CLAVE } from '../grupo';
 import { useSesion } from '../sesion';
 import { fecha, hace, tituloCarro, useDatos } from '../util';
 
@@ -16,7 +17,7 @@ interface Avance {
   extras: { id: string; label: string; donde: string }[];
 }
 
-const clave = (agencia: string) => `trebol.conteo.${agencia}`;
+const clave = (agencia: string) => `${CLAVE}.conteo.${agencia}`;
 function leerAvance(agencia: string): Avance | null {
   try {
     const a = JSON.parse(localStorage.getItem(clave(agencia)) ?? 'null');
@@ -162,17 +163,17 @@ export function Conteo() {
                   {avance ? ` · empezaste ${hace(avance.started_at)}` : ''}
                 </div>
               </div>
-              <button className={`btn h-11 px-4 ${escaneando ? 'bg-white text-marca-900' : 'bg-trebol-500 text-white hover:bg-trebol-600'}`} onClick={() => setEscaneando(!escaneando)}>
+              <button className={`btn h-11 px-4 ${escaneando ? 'bg-white text-marca-900' : 'bg-exito-500 text-white hover:bg-exito-600'}`} onClick={() => setEscaneando(!escaneando)}>
                 {escaneando ? <X className="size-4" /> : <ScanLine className="size-4" />} {escaneando ? 'Cerrar cámara' : 'Escanear'}
               </button>
             </div>
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/15">
-              <div className="h-full rounded-full bg-trebol-400 transition-all" style={{ width: `${lista.length ? (encontrados.length / lista.length) * 100 : 0}%` }} />
+              <div className="h-full rounded-full bg-exito-400 transition-all" style={{ width: `${lista.length ? (encontrados.length / lista.length) * 100 : 0}%` }} />
             </div>
             {ultimo && (
               <p
                 className={`mt-3 rounded-lg px-3 py-2 text-sm font-medium ${
-                  ultimo.tipo === 'ok' ? 'bg-trebol-500/25 text-trebol-100' : ultimo.tipo === 'mas' ? 'bg-amber-400/25 text-amber-100' : 'bg-red-500/25 text-red-100'
+                  ultimo.tipo === 'ok' ? 'bg-exito-500/25 text-exito-100' : ultimo.tipo === 'mas' ? 'bg-amber-400/25 text-amber-100' : 'bg-red-500/25 text-red-100'
                 }`}
                 role="status"
               >
@@ -198,7 +199,7 @@ export function Conteo() {
                   <span className="rounded-full bg-amber-100 px-2 text-xs font-bold text-amber-800 tabular-nums">{faltan.length}</span>
                 </h2>
                 {faltan.length === 0 ? (
-                  <p className="rounded-2xl bg-trebol-50 p-3 text-sm font-medium text-trebol-800 ring-1 ring-trebol-200">¡Están todos! Ya puedes terminar el conteo.</p>
+                  <p className="rounded-2xl bg-exito-50 p-3 text-sm font-medium text-exito-800 ring-1 ring-exito-200">¡Están todos! Ya puedes terminar el conteo.</p>
                 ) : (
                   <ul className="tarjeta divide-y divide-slate-100 overflow-hidden">
                     {faltan.filter(coincide).map((c) => (
@@ -245,8 +246,8 @@ export function Conteo() {
               {encontrados.length > 0 && (
                 <details className="group">
                   <summary className="mb-1.5 flex cursor-pointer list-none items-center gap-2 px-1 text-sm font-bold text-slate-800">
-                    <Check className="size-4 text-trebol-600" /> Encontrados
-                    <span className="rounded-full bg-trebol-100 px-2 text-xs font-bold text-trebol-800 tabular-nums">{encontrados.length}</span>
+                    <Check className="size-4 text-exito-600" /> Encontrados
+                    <span className="rounded-full bg-exito-100 px-2 text-xs font-bold text-exito-800 tabular-nums">{encontrados.length}</span>
                     <ChevronRight className="size-4 text-slate-400 transition group-open:rotate-90" />
                   </summary>
                   <ul className="tarjeta divide-y divide-slate-100 overflow-hidden">
@@ -375,9 +376,9 @@ function ModalTerminar({
   return (
     <Modal titulo={`Terminar conteo en ${agenciaNombre}`} abierto={abierto} cerrar={cerrar}>
       <div className="grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-xl bg-trebol-50 p-2.5">
-          <div className="text-2xl font-extrabold text-trebol-800 tabular-nums">{encontrados}</div>
-          <div className="text-xs text-trebol-800">de {esperados} encontrados</div>
+        <div className="rounded-xl bg-exito-50 p-2.5">
+          <div className="text-2xl font-extrabold text-exito-800 tabular-nums">{encontrados}</div>
+          <div className="text-xs text-exito-800">de {esperados} encontrados</div>
         </div>
         <div className="rounded-xl bg-amber-50 p-2.5">
           <div className="text-2xl font-extrabold text-amber-800 tabular-nums">{faltan.length}</div>
@@ -453,7 +454,7 @@ export function ResultadoConteo() {
   const grupos = [
     { r: 'faltante' as const, titulo: 'No se encontraron', color: 'text-amber-800', icono: <CircleHelp className="size-4 text-amber-600" /> },
     { r: 'de_mas' as const, titulo: 'Estaban aquí pero la app decía otra cosa', color: 'text-orange-800', icono: <CircleAlert className="size-4 text-orange-600" /> },
-    { r: 'encontrado' as const, titulo: 'Encontrados', color: 'text-trebol-800', icono: <Check className="size-4 text-trebol-600" /> },
+    { r: 'encontrado' as const, titulo: 'Encontrados', color: 'text-exito-800', icono: <Check className="size-4 text-exito-600" /> },
   ];
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -467,9 +468,9 @@ export function ResultadoConteo() {
         atras
       />
       <div className="grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-2xl bg-trebol-50 p-3 ring-1 ring-trebol-200">
-          <div className="text-3xl font-extrabold text-trebol-800 tabular-nums">{k.found}</div>
-          <div className="text-xs text-trebol-800">de {k.expected} encontrados</div>
+        <div className="rounded-2xl bg-exito-50 p-3 ring-1 ring-exito-200">
+          <div className="text-3xl font-extrabold text-exito-800 tabular-nums">{k.found}</div>
+          <div className="text-xs text-exito-800">de {k.expected} encontrados</div>
         </div>
         <div className="rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-200">
           <div className="text-3xl font-extrabold text-amber-800 tabular-nums">{k.missing}</div>
@@ -482,7 +483,7 @@ export function ResultadoConteo() {
       </div>
       {k.notes && <p className="rounded-xl bg-slate-100 p-3 text-sm text-slate-700">“{k.notes}”</p>}
       {k.missing === 0 && k.extra === 0 && (
-        <p className="rounded-2xl bg-trebol-50 p-3 text-sm font-medium text-trebol-800 ring-1 ring-trebol-200">Todo cuadró: cada carro estaba donde dice la app.</p>
+        <p className="rounded-2xl bg-exito-50 p-3 text-sm font-medium text-exito-800 ring-1 ring-exito-200">Todo cuadró: cada carro estaba donde dice la app.</p>
       )}
       {grupos.map((g) => {
         const cs = k.carros.filter((c) => c.result === g.r);

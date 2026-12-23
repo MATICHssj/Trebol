@@ -245,7 +245,7 @@ export function UbicacionFormulario() {
           </ul>
         )}
         {aviso && (
-          <p className={`rounded-xl p-3 text-sm ${aviso.tipo === 'ok' ? 'bg-trebol-50 text-trebol-800' : 'bg-amber-50 text-amber-900'}`} role="status">
+          <p className={`rounded-xl p-3 text-sm ${aviso.tipo === 'ok' ? 'bg-exito-50 text-exito-800' : 'bg-amber-50 text-amber-900'}`} role="status">
             {aviso.texto}
           </p>
         )}

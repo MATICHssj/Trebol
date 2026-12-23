@@ -1,6 +1,6 @@
-import { CircleCheck, Download, LoaderCircle, Presentation } from 'lucide-react';
+import { CircleCheck, Download, LoaderCircle, Presentation, Palette } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { api } from '../api';
 import { IlustracionAgencia, Logo } from '../componentes/Marca';
 import { Campo, MensajeError } from '../componentes/ui';
@@ -8,8 +8,9 @@ import { USUARIOS_DEMO } from '../demo/datos';
 import { comoApp, DEMO, PASSWORD_DEMO, WEB } from '../modo';
 import { Version } from './Instalar';
 import { useSesion } from '../sesion';
-import { empezarRecorrido, HAY_RECORRIDO } from '../demo/Recorrido';
-import { GRUPO } from '../grupo';
+import { empezarRecorrido, TOTAL_PASOS } from '../demo/Recorrido';
+import { CLIENTE } from '../grupo';
+import { PRODUCTO } from '../../shared/producto';
 
 function Pantalla({ children }: { children: ReactNode }) {
   return (
@@ -21,7 +22,7 @@ function Pantalla({ children }: { children: ReactNode }) {
             {WEB && <span className="rounded-full bg-oro-400 px-2.5 py-1 text-[11px] font-extrabold text-marca-950 uppercase">Beta</span>}
           </div>
           {WEB && !comoApp() && (
-            <Link to="/instalar" className="mt-4 inline-flex items-center gap-2 rounded-full bg-trebol-500 px-4 py-2.5 text-sm font-bold text-white shadow-lg hover:bg-trebol-600">
+            <Link to="/instalar" className="mt-4 inline-flex items-center gap-2 rounded-full bg-exito-500 px-4 py-2.5 text-sm font-bold text-white shadow-lg hover:bg-exito-600">
               <Download className="size-4" /> Instalar la app
             </Link>
           )}
@@ -37,6 +38,7 @@ function Pantalla({ children }: { children: ReactNode }) {
             : 'Versión de prueba con datos de ejemplo.'}
       </p>
       <Version className="mt-2 max-w-xs" />
+      <p className="mt-2 text-xs text-slate-400">Funciona con {PRODUCTO.nombre}</p>
     </div>
   );
 }
@@ -44,6 +46,7 @@ function Pantalla({ children }: { children: ReactNode }) {
 export function Entrar() {
   const { entrar } = useSesion();
   const ubicacion = useLocation();
+  const navegar = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -64,11 +67,12 @@ export function Entrar() {
 
   const veniaDeQR = ubicacion.pathname.startsWith('/c/');
 
-  async function entrarComo(correo: string) {
+  async function entrarComo(correo: string, ruta?: string) {
     setEnviando(true);
     setError(null);
     try {
       await entrar(correo, PASSWORD_DEMO);
+      if (ruta) navegar(ruta);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -78,19 +82,35 @@ export function Entrar() {
 
   return (
     <Pantalla>
-      {DEMO && GRUPO.avisoDemo && <p className="mb-4 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">{GRUPO.avisoDemo}</p>}
-      {DEMO && HAY_RECORRIDO && (
+      {DEMO && CLIENTE.aviso && <p className="mb-4 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">{CLIENTE.aviso}</p>}
+      {DEMO && (
         <button
           type="button"
           onClick={empezarRecorrido}
-          className="mb-6 flex w-full items-center gap-3 rounded-2xl bg-marca-900 p-4 text-left text-white shadow-md transition hover:bg-marca-950"
+          className="mb-3 flex w-full items-center gap-3 rounded-2xl bg-marca-900 p-4 text-left text-white shadow-md transition hover:bg-marca-950"
         >
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10">
             <Presentation className="size-6 text-oro-300" />
           </span>
           <span>
             <span className="block font-bold">Ver el recorrido guiado</span>
-            <span className="block text-sm text-white/75">Para presentar: 13 pasos que muestran cómo funciona, con la persona y la pantalla de cada uno.</span>
+            <span className="block text-sm text-white/75">Para presentar: {TOTAL_PASOS} pasos, con la persona y la pantalla de cada uno.</span>
+          </span>
+        </button>
+      )}
+      {DEMO && (
+        <button
+          type="button"
+          disabled={enviando}
+          onClick={() => entrarComo('admin@demo.mx', '/personalizar')}
+          className="mb-6 flex w-full items-center gap-3 rounded-2xl p-4 text-left ring-1 ring-slate-200 transition hover:bg-marca-50 hover:ring-marca-300"
+        >
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-oro-100">
+            <Palette className="size-6 text-oro-700" />
+          </span>
+          <span>
+            <span className="block font-bold text-slate-900">Ponerle nombre, colores y logo</span>
+            <span className="block text-sm text-slate-600">Para enseñarla ya con la imagen de la agencia a la que visitas.</span>
           </span>
         </button>
       )}
@@ -147,9 +167,6 @@ export function Entrar() {
           {enviando && <LoaderCircle className="size-4 animate-spin" />} Entrar
         </button>
       </form>
-      <Link to="/catalogo" className="btn-secundario mt-4 w-full">
-        Ver catálogo para clientes
-      </Link>
       <p className="mt-5 text-center text-sm text-slate-600">
         ¿No tienes cuenta?{' '}
         <Link to="/registro" className="font-semibold text-marca-700 hover:underline">

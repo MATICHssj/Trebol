@@ -13,15 +13,16 @@ import m8 from '../../migrations/0008_conteos_y_visto.sql?raw';
 import m9 from '../../migrations/0009_apartados_y_lugares.sql?raw';
 import m10 from '../../migrations/0010_marca_de_agencia.sql?raw';
 import m11 from '../../migrations/0011_fotos_en_r2.sql?raw';
+import m12 from '../../migrations/0012_personalizacion.sql?raw';
 import { sentenciasDemo } from './datos';
 import { hashPassword } from '../../worker/auth';
 import app from '../../worker/index';
 import { PASSWORD_DEMO, type ServidorDemo } from '../modo';
-import { GRUPO } from '../grupo';
+import { CLAVE } from '../grupo';
 
 // Sube con cada migración nueva: los datos guardados de una versión anterior no tienen las columnas nuevas.
-const VERSION_DATOS = `${GRUPO.clave}-demo-v11`;
-const MIGRACIONES = [m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11];
+const VERSION_DATOS = `${CLAVE}-demo-v12`;
+const MIGRACIONES = [m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12];
 
 // ---------------------------------------------------------------------------
 // Imitación mínima de Cloudflare D1 sobre sql.js
@@ -114,7 +115,7 @@ let abriendo: Promise<IDBDatabase | null> | null = null;
 function abrirIDB(): Promise<IDBDatabase | null> {
   abriendo ??= new Promise((ok) => {
     try {
-      const r = indexedDB.open(`${GRUPO.clave}-demo`, 1);
+      const r = indexedDB.open(`${CLAVE}-demo`, 1);
       r.onupgradeneeded = () => r.result.createObjectStore('datos');
       r.onsuccess = () => {
         const idb = r.result;
@@ -253,8 +254,11 @@ export async function iniciarServidorDemo(): Promise<ServidorDemo> {
     async reiniciar() {
       fotos.forEach((u) => URL.revokeObjectURL(u));
       fotos.clear();
+      // La personalización no es un dato de ejemplo: se conserva (se quita desde «Personalizar»)
+      const marca = db.exec("SELECT value, updated_at FROM settings WHERE key = 'marca'")[0]?.values[0];
       db.close();
       await crearDesdeCero();
+      if (marca) db.run("INSERT INTO settings (key, value, updated_at) VALUES ('marca', ?, ?)", marca);
       await escribirGuardado(db.export());
       db.run('PRAGMA foreign_keys = ON');
     },

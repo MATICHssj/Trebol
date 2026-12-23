@@ -85,7 +85,7 @@ export async function exportarExcel() {
 
   const d = new Date();
   const hoy = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  await guardarArchivo(`inventario-trebol-${hoy}.xlsx`, blob);
+  await guardarArchivo(`inventario-${hoy}.xlsx`, blob);
 }
 
 

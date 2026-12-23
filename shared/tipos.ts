@@ -92,7 +92,7 @@ export interface Carro {
   agency_kind: TipoUbicacion | null;
   agency_lat: number | null;
   agency_lng: number | null;
-  /** Catálogo para clientes */
+  /** Ficha del QR: 1 = se muestra a quien escanea el auto */
   published: number;
   sale_price: number | null;
   promo_text: string | null;
@@ -212,7 +212,7 @@ export interface Resumen {
   antiguedad: { hasta30: number; de31a60: number; de61a90: number; mas90: number };
 }
 
-/** Lo que ve un cliente en el catálogo: sin placas, VIN, notas ni historial. */
+/** Lo que ve quien escanea el QR de un auto: sin placas, VIN, notas ni historial. */
 export interface CarroPublico {
   id: string;
   condition: Condicion;
@@ -229,21 +229,10 @@ export interface CarroPublico {
   promo_text: string | null;
   promo_until: string | null;
   stock_number: string | null;
-  cover_photo_id: string | null;
-  public_description?: string | null;
-  fotos?: string[];
-  en_camino: boolean;
-  agencia: { id: string; name: string; address: string | null; phone: string | null; lat: number | null; lng: number | null } | null;
-}
-
-export interface Promocion {
-  id: string;
-  title: string;
-  body: string | null;
-  condition: Condicion | null;
-  until: string | null;
-  active: number;
-  created_at: string;
+  public_description: string | null;
+  fotos: string[];
+  /** Agencia donde está (null si va en camino) */
+  agencia: string | null;
 }
 
 /** Una línea del registro de actividad: algo que le pasó a un carro, un cambio a una persona o un conteo de patio. */
