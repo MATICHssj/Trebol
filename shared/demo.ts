@@ -1,8 +1,9 @@
 // Datos de ejemplo del software, iguales para todos los clientes. Los usan scripts/seed.ts (base real) y la demo del navegador.
 //  - Son inventados: lugares, personas, autos, precios e historial.
 //  - Cada cliente puede poner el nombre y la ubicación de sus lugares en clientes/<id>.json («lugares»); los textos los toman de ahí.
-// Sin imports de código para que Node pueda ejecutarlo directamente.
+// Solo importa archivos con su extensión .ts, para que Node pueda ejecutarlo directamente.
 import type { LugarDemo } from './cliente.ts';
+import { sentenciasOperacion } from './demo-operacion.ts';
 
 export interface OpcionesDemo {
   /** Momento de referencia (ms) para que las fechas se vean recientes. */
@@ -46,9 +47,9 @@ function porClave<T extends { clave: string }>(lista: readonly T[]): Record<stri
 // Permisos por puesto (iguales a shared/roles.ts)
 const TODOS = [
   'carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.vender', 'carros.mover', 'carros.confirmar_todas',
-  'reportes.resolver', 'catalogo.gestionar', 'exportar', 'agencias.gestionar', 'usuarios.agencia', 'usuarios.gestionar',
+  'reportes.resolver', 'catalogo.gestionar', 'exportar', 'agencias.gestionar', 'usuarios.agencia', 'usuarios.gestionar', 'costos.ver', 'ventas.reporte',
 ];
-const GERENTE = ['carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.vender', 'carros.mover', 'reportes.resolver', 'catalogo.gestionar', 'exportar', 'usuarios.agencia'];
+const GERENTE = ['carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.vender', 'carros.mover', 'reportes.resolver', 'catalogo.gestionar', 'exportar', 'usuarios.agencia', 'costos.ver', 'ventas.reporte'];
 const VALUADOR = ['carros.agregar', 'carros.editar', 'carros.mover'];
 const MOVER = ['carros.mover'];
 const VENDEDOR = ['carros.vender', 'carros.mover'];
@@ -67,16 +68,22 @@ const PERSONAS = [
   { clave: 'diana', id: 'usdiana0', name: 'Diana Flores', email: 'diana@demo.mx', role: 'vendedor', puesto: 'Asesora de nuevos, {kia}', perms: VENDEDOR, ag: 'kia', mas: [], area: 'nuevo', status: 'activo' },
   { clave: 'oscar', id: 'usoscar0', name: 'Óscar Medina', email: 'oscar@demo.mx', role: 'vendedor', puesto: 'Asesor, {semi2}', perms: VENDEDOR, ag: 'semi2', mas: [], area: 'seminuevo', status: 'activo' },
   { clave: 'juan', id: 'usjuanc0', name: 'Juan Carlos Ruelas', email: 'juan@demo.mx', role: 'patio', puesto: 'Patio y traslados, {toyota1}', perms: MOVER, ag: 'toyota1', mas: [], area: null, status: 'activo' },
+  // Más personal, para que ventas y guardias se vean completas (no aparecen en la lista para entrar)
+  { clave: 'daniel', id: 'usdaniel', name: 'Daniel Tovar', email: 'daniel@demo.mx', role: 'vendedor', puesto: 'Asesor, {toyota2}', perms: VENDEDOR, ag: 'toyota2', mas: [], area: null, status: 'activo' },
+  { clave: 'paola', id: 'uspaola0', name: 'Paola Rivas', email: 'paola@demo.mx', role: 'vendedor', puesto: 'Asesora, {honda}', perms: VENDEDOR, ag: 'honda', mas: [], area: null, status: 'activo' },
+  { clave: 'sofia', id: 'ussofia0', name: 'Sofía Méndez', email: 'sofia@demo.mx', role: 'vendedor', puesto: 'Asesora, {semi1}', perms: VENDEDOR, ag: 'semi1', mas: [], area: 'seminuevo', status: 'activo' },
+  { clave: 'hugo', id: 'ushugo00', name: 'Hugo Salcedo', email: 'hugo@demo.mx', role: 'patio', puesto: 'Patio y traslados, {kia}', perms: MOVER, ag: 'kia', mas: [], area: null, status: 'activo' },
   { clave: 'brenda', id: 'usbrenda', name: 'Brenda Castillo', email: 'brenda@demo.mx', role: 'vendedor', puesto: 'Se registró y espera aprobación', perms: [], ag: 'kia', mas: [], area: null, status: 'pendiente' },
 ] as const;
 
 type ClaveUsuario = (typeof PERSONAS)[number]['clave'];
+const SIN_LISTA: ClaveUsuario[] = ['daniel', 'paola', 'sofia', 'hugo'];
 const US = /* @__PURE__ */ porClave(PERSONAS) as Record<ClaveUsuario, (typeof PERSONAS)[number]>;
 
 /** Personas de la demo, con el nombre de sus agencias en el puesto. */
 export function personasDemo(cambios: Record<string, LugarDemo> = {}) {
   const poner = ponerNombres(cambios);
-  return PERSONAS.map((p) => ({ clave: p.clave, name: p.name, email: p.email, puesto: poner(p.puesto), status: p.status }));
+  return PERSONAS.filter((p) => !SIN_LISTA.includes(p.clave)).map((p) => ({ clave: p.clave, name: p.name, email: p.email, puesto: poner(p.puesto), status: p.status }));
 }
 
 // [condición, marca, modelo, versión, año, color, km, transmisión, precio, estado, agencia, placas, notas]
@@ -145,12 +152,15 @@ export async function sentenciasDemo({ ahora, password, hash, lugares }: Opcione
   const id = (pref: string) => `${pref}${(++n).toString(36).padStart(6, '0')}`;
 
   const sql: string[] = [];
-  for (const t of ['count_items', 'counts', 'photos', 'reports', 'car_events', 'movements', 'promos', 'cars', 'sessions', 'user_events', 'user_agencies', 'users', 'agency_events', 'agencies']) sql.push(`DELETE FROM ${t};`);
+  for (const t of [
+    'settings', 'push_subs', 'notices', 'guards', 'appraisal_photos', 'appraisals', 'quotes', 'appointments', 'deliveries', 'expenses', 'work_orders', 'car_papers',
+    'count_items', 'counts', 'photos', 'reports', 'car_events', 'movements', 'promos', 'cars', 'sessions', 'user_events', 'user_agencies', 'users', 'agency_events', 'agencies',
+  ]) sql.push(`DELETE FROM ${t};`);
 
   for (const a of AGENCIAS) {
     sql.push(
       `INSERT INTO agencies (id, name, kind, brand, address, phone, notes, lat, lng, maps_url, active, created_at) VALUES (${[
-        a.id, a.name, a.kind, a.brand, a.address, null, a.notes, a.lat, a.lng, null, 1, hace(24 * 150),
+        a.id, a.name, a.kind, a.brand, a.address, null, a.notes, a.lat, a.lng, null, 1, hace(24 * 400),
       ].map(q).join(', ')});`,
     );
   }
@@ -164,20 +174,21 @@ export async function sentenciasDemo({ ahora, password, hash, lugares }: Opcione
     // al gerente de nuevos y a la gente de la primera agencia, su gerente de agencia; al resto, la gerente general.
     const aprobo =
       u.role === 'gerente' || u.role === 'gerente_general' ? US.admin
-      : u.clave === 'ivan' || u.clave === 'oscar' ? US.ale
-      : u.clave === 'hector' || u.clave === 'luis' || u.clave === 'juan' ? US.ricardo
+      : u.clave === 'ivan' || u.clave === 'oscar' || u.clave === 'sofia' ? US.ale
+      : u.clave === 'paola' ? US.monica
+      : u.clave === 'hector' || u.clave === 'luis' || u.clave === 'juan' || u.clave === 'daniel' ? US.ricardo
       : US.fer;
     const linea = u.area && !u.role.startsWith('gerente') ? ` de ${u.area === 'nuevo' ? 'nuevos' : 'seminuevos'}` : '';
     sql.push(
       `INSERT INTO users (id, name, email, phone, password_hash, status, permissions, agency_id, role, area, created_at, approved_by, approved_at) VALUES (${[
         u.id, u.name, u.email, null, await hash(password), u.status, JSON.stringify(u.perms), AG[u.ag].id, u.role, u.area,
-        hace(u.clave === 'brenda' ? 5 : 24 * 120), aprobado ? aprobo.id : null, aprobado ? hace(24 * 119) : null,
+        hace(u.clave === 'brenda' ? 5 : 24 * 395), aprobado ? aprobo.id : null, aprobado ? hace(24 * 394) : null,
       ].map(q).join(', ')});`,
     );
     for (const a of [u.ag, ...u.mas]) sql.push(`INSERT INTO user_agencies (user_id, agency_id) VALUES (${q(u.id)}, ${q(AG[a].id)});`);
     if (aprobado) {
       sql.push(
-        `INSERT INTO user_events (id, user_id, actor_id, message, created_at) VALUES (${[id('u'), u.id, aprobo.id, `Aprobó la cuenta como ${NOMBRE_ROL[u.role]}${linea}.`, hace(24 * 119)].map(q).join(', ')});`,
+        `INSERT INTO user_events (id, user_id, actor_id, message, created_at) VALUES (${[id('u'), u.id, aprobo.id, `Aprobó la cuenta como ${NOMBRE_ROL[u.role]}${linea}.`, hace(24 * 394)].map(q).join(', ')});`,
       );
     }
   }
@@ -396,7 +407,7 @@ export async function sentenciasDemo({ ahora, password, hash, lugares }: Opcione
   for (const a of AGENCIAS) {
     sql.push(
       `INSERT INTO agency_events (id, agency_id, agency_name, actor_id, message, created_at) VALUES (${[
-        id('l'), a.id, a.name, US.admin.id, `Dio de alta ${ARTICULO[a.kind]} ${a.name} y lo puso en el mapa.`, hace(24 * 150),
+        id('l'), a.id, a.name, US.admin.id, `Dio de alta ${ARTICULO[a.kind]} ${a.name} y lo puso en el mapa.`, hace(24 * 400),
       ].map(q).join(', ')});`,
     );
   }
@@ -436,5 +447,16 @@ export async function sentenciasDemo({ ahora, password, hash, lugares }: Opcione
       );
     }
   }
+  // Papeles, costos, taller, citas, cotizaciones, avalúos, llaves, guardias, avisos y un año de ventas
+  sql.push(
+    ...sentenciasOperacion({
+      ahora, carros: coches, lugar: AG, persona: US, id, porModelo,
+      chofer: new Map(movs.filter((m) => m.status === 'transito').map((m) => [m.car, { id: m.driver, nombre: m.driver_name }])),
+      buscable: (partes) => {
+        const t = normalizar(partes.filter(Boolean).join(' '));
+        return `${t} ${t.replace(/[-.]/g, '')}`;
+      },
+    }),
+  );
   return sql;
 }

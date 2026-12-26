@@ -7,7 +7,7 @@ App para el **personal** de una agencia o de un grupo de agencias: dice **dónde
 - **Solo para el personal**: todo pide cuenta. La única página abierta es la que abre el QR de un carro (`/c/<id>`).
 - **QR para visitantes**: quien está en la agencia escanea la etiqueta del parabrisas y ve la información de **ese** carro y nada más: fotos, precio, oferta, características y en qué agencia está. No muestra placas, VIN, notas, historial ni otros carros, y no hay catálogo. Si el carro ya no está disponible, lo dice.
 - **La marca la ponemos nosotros**: nombre, colores y logo se fijan al preparar la copia. En la app no hay opción para cambiarlos.
-- **Lo demás lo maneja el cliente**: agregar y quitar agencias, talleres y patios, personal y puestos, autos, precios y ofertas.
+- **Lo demás lo maneja el cliente**: agregar y quitar agencias, talleres y patios, personal y puestos, autos, precios, ofertas, condiciones de crédito y guardias.
 
 ## Un cliente nuevo
 
@@ -61,6 +61,33 @@ Para cambiar la marca de una copia ya entregada, se edita su archivo y se vuelve
 - **Fotos opcionales**: se reducen en el celular antes de subirlas.
 - **Instalable**: como app en Android, iPhone y computadora (PWA), y como APK de Android.
 
+### Inventario
+
+- **Cargar desde Excel** (`/importar`): se sube el `.xlsx` o `.csv` de la agencia, con las columnas en cualquier orden. Primero se revisa todo: separa los listos, los repetidos (placas, VIN o número de inventario que ya existen) y los que traen errores, y no guarda nada hasta que se confirma. Hay plantilla para bajar.
+- **Etiquetas en lote** (`/etiquetas`): las de toda una agencia en un solo envío a la impresora. En hoja carta caben 4 de parabrisas o 9 de llavero.
+- **Papeles** (`/papeles` y en cada ficha): factura, tarjeta de circulación, tenencia, verificación y segunda llave; qué falta y qué vence pronto.
+- **Gastos y ganancia**: cuánto costó, qué se le ha gastado y cuánto se ganaría. Permiso «Costos y ganancia» (gerentes y Dirección); a los demás el servidor no se los manda.
+
+### Ventas y clientes
+
+- **Citas y pruebas de manejo** (`/citas`): agenda por día. Para salir a prueba hay que confirmar que se revisó la licencia; mientras el auto anda afuera no se puede mover ni vender, y a la hora se avisa.
+- **Cotización con crédito** (`/cotizaciones`): enganche, plazo y mensualidad con IVA sobre intereses, y una hoja con la marca del cliente para WhatsApp o imprimir. Tasa, comisión, enganche mínimo y plazos los pone la gerencia. **Los valores iniciales (14.9 % anual, 2 % de comisión, 20 % de enganche) son de ejemplo**: hay que cambiarlos por los de su financiera.
+- **Lista de entrega**: un auto vendido no se entrega hasta completar pago, factura, placas, lavado y llaves; el cliente firma en la pantalla.
+
+### Patio y taller
+
+- **Órdenes de taller** (`/taller`): qué se le va a hacer, dónde, cuánto cuesta y para cuándo. Avisa si se atrasa; al terminar, el costo se suma a los gastos del auto.
+- **Avalúos** (`/avaluos`): el asesor lo pide, el valuador revisa ocho puntos, toma fotos y pone la oferta; si el cliente acepta, pasa al inventario.
+- **Llaves y lugares** (`/llaves`): quién trae las llaves, desde cuándo, y en qué fila y cajón está cada auto.
+
+### Equipo y Dirección
+
+- **Guardias** (`/guardias`): quién abre, quién cierra y quién se queda el fin de semana en cada agencia, con reparto parejo por horas. Si alguien no puede, le pide a un compañero que lo cubra; la guardia sigue siendo suya hasta que el otro acepta.
+- **Reporte de ventas** (`/ventas`): por mes, agencia y asesor, ganancia, días para venderse y Excel. Cada gerente ve solo lo de sus agencias.
+- **Avisos** (`/avisos`): a cada quien solo lo que le toca. Con la app abierta salen solos; para que lleguen con la app cerrada ver [Avisos al celular](#avisos-al-celular). En la demo solo se simulan.
+
+Las citas, cotizaciones, entregas y teléfonos de clientes solo los ven quienes venden y los gerentes, cada quien los de sus agencias; el valuador ve los de los avalúos. El nombre de quien apartó o compró sí sale en la ficha y su historial para todo el personal. La página del QR no muestra nada de esto.
+
 ## Reglas para que el inventario no se contradiga
 
 Cuando varias personas registran cosas del mismo carro, la app no adivina ni deja que una sobrescriba a otra:
@@ -110,7 +137,7 @@ La primera cuenta que se registra en una base vacía queda como administrador.
 
 ## Demostración
 
-La demo no necesita servidor: la misma API (`worker/`) corre dentro del navegador sobre SQLite (sql.js), con los datos de ejemplo de `shared/demo.ts`. Los cambios se guardan solo en ese navegador. «Reiniciar datos» los deja como al principio. Trae un **recorrido guiado** de 14 pasos para presentarla, acceso rápido por persona y el botón «Simular sin señal».
+La demo no necesita servidor: la misma API (`worker/`) corre dentro del navegador sobre SQLite (sql.js), con los datos de ejemplo de `shared/demo.ts`. Los cambios se guardan solo en ese navegador. «Reiniciar datos» los deja como al principio. Trae un **recorrido guiado** de 25 pasos para presentarla (tocando «1 de 25» se salta al que se quiera), acceso rápido por persona y el botón «Simular sin señal».
 
 - `npm run demo -- <cliente>`: un solo archivo en `entregables/`.
 - `npm run build:demo`: carpeta `dist-demo/` (la usa el APK de demostración).
@@ -147,7 +174,19 @@ CLIENTE=<id> npm run deploy
 4. Abre la dirección y regístrate: **la primera cuenta queda como administrador**. Hazlo antes de compartir el enlace.
 5. Se dan de alta los lugares y el personal, se cargan los carros y se imprimen las etiquetas. Los códigos guardan la dirección del sitio: si después se cambia de dirección o se pone un dominio, hay que reimprimirlos o dejar la anterior redirigiendo.
 
-Fotos en R2 (cuando pasen de ~1,500 fotos): activa R2 en Cloudflare (pide método de pago aunque los primeros 10 GB sean gratis), `npx wrangler r2 bucket create patio-al-dia-fotos`, quita el comentario de `r2_buckets` en `wrangler.jsonc` y vuelve a publicar. Las fotos que ya estaban siguen funcionando desde la base.
+### Avisos al celular
+
+Para que los avisos lleguen con la app cerrada, cada copia necesita su propia pareja de claves:
+
+```bash
+npm run claves-avisos
+```
+
+Dice qué poner en `wrangler.jsonc` (la pública) y qué guardar como secreto en Cloudflare (la privada, que nunca va en el código). Después de publicar, cada persona los activa en su teléfono desde «Avisos». En iPhone hay que instalar primero la app en la pantalla de inicio. El APK de Android todavía no los recibe con la app cerrada. Sin claves, los avisos se ven dentro de la app.
+
+### Fotos en R2
+
+Cuando pasen de ~1,500 fotos, activa R2 en Cloudflare (pide método de pago aunque los primeros 10 GB sean gratis), `npx wrangler r2 bucket create patio-al-dia-fotos`, quita el comentario de `r2_buckets` en `wrangler.jsonc` y vuelve a publicar. Las fotos que ya estaban siguen funcionando desde la base.
 
 ## APK de Android (demostración)
 

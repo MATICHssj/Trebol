@@ -23,3 +23,10 @@ declare interface R2Bucket {
   get(key: string): Promise<{ body: ReadableStream } | null>;
   delete(key: string): Promise<void>;
 }
+declare interface ExecutionContext {
+  waitUntil(p: Promise<unknown>): void;
+}
+declare interface ScheduledController {
+  scheduledTime: number;
+  cron: string;
+}

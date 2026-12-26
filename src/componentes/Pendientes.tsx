@@ -1,5 +1,5 @@
-import { CalendarClock, Handshake, ChevronRight, CircleAlert, CircleCheck, ImageOff, ListChecks, PackageCheck, Tag, Truck, UserCheck } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { CalendarClock, CalendarDays, ClipboardCheck, FileText, Gauge, Handshake, ChevronDown, ChevronRight, CircleAlert, CircleCheck, ImageOff, Key, KeyRound, ListChecks, MoonStar, PackageCheck, Tag, Truck, UserCheck, Wrench } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Pendiente } from '../../shared/tipos';
 import { api } from '../api';
@@ -16,6 +16,14 @@ const ICONO: Record<Pendiente['icono'], ReactNode> = {
   antiguo: <CalendarClock className="size-5" />,
   conteo: <ListChecks className="size-5" />,
   apartado: <Handshake className="size-5" />,
+  cita: <CalendarDays className="size-5" />,
+  prueba: <Gauge className="size-5" />,
+  taller: <Wrench className="size-5" />,
+  avaluo: <ClipboardCheck className="size-5" />,
+  entrega: <KeyRound className="size-5" />,
+  llaves: <Key className="size-5" />,
+  papeles: <FileText className="size-5" />,
+  guardia: <MoonStar className="size-5" />,
 };
 
 const ESTILO: Record<Pendiente['nivel'], { tarjeta: string; icono: string }> = {
@@ -25,7 +33,11 @@ const ESTILO: Record<Pendiente['nivel'], { tarjeta: string; icono: string }> = {
 };
 
 /** «Lo que te toca hoy»: llegadas por confirmar, carros que llevas, avisos, cuentas por aprobar, datos por completar, conteos… */
+/** Cuántos se ven antes de «Ver los demás»: lo más urgente va primero */
+const A_LA_VISTA = 4;
+
 export function Pendientes() {
+  const [todos, setTodos] = useState(false);
   const { datos } = useDatos(() => api<Pendiente[]>('/pendientes'), [], 30_000);
   if (!datos) return null;
   if (!datos.length) {
@@ -43,7 +55,7 @@ export function Pendientes() {
         {urgentes > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white tabular-nums">{urgentes}</span>}
       </h2>
       <div className="grid gap-2 md:grid-cols-2">
-        {datos.map((p) => (
+        {(todos || datos.length <= A_LA_VISTA + 1 ? datos : datos.slice(0, A_LA_VISTA)).map((p) => (
           <Link key={p.clave} to={p.enlace} className={`flex min-w-0 items-center gap-3 rounded-2xl p-3 ring-1 transition hover:shadow-md ${ESTILO[p.nivel].tarjeta}`}>
             <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${ESTILO[p.nivel].icono}`}>{ICONO[p.icono]}</span>
             <span className="min-w-0 flex-1">
@@ -54,6 +66,11 @@ export function Pendientes() {
           </Link>
         ))}
       </div>
+      {datos.length > A_LA_VISTA + 1 && (
+        <button className="mx-auto mt-2 flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold text-marca-700 hover:bg-white" onClick={() => setTodos(!todos)} aria-expanded={todos}>
+          {todos ? 'Ver menos' : `Ver los otros ${datos.length - A_LA_VISTA}`} <ChevronDown className={`size-4 transition ${todos ? 'rotate-180' : ''}`} />
+        </button>
+      )}
     </section>
   );
 }

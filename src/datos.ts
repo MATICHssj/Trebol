@@ -28,7 +28,14 @@ export interface Persona {
   id: string;
   name: string;
   agency_name: string | null;
+  role: string;
+  agency_id: string | null;
+  /** Ids de sus agencias, separados por comas */
+  agencias: string | null;
 }
+
+/** ¿Trabaja en esa agencia? */
+export const esDeAgencia = (p: Persona, agencia: string) => p.agency_id === agencia || (p.agencias ?? '').split(',').includes(agencia);
 
 export function useDirectorio(): Persona[] {
   const [lista, setLista] = useState<Persona[]>([]);

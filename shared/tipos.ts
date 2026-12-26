@@ -1,5 +1,6 @@
 import type { TipoUbicacion } from './mapas';
 import type { Permiso } from './permisos';
+import type { EstadoPapel, PuntosAvaluo } from './operacion';
 
 export type EstadoCarro = 'disponible' | 'apartado' | 'vendido' | 'taller';
 export type EstadoUsuario = 'pendiente' | 'activo' | 'desactivado' | 'rechazado';
@@ -119,6 +120,19 @@ export interface Carro {
   sold_by: string | null;
   sold_by_name: string | null;
   sold_at: string | null;
+  /** En cuánto se vendió */
+  sold_price: number | null;
+  /** Cuándo se entregó al cliente: desde ahí ya no está en ningún patio */
+  delivered_at: string | null;
+  /** Cajón o fila donde está estacionado */
+  spot: string | null;
+  /** Llaves: quién las trae, o dónde están guardadas */
+  key_holder_id: string | null;
+  key_holder_name: string | null;
+  key_place: string | null;
+  key_at: string | null;
+  /** Prueba de manejo en curso */
+  prueba: { id: string; seller_id: string; seller_name: string; out_at: string } | null;
 }
 
 export interface Evento {
@@ -262,7 +276,7 @@ export interface Pendiente {
   clave: string;
   /** urgente (rojo), atencion (ámbar), info (azul) */
   nivel: 'urgente' | 'atencion' | 'info';
-  icono: 'llegada' | 'llevas' | 'demora' | 'aviso' | 'cuentas' | 'foto' | 'precio' | 'antiguo' | 'conteo' | 'apartado';
+  icono: 'llegada' | 'llevas' | 'demora' | 'aviso' | 'cuentas' | 'foto' | 'precio' | 'antiguo' | 'conteo' | 'apartado' | 'cita' | 'prueba' | 'taller' | 'avaluo' | 'entrega' | 'llaves' | 'papeles' | 'guardia';
   titulo: string;
   detalle: string;
   enlace: string;
@@ -282,4 +296,224 @@ export interface Conteo {
   missing: number;
   extra: number;
   notes: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Operación diaria (worker/rutas/operacion.ts, citas.ts, taller.ts, avaluos.ts, cotizaciones.ts, ventas.ts, avisos.ts)
+
+export interface Papel {
+  kind: string;
+  status: EstadoPapel;
+  expires_on: string | null;
+  note: string | null;
+  updated_by_name: string | null;
+  updated_at: string;
+}
+
+export interface Gasto {
+  id: string;
+  kind: string;
+  description: string | null;
+  amount: number;
+  spent_on: string;
+  created_by_name: string | null;
+}
+
+export interface OrdenTaller {
+  id: string;
+  car_id: string;
+  car_label: string;
+  car_color: string | null;
+  car_plates: string | null;
+  car_stock: string | null;
+  car_cover: string | null;
+  car_condition: Condicion;
+  shop: string;
+  agency_id: string | null;
+  work: string;
+  /** null también cuando quien consulta no puede ver costos */
+  estimate: number | null;
+  final_cost: number | null;
+  promised_on: string | null;
+  status: 'abierta' | 'terminada' | 'cancelada';
+  created_by_name: string | null;
+  created_at: string;
+  closed_by_name: string | null;
+  closed_at: string | null;
+  close_notes: string | null;
+}
+
+export interface Entrega {
+  scheduled_on: string | null;
+  /** Lo que ya está listo: quién lo marcó y cuándo */
+  items: Record<string, { by: string; at: string }>;
+  signature: string | null;
+  signed_name: string | null;
+  signed_at: string | null;
+  delivered_at: string | null;
+  delivered_by_name: string | null;
+}
+
+export type EstadoCita = 'agendada' | 'en_prueba' | 'hecha' | 'no_vino' | 'cancelada';
+export interface Cita {
+  id: string;
+  kind: 'visita' | 'prueba';
+  car_id: string | null;
+  car_label: string | null;
+  car_color: string | null;
+  car_cover: string | null;
+  agency_id: string;
+  agency_name: string;
+  client_name: string;
+  client_phone: string | null;
+  seller_id: string;
+  seller_name: string;
+  starts_at: string;
+  notes: string | null;
+  status: EstadoCita;
+  out_at: string | null;
+  back_at: string | null;
+  result: string | null;
+}
+
+export interface Cotizacion {
+  id: string;
+  agency_id: string | null;
+  car_id: string;
+  car_label: string;
+  car_version: string | null;
+  car_color: string | null;
+  car_condition: Condicion;
+  car_stock: string | null;
+  car_mileage: number | null;
+  car_cover: string | null;
+  agency_name: string | null;
+  agency_phone: string | null;
+  client_name: string;
+  client_phone: string | null;
+  price: number;
+  down: number;
+  months: number;
+  rate: number;
+  fee_pct: number;
+  monthly: number;
+  valid_until: string;
+  created_by: string;
+  seller_name: string | null;
+  seller_phone: string | null;
+  created_at: string;
+}
+
+export type EstadoAvaluo = 'revision' | 'ofrecido' | 'aceptado' | 'rechazado';
+export interface Avaluo {
+  id: string;
+  agency_id: string;
+  agency_name: string;
+  client_name: string;
+  client_phone: string | null;
+  brand: string;
+  model: string;
+  version: string | null;
+  year: number | null;
+  color: string | null;
+  mileage: number | null;
+  transmission: string | null;
+  plates: string | null;
+  vin: string | null;
+  points: PuntosAvaluo;
+  notes: string | null;
+  repairs: number | null;
+  offer: number | null;
+  status: EstadoAvaluo;
+  created_by: string;
+  created_by_name: string | null;
+  created_at: string;
+  updated_at: string;
+  offered_by_name: string | null;
+  offered_at: string | null;
+  closed_by_name: string | null;
+  closed_at: string | null;
+  close_notes: string | null;
+  car_id: string | null;
+  portada: string | null;
+}
+export interface AvaluoDetalle extends Avaluo {
+  fotos: Foto[];
+}
+
+/** Todo lo que se lleva de un auto además de su ficha. */
+export interface Expediente {
+  papeles: Papel[];
+  ordenes: OrdenTaller[];
+  entrega: Entrega | null;
+  /** Citas y pruebas por venir o en curso, y las últimas que hubo (solo para quien vende o es gerente) */
+  citas: Cita[];
+  cotizaciones: Pick<Cotizacion, 'id' | 'client_name' | 'price' | 'down' | 'months' | 'monthly' | 'valid_until' | 'seller_name' | 'created_at'>[];
+  /** null si la persona no puede ver costos de este auto */
+  costos: { cost: number | null; gastos: Gasto[] } | null;
+}
+
+export interface Venta {
+  id: string;
+  label: string;
+  version: string | null;
+  color: string | null;
+  condition: Condicion;
+  stock_number: string | null;
+  agency_id: string | null;
+  agency_name: string | null;
+  seller_id: string | null;
+  seller_name: string | null;
+  client: string | null;
+  sold_at: string;
+  sold_price: number | null;
+  /** Días que tardó en venderse desde su alta */
+  dias: number;
+  /** Costo de compra y gastos (null sin permiso o sin dato) */
+  cost: number | null;
+  gastos: number | null;
+}
+
+export interface Aviso {
+  id: string;
+  kind: string;
+  title: string;
+  body: string | null;
+  link: string;
+  created_at: string;
+  read_at: string | null;
+}
+
+export interface Guardia {
+  id: string;
+  agency_id: string;
+  agency_name: string;
+  user_id: string;
+  user_name: string;
+  user_role: string;
+  user_phone: string | null;
+  day: string;
+  kind: string;
+  starts: string;
+  ends: string;
+  note: string | null;
+  /** A quién le pidió que la cubra (falta que acepte) */
+  swap_to: string | null;
+  swap_to_name: string | null;
+}
+
+/** Un papel que falta o está por vencer, con su auto. */
+export interface PapelPorArreglar {
+  id: string;
+  car_label: string;
+  version: string | null;
+  color: string | null;
+  condition: Condicion;
+  stock_number: string | null;
+  cover_photo_id: string | null;
+  agency_name: string | null;
+  kind: string;
+  status: EstadoPapel;
+  expires_on: string | null;
+  note: string | null;
 }

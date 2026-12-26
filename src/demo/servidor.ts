@@ -13,15 +13,17 @@ import m8 from '../../migrations/0008_conteos_y_visto.sql?raw';
 import m9 from '../../migrations/0009_apartados_y_lugares.sql?raw';
 import m10 from '../../migrations/0010_marca_de_agencia.sql?raw';
 import m11 from '../../migrations/0011_fotos_en_r2.sql?raw';
+import m12 from '../../migrations/0012_operacion.sql?raw';
 import { sentenciasDemo } from './datos';
 import { hashPassword } from '../../worker/auth';
+import { recordatorios } from '../../worker/avisos';
 import app from '../../worker/index';
 import { PASSWORD_DEMO, type ServidorDemo } from '../modo';
 import { CLAVE } from '../grupo';
 
 // Sube con cada migración nueva: los datos guardados de una versión anterior no tienen las columnas nuevas.
-const VERSION_DATOS = `${CLAVE}-demo-v13`;
-const MIGRACIONES = [m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11];
+const VERSION_DATOS = `${CLAVE}-demo-v14`;
+const MIGRACIONES = [m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12];
 
 // ---------------------------------------------------------------------------
 // Imitación mínima de Cloudflare D1 sobre sql.js
@@ -183,6 +185,9 @@ export async function iniciarServidorDemo(): Promise<ServidorDemo> {
   const d1 = new D1Demo(() => db);
   const fotos = new Map<string, string>();
 
+  // En la app real esto corre solo cada 15 minutos en el servidor
+  const recordar = () => recordatorios({ DB: d1 as unknown as D1Database }, { siempre: true }).catch((e) => console.error(e));
+
   async function crearDesdeCero() {
     db = new SQL.Database();
     db.run('PRAGMA foreign_keys = ON');
@@ -194,6 +199,7 @@ export async function iniciarServidorDemo(): Promise<ServidorDemo> {
       hash: async (p) => (hash ??= await hashPassword(p)),
     });
     db.exec(sentencias.join('\n'));
+    await recordar();
   }
 
   const guardado = await leerGuardado();
@@ -229,6 +235,9 @@ export async function iniciarServidorDemo(): Promise<ServidorDemo> {
   window.addEventListener('pagehide', alSalir);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && alSalir());
 
+  if (guardado) await recordar();
+  window.setInterval(recordar, 60_000);
+
   return {
     async fetch(req: Request) {
       const r = await app.fetch(req, { DB: d1 as unknown as D1Database });
@@ -238,7 +247,7 @@ export async function iniciarServidorDemo(): Promise<ServidorDemo> {
     urlFoto(id: string) {
       const hecha = fotos.get(id);
       if (hecha) return hecha;
-      const st = db.prepare('SELECT mime, data FROM photos WHERE id = ?');
+      const st = db.prepare('SELECT mime, data FROM photos WHERE id = ?1 UNION ALL SELECT mime, data FROM appraisal_photos WHERE id = ?1');
       try {
         st.bind([id]);
         if (!st.step()) return '';

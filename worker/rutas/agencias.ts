@@ -56,7 +56,7 @@ async function usoDe(db: D1Database, id: string) {
   const u = await db
     .prepare(
       `SELECT
-         (SELECT COUNT(*) FROM cars WHERE agency_id = ?1 AND deleted_at IS NULL AND transit_id IS NULL) AS aqui,
+         (SELECT COUNT(*) FROM cars WHERE agency_id = ?1 AND deleted_at IS NULL AND transit_id IS NULL AND delivered_at IS NULL) AS aqui,
          (SELECT COUNT(*) FROM cars WHERE home_agency_id = ?1 AND deleted_at IS NULL AND status != 'vendido' AND (agency_id IS NOT ?1 OR transit_id IS NOT NULL)) AS suyos_fuera,
          (SELECT COUNT(*) FROM movements WHERE to_agency_id = ?1 AND status = 'transito') AS llegando,
          (SELECT COUNT(*) FROM user_agencies ua JOIN users us ON us.id = ua.user_id WHERE ua.agency_id = ?1 AND us.status IN ('activo', 'pendiente')) AS personas,
@@ -64,7 +64,11 @@ async function usoDe(db: D1Database, id: string) {
          (SELECT COUNT(*) FROM cars WHERE agency_id = ?1 OR home_agency_id = ?1 OR seen_agency_id = ?1) AS carros_historial,
          (SELECT COUNT(*) FROM reports WHERE agency_id = ?1) AS avisos,
          (SELECT COUNT(*) FROM counts WHERE agency_id = ?1) AS conteos,
-         (SELECT COUNT(*) FROM users WHERE agency_id = ?1) AS principal_de`,
+         (SELECT COUNT(*) FROM users WHERE agency_id = ?1) AS principal_de,
+         (SELECT COUNT(*) FROM work_orders WHERE agency_id = ?1) AS ordenes,
+         (SELECT COUNT(*) FROM work_orders WHERE agency_id = ?1 AND status = 'abierta') AS ordenes_abiertas,
+         (SELECT COUNT(*) FROM appointments WHERE agency_id = ?1) + (SELECT COUNT(*) FROM appraisals WHERE agency_id = ?1)
+           + (SELECT COUNT(*) FROM guards WHERE agency_id = ?1) AS agenda`,
     )
     .bind(id)
     .first<Record<string, number>>();
@@ -74,7 +78,8 @@ async function usoDe(db: D1Database, id: string) {
     suyos_fuera: n('suyos_fuera'),
     llegando: n('llegando'),
     personas: n('personas'),
-    historial: n('traslados') + n('carros_historial') + n('avisos') + n('conteos') + n('principal_de') + n('personas') > 0,
+    ordenes_abiertas: n('ordenes_abiertas'),
+    historial: n('traslados') + n('carros_historial') + n('avisos') + n('conteos') + n('principal_de') + n('personas') + n('ordenes') + n('agenda') > 0,
   };
 }
 
@@ -84,6 +89,7 @@ function motivoNoDesactivar(nombre: string, u: Awaited<ReturnType<typeof usoDe>>
   if (u.aqui) falta.push(`${u.aqui} ${u.aqui === 1 ? 'carro está' : 'carros están'} ahí (muévelos a otro lugar)`);
   if (u.llegando) falta.push(`${u.llegando} ${u.llegando === 1 ? 'carro va' : 'carros van'} en camino hacia ahí (confirma o cancela esos traslados)`);
   if (u.suyos_fuera) falta.push(`${u.suyos_fuera} ${u.suyos_fuera === 1 ? 'carro es' : 'carros son'} de ${nombre} aunque estén en otro lado (cámbiales la agencia responsable)`);
+  if (u.ordenes_abiertas) falta.push(`${u.ordenes_abiertas} ${u.ordenes_abiertas === 1 ? 'orden de taller sigue abierta' : 'órdenes de taller siguen abiertas'} (ciérralas en Taller)`);
   if (u.personas) falta.push(`${u.personas} ${u.personas === 1 ? 'persona está asignada' : 'personas están asignadas'} (pásalas a otra agencia en Personal)`);
   return falta.length ? `Antes de quitar ${nombre}: ${falta.join('; ')}.` : null;
 }

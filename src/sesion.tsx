@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Permiso } from '../shared/permisos';
 import { motivoNoLinea } from '../shared/reglas';
+import { apagarTelefono } from './avisos';
 import { alExpirarSesion, api, guardarToken, leerToken } from './api';
 
 export interface Yo {
@@ -70,6 +71,7 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   );
 
   const salir = useCallback(async () => {
+    await apagarTelefono().catch(() => {});
     await api('/auth/salir', { method: 'POST' }).catch(() => {});
     guardarToken(null);
     setYo(null);

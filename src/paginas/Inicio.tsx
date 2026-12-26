@@ -11,6 +11,7 @@ import { useApartado } from '../espacio';
 import { useSesion } from '../sesion';
 import { diasDesde, esMia, hace, horasDesde, precio, tituloCarro, useDatos } from '../util';
 import { TarjetaCarro } from './Buscar';
+import { DeGuardiaHoy } from './Guardias';
 import { Resumen } from './Resumen';
 import { BotonesLlegar } from './Ubicaciones';
 
@@ -206,6 +207,7 @@ function ApartadoAgencia({ id, tipo }: { id: string; tipo: '' | Condicion }) {
         </div>
       </section>
 
+      <DeGuardiaHoy agencia={a.id} nombre={a.name} enlace />
       {/* Conteo de patio y registro de la agencia */}
       <div className="grid gap-2 sm:grid-cols-2">
         <Link

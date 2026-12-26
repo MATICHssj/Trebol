@@ -52,7 +52,7 @@ const SITIO = `${ORIGEN}${BASE_WEB}`;
 const escapar = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Nombre, ícono y colores del cliente en index.html; los íconos de la app se dibujan aquí con su emblema y su color. */
-function cliente(o: { base: string; iconos: boolean; publicada?: boolean }): Plugin {
+function cliente(o: { base: string; iconos: boolean; publicada?: boolean; avisos?: boolean }): Plugin {
   return {
     name: 'cliente',
     transformIndexHtml: (html) => ({
@@ -92,6 +92,7 @@ function cliente(o: { base: string; iconos: boolean; publicada?: boolean }): Plu
       ] as const) {
         this.emitFile({ type: 'asset', fileName, source: await sharp(Buffer.from(icono(ajustes))).png().toBuffer() });
       }
+      if (o.avisos) this.emitFile({ type: 'asset', fileName: 'avisos-sw.js', source: fs.readFileSync('src/avisos-sw.js', 'utf8') });
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: 'User-agent: *\nDisallow: /\n' });
     },
   };
@@ -218,7 +219,7 @@ const real: UserConfig = {
   plugins: [
     react(),
     tailwindcss(),
-    cliente({ base: '/', iconos: true }),
+    cliente({ base: '/', iconos: true, avisos: true }),
     cloudflare(),
     VitePWA({
       registerType: 'prompt',
@@ -227,6 +228,9 @@ const real: UserConfig = {
       manifest: manifiesto('/'),
       workbox: {
         navigateFallback: '/index.html',
+        // Notificaciones en el celular (src/avisos-sw.js)
+        importScripts: ['avisos-sw.js'],
+        globIgnores: ['avisos-sw.js'],
         navigateFallbackDenylist: [/^\/api\//],
         globPatterns: ['**/*.{js,css,html,png,woff2}'],
       },

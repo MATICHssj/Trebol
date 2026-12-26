@@ -32,6 +32,13 @@
   --color-fondo: #f3f6fb;
 }
 
+/* En el celular, un texto largo dentro de una cuadrícula se recorta en vez de ensanchar la pantalla */
+@layer base {
+  .grid > * {
+    min-width: 0;
+  }
+}
+
 html {
   -webkit-tap-highlight-color: transparent;
 }
@@ -71,6 +78,12 @@ body {
   }
   body {
     background: white;
+  }
+  /* El margen lo pone la hoja, no la pantalla */
+  main {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
 }
 

@@ -1,7 +1,7 @@
 {
   "name": "patio-al-dia",
   "private": true,
-  "version": "0.10.0",
+  "version": "0.11.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,6 +15,7 @@
     "demo": "node scripts/demo.mjs",
     "build:demo": "vite build --mode demo",
     "build:web": "VITE_WEB=1 vite build --mode demo",
+    "claves-avisos": "node scripts/claves-avisos.mjs",
     "apk:demo": "vite build --mode demo && cap sync android && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
@@ -26,6 +27,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.3",
+    "read-excel-file": "^9.3.32",
     "write-excel-file": "^4.1.8"
   },
   "devDependencies": {

@@ -15,6 +15,7 @@ const FILTROS_ESTADO = [
   { valor: 'apartado', nombre: 'Apartados' },
   { valor: 'taller', nombre: 'En taller' },
   { valor: 'vendido', nombre: 'Vendidos' },
+  { valor: 'por_entregar', nombre: 'Por entregar' },
   { valor: 'todos', nombre: 'Todos' },
 ];
 

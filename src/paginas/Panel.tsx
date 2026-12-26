@@ -1,17 +1,4 @@
-import {
-  ChevronRight,
-  ClipboardList,
-  FileSpreadsheet,
-  History,
-  ListChecks,
-  LoaderCircle,
-  Lock,
-  MapPinned,
-  MapPinOff,
-  ShieldCheck,
-  UserCheck,
-  Users,
-} from 'lucide-react';
+import { ChartColumn, ChevronRight, ClipboardList, FileSpreadsheet, History, ListChecks, LoaderCircle, Lock, MapPinOff, MapPinned, MoonStar, ShieldCheck, UserCheck, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api';
@@ -149,6 +136,8 @@ export function Panel() {
           <Acceso a="/actividad" icono={<History className="size-5" />} titulo="Registro de actividad" texto="Quién hizo qué, dónde y cuándo; con filtros y Excel." />
           <Acceso a="/altas-bajas" icono={<ClipboardList className="size-5" />} titulo="Altas y bajas" texto="Quién da de alta y quién quita carros, y por qué." />
           <Acceso a="/conteo/mia" icono={<ListChecks className="size-5" />} titulo="Conteo de patio" texto="Pasar lista y ver los conteos de cada agencia." />
+          {puede('ventas.reporte') && <Acceso a="/ventas" icono={<ChartColumn className="size-5" />} titulo="Reporte de ventas" texto="Por mes, agencia y asesor, con la ganancia y los días que tardan." />}
+          <Acceso a="/guardias" icono={<MoonStar className="size-5" />} titulo="Guardias" texto="Quién abre, quién cierra y quién se queda el fin de semana." />
           {puede('exportar') && (
             <Acceso
               onClick={exportar}

@@ -1,17 +1,9 @@
 import {
-  ShieldCheck,
-  History,
-  ListChecks,
   ArrowRight,
-  ClipboardList,
-  Users,
   CarFront,
+  ChevronDown,
   House,
-  LayoutDashboard,
-  Map as IconoMapa,
   MapPin,
-  Plus,
-  Route,
   ScanLine,
   Search,
   Tag,
@@ -26,6 +18,7 @@ import { FachadaFondo, Emblema } from '../componentes/Marca';
 import { Cargando, FotoCarro, InsigniaCondicion, MensajeError, Vacio } from '../componentes/ui';
 import { useAgencias } from '../datos';
 import { useApartado } from '../espacio';
+import { accesosDe } from '../secciones';
 import { useSesion } from '../sesion';
 import { enlaceLugar, esMia, tituloCarro, useDatos } from '../util';
 import { PrecioCarro, Renglon } from './Buscar';
@@ -59,13 +52,14 @@ const hoy = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_C
 const conOferta = (c: Carro) => c.status === 'disponible' && (!c.promo_until || c.promo_until >= hoy()) && ((c.sale_price !== null && c.price !== null && c.sale_price < c.price) || !!c.promo_text);
 
 export function Portada() {
-  const { yo, puede } = useSesion();
+  const { yo } = useSesion();
   const navegar = useNavigate();
   const { tipo, cambiar } = useApartado();
   const agencias = useAgencias();
   const [texto, setTexto] = useState('');
   // Grupos con agencias de varias marcas: se filtran por marca (Toyota, Honda…)
   const [marca, setMarca] = useState('');
+  const [verTodo, setVerTodo] = useState(false);
   const { datos, error, cargando, recargar } = useDatos(() => api<Carro[]>('/carros?estado=activos&limite=1000'), [], 30_000);
 
   function buscar(e: FormEvent) {
@@ -145,55 +139,18 @@ export function Portada() {
         <Pendientes />
 
         {/* Accesos rápidos */}
-        <section className="grid grid-cols-4 gap-1 sm:grid-cols-8">
-          <Acceso a="/buscar" color="bg-marca-700 text-white" icono={<CarFront className="size-6" />}>
-            Inventario
-          </Acceso>
-          <Acceso a="/agencia/mia" color="bg-marca-100 text-marca-800" icono={<House className="size-6" />}>
-            Mi agencia
-          </Acceso>
-          {puede('carros.agregar') ? (
-            <Acceso a="/carros/nuevo" color="bg-exito-500 text-white" icono={<Plus className="size-6" />}>
-              Agregar carro
-            </Acceso>
-          ) : (
-            <Acceso a="/resumen" color="bg-exito-500 text-white" icono={<LayoutDashboard className="size-6" />}>
-              Resumen
-            </Acceso>
-          )}
-          <Acceso a="/escanear" color="bg-slate-800 text-white" icono={<ScanLine className="size-6" />}>
-            Escanear QR
-          </Acceso>
-          <Acceso a="/ubicaciones" color="bg-sky-100 text-sky-800" icono={<IconoMapa className="size-6" />}>
-            Mapa
-          </Acceso>
-          <Acceso a="/movimientos" color="bg-violet-100 text-violet-800" icono={<Route className="size-6" />}>
-            Movimientos
-          </Acceso>
-          {puede('carros.mover') && (
-            <Acceso a="/conteo/mia" color="bg-sky-600 text-white" icono={<ListChecks className="size-6" />}>
-              Conteo de patio
-            </Acceso>
-          )}
-          <Acceso a="/actividad" color="bg-slate-800 text-oro-300" icono={<History className="size-6" />}>
-            Registro
-          </Acceso>
-          {(puede('usuarios.gestionar') || puede('usuarios.agencia')) && (
-            <>
-              <Acceso a="/panel" color="bg-marca-900 text-oro-300" icono={<ShieldCheck className="size-6" />}>
-                Panel
+        <section aria-label="Accesos rápidos">
+          <div className="grid grid-cols-4 gap-1 sm:grid-cols-8">
+            {accesosDe(yo, verTodo ? 99 : 8).map((x) => (
+              <Acceso key={x.a} a={x.a} color={x.color} icono={<x.icono className="size-6" />}>
+                {x.nombre}
+                {x.a === '/personal' && yo?.usuarios_pendientes ? ` (${yo.usuarios_pendientes})` : ''}
               </Acceso>
-              <Acceso a="/personal" color="bg-oro-400 text-marca-950" icono={<Users className="size-6" />}>
-                Personal{yo?.usuarios_pendientes ? ` (${yo.usuarios_pendientes})` : ''}
-              </Acceso>
-              <Acceso a="/altas-bajas" color="bg-red-100 text-red-700" icono={<ClipboardList className="size-6" />}>
-                Altas y bajas
-              </Acceso>
-              <Acceso a="/resumen" color="bg-slate-200 text-slate-700" icono={<LayoutDashboard className="size-6" />}>
-                Resumen
-              </Acceso>
-            </>
-          )}
+            ))}
+          </div>
+          <button className="mx-auto mt-2 flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold text-marca-700 hover:bg-white" onClick={() => setVerTodo(!verTodo)} aria-expanded={verTodo}>
+            {verTodo ? 'Ver menos' : 'Ver todo lo que puedes hacer'} <ChevronDown className={`size-4 transition ${verTodo ? 'rotate-180' : ''}`} />
+          </button>
         </section>
 
         {/* Nuevos / seminuevos */}

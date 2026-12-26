@@ -14,6 +14,13 @@ export const TIPO_REGISTRO: Record<string, string> = {
   catalogo: 'Ficha del QR',
   reporte: 'Aviso de ubicación',
   conteo: 'Conteo de patio',
+  entrega: 'Entrega al cliente',
+  papeles: 'Papeles',
+  gasto: 'Costos y gastos',
+  taller: 'Taller',
+  cita: 'Prueba de manejo',
+  cotizacion: 'Cotización',
+  llaves: 'Lugar y llaves',
   personal: 'Personal',
   lugar: 'Agencias y lugares',
 };

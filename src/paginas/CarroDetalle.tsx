@@ -26,12 +26,21 @@ import {
   Copy,
   ListChecks,
   CloudOff,
+  PackageCheck,
+  FileText,
+  Wallet,
+  Wrench,
+  Gauge,
+  Calculator,
+  Key,
 } from 'lucide-react';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { HORAS_DEMORA, motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, motivoNoMarca, type DatosTraslado } from '../../shared/reglas';
 import { ESTADOS_CARRO, type CarroDetalle as TCarro, type EstadoCarro, type Reporte } from '../../shared/tipos';
+import type { Expediente } from '../../shared/tipos';
 import { api, ErrorApi, urlFoto } from '../api';
+import { AccionesVenta, CostosAuto, EntregaAuto, LugarYLlaves, OrdenesAuto, PapelesAuto, PruebaEnCurso } from '../carro/Secciones';
 import { Campo, Cargando, EnlaceLugar, EnlacePersona, Encabezado, FotoCarro, InsigniaCondicion, InsigniaDias, InsigniaEstado, MensajeError, Modal, useConfirmar } from '../componentes/ui';
 import { IconoUbicacion, nombreTipo, OpcionesUbicacion } from '../componentes/Ubicaciones';
 import { useAgencias, useDirectorio } from '../datos';
@@ -53,6 +62,13 @@ const ICONO_EVENTO: Record<string, ReactNode> = {
   eliminado: <Trash2 className="size-3.5" />,
   conteo: <ListChecks className="size-3.5" />,
   venta: <Handshake className="size-3.5" />,
+  entrega: <PackageCheck className="size-3.5" />,
+  papeles: <FileText className="size-3.5" />,
+  gasto: <Wallet className="size-3.5" />,
+  taller: <Wrench className="size-3.5" />,
+  cita: <Gauge className="size-3.5" />,
+  cotizacion: <Calculator className="size-3.5" />,
+  llaves: <Key className="size-3.5" />,
 };
 
 const COLOR_EVENTO: Record<string, string> = {
@@ -64,6 +80,11 @@ const COLOR_EVENTO: Record<string, string> = {
   ubicacion: 'bg-orange-100 text-orange-700',
   conteo: 'bg-sky-100 text-sky-700',
   venta: 'bg-amber-100 text-amber-800',
+  entrega: 'bg-exito-100 text-exito-700',
+  taller: 'bg-orange-100 text-orange-700',
+  cita: 'bg-sky-100 text-sky-700',
+  cotizacion: 'bg-marca-100 text-marca-700',
+  llaves: 'bg-oro-100 text-oro-700',
 };
 
 type ModalAbierto = 'salida' | 'llegada' | 'cancelar' | 'eliminar' | 'aviso' | null;
@@ -80,6 +101,7 @@ export function CarroDetalle() {
   const navegar = useNavigate();
   const { puede, puedeCarro } = useSesion();
   const { datos: c, error, cargando, recargar } = useDatos(() => api<TCarro>(`/carros/${id}`), [id], 20_000);
+  const { datos: exp, recargar: recargarExp } = useDatos(() => api<Expediente>(`/carros/${id}/expediente`), [id], 20_000);
   const [modal, setModal] = useState<ModalAbierto>(null);
   const [fotoGrande, setFotoGrande] = useState<string | null>(null);
 
@@ -96,9 +118,13 @@ export function CarroDetalle() {
   const cerrar = () => setModal(null);
   const hecho = () => {
     setModal(null);
-    recargar(true);
+    refrescar();
   };
-  const refrescar = () => recargar(true);
+  const refrescar = () => {
+    recargar(true);
+    recargarExp(true);
+  };
+  const seccion = { carro: c, exp, alCambiar: refrescar };
 
   const datosFicha: [string, ReactNode][] = [
     ['Es de (agencia)', c.home_agency_name && <EnlaceLugar id={c.home_agency_id} nombre={c.home_agency_name} />],
@@ -150,8 +176,11 @@ export function CarroDetalle() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-4">
           <Galeria carro={c} alCambiar={refrescar} abrir={setFotoGrande} />
-          <TarjetaUbicacion carro={c} abrir={setModal} />
+          {c.prueba ? <PruebaEnCurso {...seccion} /> : <TarjetaUbicacion carro={c} abrir={setModal} />}
+          <LugarYLlaves carro={c} alCambiar={refrescar} />
           <AvisoVenta carro={c} />
+          <EntregaAuto {...seccion} />
+          <AccionesVenta {...seccion} />
           <Avisos carro={c} avisos={avisosAbiertos} alCambiar={refrescar} avisar={() => setModal('aviso')} />
           <section className="tarjeta p-4">
             <div className="mb-3 flex items-center justify-between">
@@ -185,7 +214,10 @@ export function CarroDetalle() {
               </div>
             )}
           </section>
-          {(puedeCarro('carros.editar', c.condition) || puede('carros.vender')) && <CambioEstado carro={c} alCambiar={refrescar} />}
+          {(puedeCarro('carros.editar', c.condition) || puede('carros.vender')) && !c.delivered_at && <CambioEstado carro={c} alCambiar={refrescar} />}
+          <PapelesAuto {...seccion} />
+          <OrdenesAuto {...seccion} />
+          <CostosAuto {...seccion} />
           <AlEscanear carro={c} alCambiar={refrescar} />
         </div>
 
@@ -387,6 +419,19 @@ function TarjetaUbicacion({ carro: c, abrir }: { carro: TCarro; abrir: (m: Modal
       </section>
     );
   }
+  if (c.delivered_at) {
+    return (
+      <section className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-100 p-4">
+        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-slate-600 ring-1 ring-slate-200">
+          <PackageCheck className="size-6" />
+        </span>
+        <div>
+          <div className="text-xs font-bold tracking-wider text-slate-500 uppercase">Ya no está en la agencia</div>
+          <div className="text-lg font-bold text-slate-900">Entregado a su dueño</div>
+        </div>
+      </section>
+    );
+  }
   const taller = c.agency_kind === 'taller';
   return (
     <section className={`overflow-hidden rounded-2xl border ${taller ? 'border-orange-200 bg-orange-50' : 'border-exito-200 bg-exito-50'}`}>
@@ -423,7 +468,7 @@ function TarjetaUbicacion({ carro: c, abrir }: { carro: TCarro; abrir: (m: Modal
   );
 }
 
-function Avisos({ avisos, alCambiar, avisar }: { carro: TCarro; avisos: Reporte[]; alCambiar: () => void; avisar: () => void }) {
+function Avisos({ carro, avisos, alCambiar, avisar }: { carro: TCarro; avisos: Reporte[]; alCambiar: () => void; avisar: () => void }) {
   const { puede, yo } = useSesion();
   const [trabajando, setTrabajando] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -442,6 +487,7 @@ function Avisos({ avisos, alCambiar, avisar }: { carro: TCarro; avisos: Reporte[
   }
 
   if (!avisos.length) {
+    if (carro.delivered_at) return null;
     return (
       <button onClick={avisar} className="flex w-full items-center gap-2 rounded-xl px-1 text-left text-sm font-medium text-slate-600 hover:text-slate-900">
         <MapPinned className="size-4 text-orange-600" /> ¿Lo viste en otro lugar? Avisa sin cambiar nada
@@ -788,6 +834,7 @@ function AvisoVenta({ carro: c }: { carro: TCarro }) {
                 Lo vendió <EnlacePersona id={c.sold_by} nombre={c.sold_by_name} className="font-semibold" />
               </>
             )}
+            {c.sold_price !== null && ` en ${precio(c.sold_price)}`}
             {c.sold_at && ` · ${fecha(c.sold_at)}`}
           </span>
         </div>
@@ -804,7 +851,7 @@ function CambioEstado({ carro, alCambiar }: { carro: TCarro; alCambiar: () => vo
   const [guardando, setGuardando] = useState<EstadoCarro | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [modal, setModal] = useState<'apartado' | 'vendido' | null>(null);
-  const [f, setF] = useState({ cliente: '', hasta: '', nota: '', vendedor: '' });
+  const [f, setF] = useState({ cliente: '', hasta: '', nota: '', vendedor: '', precio: '' });
 
   async function enviar(status: EstadoCarro, extra: Record<string, unknown> = {}) {
     setGuardando(status);
@@ -821,10 +868,11 @@ function CambioEstado({ carro, alCambiar }: { carro: TCarro; alCambiar: () => vo
   }
   function elegir(status: EstadoCarro) {
     if (status === 'apartado') {
-      setF({ cliente: carro.reserved_for ?? '', hasta: carro.reserved_until ?? masDias(3), nota: '', vendedor: '' });
+      setF({ cliente: carro.reserved_for ?? '', hasta: carro.reserved_until ?? masDias(3), nota: '', vendedor: '', precio: '' });
       setModal('apartado');
     } else if (status === 'vendido') {
-      setF({ cliente: carro.reserved_for ?? '', hasta: '', nota: '', vendedor: carro.reserved_by ?? yo?.id ?? '' });
+      const oferta = carro.sale_price !== null && carro.price !== null && carro.sale_price < carro.price && (!carro.promo_until || carro.promo_until >= DIA_MX());
+      setF({ cliente: carro.reserved_for ?? '', hasta: '', nota: '', vendedor: carro.reserved_by ?? yo?.id ?? '', precio: String((oferta ? carro.sale_price : carro.price) ?? '') });
       setModal('vendido');
     } else if (status !== carro.status) enviar(status);
   }
@@ -894,11 +942,14 @@ function CambioEstado({ carro, alCambiar }: { carro: TCarro; alCambiar: () => vo
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
-            enviar('vendido', { cliente: f.cliente || null, vendedor_id: f.vendedor || null, nota: f.nota });
+            enviar('vendido', { cliente: f.cliente || null, vendedor_id: f.vendedor || null, nota: f.nota, precio: f.precio || null });
           }}
         >
           <Campo etiqueta="Cliente">
             <input className="entrada" value={f.cliente} onChange={(e) => setF({ ...f, cliente: e.target.value })} placeholder="Nombre del cliente" maxLength={120} />
+          </Campo>
+          <Campo etiqueta="¿En cuánto se vendió?" ayuda="Sirve para el reporte de ventas.">
+            <input className="entrada" inputMode="numeric" value={f.precio} onChange={(e) => setF({ ...f, precio: e.target.value })} placeholder="$" />
           </Campo>
           <Campo etiqueta="¿Quién lo vendió?" ayuda="Cuenta en sus ventas.">
             <select className="entrada" value={f.vendedor} onChange={(e) => setF({ ...f, vendedor: e.target.value })}>

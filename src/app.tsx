@@ -22,6 +22,17 @@ import { Usuarios } from './paginas/Usuarios';
 import { AltasBajas } from './paginas/AltasBajas';
 import { Persona } from './paginas/Persona';
 import { Panel } from './paginas/Panel';
+import { AvaluoPagina, Avaluos } from './paginas/Avaluos';
+import { Avisos } from './paginas/Avisos';
+import { Citas } from './paginas/Citas';
+import { CotizacionHoja, Cotizaciones } from './paginas/Cotizaciones';
+import { Cotizar } from './paginas/Cotizar';
+import { Guardias } from './paginas/Guardias';
+import { Importar } from './paginas/Importar';
+import { Llaves } from './paginas/Llaves';
+import { Papeles } from './paginas/Papeles';
+import { Taller } from './paginas/Taller';
+import { Ventas } from './paginas/Ventas';
 import { Permisos } from './paginas/Permisos';
 import { Registro as RegistroActividad } from './paginas/Registro';
 import { DEMO, WEB } from './modo';
@@ -35,6 +46,7 @@ import { GRUPO } from './grupo';
 const Escanear = lazy(() => import('./paginas/Escanear').then((m) => ({ default: m.Escanear })));
 const Etiqueta = lazy(() => import('./paginas/Etiqueta').then((m) => ({ default: m.Etiqueta })));
 const Conteo = lazy(() => import('./paginas/Conteo').then((m) => ({ default: m.Conteo })));
+const EtiquetasLote = lazy(() => import('./paginas/EtiquetasLote').then((m) => ({ default: m.EtiquetasLote })));
 const ResultadoConteo = lazy(() => import('./paginas/Conteo').then((m) => ({ default: m.ResultadoConteo })));
 
 /** Después de iniciar sesión desde una ficha pública, vuelve a donde iba. */
@@ -120,6 +132,20 @@ function Aplicacion() {
         <Route path="carros/:id" element={<CarroDetalle />} />
         <Route path="carros/:id/editar" element={<CarroFormulario />} />
         <Route path="carros/:id/etiqueta" element={<Suspense fallback={<Cargando />}><Etiqueta /></Suspense>} />
+        <Route path="carros/:id/cotizar" element={<Cotizar />} />
+        <Route path="etiquetas" element={<Suspense fallback={<Cargando />}><EtiquetasLote /></Suspense>} />
+        <Route path="importar" element={<Importar />} />
+        <Route path="citas" element={<Citas />} />
+        <Route path="cotizaciones" element={<Cotizaciones />} />
+        <Route path="cotizaciones/:id" element={<CotizacionHoja />} />
+        <Route path="avaluos" element={<Avaluos />} />
+        <Route path="avaluos/:id" element={<AvaluoPagina />} />
+        <Route path="taller" element={<Taller />} />
+        <Route path="papeles" element={<Papeles />} />
+        <Route path="llaves" element={<Llaves />} />
+        <Route path="guardias" element={<Guardias />} />
+        <Route path="ventas" element={<Ventas />} />
+        <Route path="avisos" element={<Avisos />} />
         <Route path="escanear" element={<Suspense fallback={<Cargando />}><Escanear /></Suspense>} />
         <Route path="movimientos" element={<Movimientos />} />
         <Route path="actividad" element={<RegistroActividad />} />

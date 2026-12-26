@@ -4,6 +4,9 @@ export interface Env {
   DB: D1Database;
   /** Opcional: si existe, las fotos nuevas se guardan en R2 y no ocupan espacio de la base (ver wrangler.jsonc) */
   FOTOS?: R2Bucket;
+  /** Opcional: claves para mandar avisos al celular (scripts/claves-avisos.mjs las crea) */
+  VAPID_PUBLICA?: string;
+  VAPID_PRIVADA?: string;
 }
 
 export interface UsuarioSesion {

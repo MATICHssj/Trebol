@@ -3,10 +3,12 @@ import { Hono } from 'hono';
 import { HORAS_DEMORA, motivoNoConfirmar } from '../../shared/reglas';
 import { administraPersonal, alcanceTotal, esLinea, nombreLinea, nombreRol } from '../../shared/roles';
 import type { Pendiente } from '../../shared/tipos';
+import { misAgencias, veClientes } from '../alcance';
 import { requiereSesion, exigir } from '../auth';
 import type { App, UsuarioSesion } from '../tipos';
 import { ahora, error, hoyMexico, nuevoId, texto } from '../util';
 import { evento } from './carros';
+import { pendientesOperacion } from './pendientes';
 
 export const registro = new Hono<App>();
 registro.use('/registro', requiereSesion);
@@ -26,9 +28,10 @@ const GRUPOS: Record<string, string[]> = {
   bajas: ['eliminado', 'restaurado'],
   traslados: ['salida', 'llegada', 'cancelado', 'traspaso'],
   cambios: ['editado', 'estado', 'ubicacion'],
-  ventas: ['venta'],
+  ventas: ['venta', 'entrega'],
   catalogo: ['catalogo'],
   avisos: ['reporte', 'conteo'],
+  operacion: ['papeles', 'gasto', 'taller', 'cita', 'cotizacion', 'llaves'],
 };
 
 /** Desde las 00:00 de la Ciudad de México (UTC−6) de una fecha AAAA-MM-DD. */
@@ -36,15 +39,6 @@ function inicioDia(d: string, masDias = 0): string {
   const t = Date.parse(`${d}T06:00:00.000Z`);
   if (!Number.isFinite(t)) error(400, 'Fecha inválida');
   return new Date(t + masDias * 86_400_000).toISOString();
-}
-
-/** Agencias que la persona ve como "suyas": todas si su alcance es todo el grupo. */
-async function misAgencias(db: D1Database, u: UsuarioSesion): Promise<string[]> {
-  if (alcanceTotal(u) || u.permissions.includes('carros.confirmar_todas')) {
-    const { results } = await db.prepare("SELECT id FROM agencies WHERE active = 1 AND kind IN ('agencia', 'bodega')").all<{ id: string }>();
-    return results.map((r) => r.id);
-  }
-  return u.agencias;
 }
 
 const marcas = (n: number) => Array.from({ length: n }, () => '?').join(',');
@@ -327,6 +321,8 @@ registro.get('/pendientes', async (c) => {
     });
   }
 
+  await pendientesOperacion(db, u, mias, linea, items);
+
   // Apartados: los míos que vencen hoy o ya vencieron, y (para gerentes) los vencidos de mis agencias
   const hoy = hoyMexico();
   const { results: misApartados } = await db
@@ -475,7 +471,7 @@ registro.get('/pendientes', async (c) => {
       const { results } = await db
         .prepare(
           `SELECT a.id, a.name, (SELECT MAX(k.created_at) FROM counts k WHERE k.agency_id = a.id) AS ultimo,
-                  (SELECT COUNT(*) FROM cars c WHERE c.agency_id = a.id AND c.transit_id IS NULL AND c.deleted_at IS NULL) AS carros
+                  (SELECT COUNT(*) FROM cars c WHERE c.agency_id = a.id AND c.transit_id IS NULL AND c.deleted_at IS NULL AND c.delivered_at IS NULL) AS carros
              FROM agencies a WHERE a.active = 1 AND a.id IN (${marcas(propias.length)})`,
         )
         .bind(...propias)
@@ -553,7 +549,7 @@ registro.post('/conteos', async (c) => {
   const { results: esperados } = await db
     .prepare(
       `SELECT c.id, c.brand, c.model, c.year FROM cars c
-        WHERE c.agency_id = ? AND c.transit_id IS NULL AND c.deleted_at IS NULL`,
+        WHERE c.agency_id = ? AND c.transit_id IS NULL AND c.deleted_at IS NULL AND c.delivered_at IS NULL`,
     )
     .bind(agencia)
     .all<{ id: string; brand: string; model: string; year: number | null }>();

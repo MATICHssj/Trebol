@@ -24,5 +24,7 @@
   // "r2_buckets": [
   //   { "binding": "FOTOS", "bucket_name": "patio-al-dia-fotos" }
   // ],
+  // Cada 15 minutos se revisan los recordatorios: apartados que vencen, talleres atrasados, pruebas de manejo largas…
+  "triggers": { "crons": ["*/15 * * * *"] },
   "observability": { "enabled": true }
 }

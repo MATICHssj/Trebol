@@ -1,6 +1,6 @@
 // Recorrido guiado de la demostración: para presentar la app paso a paso. Cada paso entra como la persona indicada,
 // abre la pantalla y dice qué mostrar. Solo existe en la demo (los datos son de ejemplo y se reinician al empezar).
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, LoaderCircle, Presentation, RotateCcw, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ListOrdered, LoaderCircle, Presentation, RotateCcw, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api, simularSinSenal } from '../api';
@@ -95,6 +95,79 @@ const PASOS: Paso[] = [
     haz: 'Arriba, en la barra de la demo, activa «Simular sin señal». Registra la salida del Yaris a {toyota2} y después desactiva «Simular sin señal».',
   },
   {
+    titulo: 'Llaves y lugar de cada auto',
+    persona: 'juan@demo.mx',
+    ruta: '/llaves',
+    texto:
+      'Ya no se pierde tiempo buscando llaves: la app dice quién las trae en este momento, desde cuándo, y en qué fila y cajón está el auto. Al salir a un traslado o a una prueba de manejo, las llaves pasan solas a quien lo lleva.',
+    haz: 'Escribe «Corolla Cross» en el buscador para ver quién trae sus llaves.',
+  },
+  {
+    titulo: 'El taller, con fecha prometida',
+    persona: 'alejandra@demo.mx',
+    ruta: '/taller',
+    texto:
+      'Cada orden dice qué se le va a hacer al auto, en qué taller, cuánto cuesta y para cuándo lo prometieron. Si el taller se atrasa, la app lo avisa. Al terminar, el costo se suma solo a los gastos de ese auto.',
+    haz: 'La RAV4 va un día tarde. Toca «Ya quedó» y anota cuánto costó.',
+  },
+  {
+    titulo: 'Papeles, gastos y ganancia',
+    persona: 'alejandra@demo.mx',
+    carro: 'kicks',
+    texto:
+      'En cada ficha se ve qué papeles faltan o están por vencer, cuánto costó el auto, qué se le ha gastado y cuánto se ganaría al venderlo. Los costos solo los ven los gerentes y Dirección: a un asesor la app ni siquiera se los manda.',
+    haz: 'Baja a «Papeles» y luego a «Costos y ganancia».',
+  },
+  {
+    titulo: 'Un auto que dejan a cuenta',
+    persona: 'ivan@demo.mx',
+    ruta: '/avaluos',
+    texto:
+      'El asesor pide el avalúo desde su celular. Iván, el valuador, revisa el auto punto por punto, le toma fotos y anota cuánto se ofrece. Si el cliente acepta, el auto entra solo al inventario con todos sus datos.',
+    haz: 'Abre el Vento 2018, marca los ocho puntos y pon la oferta.',
+  },
+  {
+    titulo: 'Citas y pruebas de manejo',
+    persona: 'luis@demo.mx',
+    ruta: '/citas',
+    texto:
+      'Luis ve quién viene, a qué hora y a ver qué auto. Para salir a una prueba de manejo tiene que confirmar que revisó la licencia. Mientras el auto anda afuera nadie lo puede mover ni vender, y si tarda más de una hora se avisa al gerente.',
+    haz: 'Toca «Ya regresó» en la RAV4 y anota qué le pareció al cliente.',
+  },
+  {
+    titulo: 'Cotización con crédito',
+    persona: 'luis@demo.mx',
+    carro: 'corolla cross',
+    subruta: '/cotizar',
+    texto:
+      'Con el cliente enfrente, Luis mueve el enganche y el plazo, y la mensualidad cambia al momento. Al final sale una hoja con el nombre y los colores del grupo para mandarla por WhatsApp o imprimirla. La tasa y la comisión las pone la gerencia; aquí son de ejemplo.',
+    haz: 'Escribe un nombre, elige 48 meses y toca «Hacer la cotización».',
+  },
+  {
+    titulo: 'Entregar sin que falte nada',
+    persona: 'oscar@demo.mx',
+    carro: 'creta',
+    texto:
+      'Un auto vendido no se entrega hasta completar su lista: pago, factura, placas, lavado y llaves. Queda quién marcó cada cosa, y el cliente firma de recibido con el dedo en la misma pantalla.',
+    haz: 'Marca «Factura» y «Llaves y accesorios», toca «Entregar y firmar» y dibuja una firma.',
+  },
+  {
+    titulo: 'Quién se queda de guardia',
+    persona: 'luis@demo.mx',
+    ruta: '/guardias',
+    texto:
+      'Cada agencia tiene su semana: quién cierra, quién abre y quién cubre el fin de semana. La app suma las horas de cada persona para repartir parejo. Si alguien no puede, le pide a un compañero que lo cubra, y la guardia sigue siendo suya hasta que el otro acepte.',
+    haz: 'Héctor le pidió a Luis que lo cubra: toca «Sí, yo la cubro».',
+  },
+  {
+    titulo: 'Avisos en el celular',
+    persona: 'luis@demo.mx',
+    ruta: '/avisos',
+    texto:
+      'A cada quien le llega solo lo que le toca: un auto que viene en camino, un apartado por vencer, una cita, una guardia, un avalúo con oferta. Aquí salen como tarjeta arriba de la pantalla; en la versión real también llegan con la app cerrada.',
+    haz: 'Toca uno de los avisos: abre directo la pantalla que corresponde.',
+  },
+  {
     titulo: 'Quién puede hacer qué',
     persona: 'fernanda@demo.mx',
     ruta: '/permisos',
@@ -106,6 +179,22 @@ const PASOS: Paso[] = [
     ruta: '/movimientos',
     texto:
       'La bitácora de traslados dice de dónde salió cada auto, a dónde fue, quién lo llevó, quién lo recibió y cuánto tardó. Se filtra por agencia, persona y fechas, y se descarga en Excel.',
+  },
+  {
+    titulo: 'Cuánto se vende y cuánto se gana',
+    persona: 'fernanda@demo.mx',
+    ruta: '/ventas',
+    texto:
+      'Ventas por mes, por agencia y por asesor, la ganancia y cuántos días tarda en venderse cada auto, comparado con el periodo anterior. Un gerente solo ve lo de sus agencias. Se descarga en Excel.',
+    haz: 'Cambia entre «3 meses» y «6 meses», y elige una agencia.',
+  },
+  {
+    titulo: 'Subir todo el inventario de una vez',
+    persona: 'fernanda@demo.mx',
+    ruta: '/importar',
+    texto:
+      'No hay que capturar auto por auto: se sube el Excel que la agencia ya tiene. La app reconoce las columnas, separa los repetidos y los que traen errores, y no guarda nada hasta que se confirma. Después imprime las etiquetas de todos juntos.',
+    haz: 'Toca «Bajar plantilla» para enseñar qué datos lleva.',
   },
   {
     titulo: 'Un QR en cada auto',
@@ -166,6 +255,7 @@ export function Recorrido() {
   const navegar = useNavigate();
   const [paso, setPaso] = useState<number | null>(leerPaso);
   const [chico, setChico] = useState(false);
+  const [lista, setLista] = useState(false);
   const [preparando, setPreparando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -176,6 +266,7 @@ export function Recorrido() {
       setPaso(i);
       guardarPaso(i);
       setChico(false);
+      setLista(false);
       setError(null);
       setPreparando(true);
       try {
@@ -189,8 +280,10 @@ export function Recorrido() {
         const persona = p.persona ?? PASOS.slice(0, i).reverse().find((x) => x.persona)?.persona;
         if (persona && (reiniciar || yo?.email !== persona)) await entrar(persona, PASSWORD_DEMO);
         if (p.carro) {
-          const lista = await api<{ id: string }[]>(`/carros?estado=todos&q=${encodeURIComponent(p.carro)}`);
-          navegar(lista[0] ? `/carros/${lista[0].id}${p.subruta ?? ''}` : `/buscar?q=${encodeURIComponent(p.carro)}`);
+          const lista = await api<{ id: string; delivered_at: string | null }[]>(`/carros?estado=todos&q=${encodeURIComponent(p.carro)}`);
+          // Primero los que siguen en la agencia (hay vendidos del mismo modelo)
+          const c = lista.find((x) => !x.delivered_at) ?? lista[0];
+          navegar(c ? `/carros/${c.id}${p.subruta ?? ''}` : `/buscar?q=${encodeURIComponent(p.carro)}`);
         } else if (p.ruta) {
           navegar(p.ruta);
         }
@@ -253,9 +346,9 @@ export function Recorrido() {
       <div className="overflow-hidden rounded-2xl bg-white shadow-[0_12px_40px_rgba(15,23,42,0.28)] ring-1 ring-slate-200">
         <div className="flex items-center gap-2 bg-marca-900 px-3.5 py-2 text-white">
           <Presentation className="size-4 shrink-0 text-oro-300" />
-          <span className="shrink-0 text-xs font-bold tracking-wide text-white/80 uppercase">
-            {paso + 1} de {PASOS.length}
-          </span>
+          <button type="button" onClick={() => (setLista(!lista), setChico(false))} aria-expanded={lista} aria-label="Ver todos los pasos" className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white/10 px-2 py-0.5 text-xs font-bold text-white hover:bg-white/20">
+            <ListOrdered className="size-3.5" /> {paso + 1} de {PASOS.length}
+          </button>
           <button type="button" onClick={() => setChico(!chico)} className="min-w-0 truncate text-left text-sm font-semibold text-white">
             {chico ? p.titulo : 'Recorrido guiado'}
           </button>
@@ -271,7 +364,24 @@ export function Recorrido() {
         <div className="h-1 bg-slate-100">
           <div className="h-full bg-oro-400 transition-all" style={{ width: `${((paso + 1) / PASOS.length) * 100}%` }} />
         </div>
-        {!chico && (
+        {lista && !chico && (
+          <ol className="max-h-[45dvh] overflow-y-auto p-2">
+            {PASOS.map((x, i) => (
+              <li key={i}>
+                <button
+                  type="button"
+                  disabled={preparando}
+                  aria-current={i === paso ? 'step' : undefined}
+                  className={`flex w-full gap-2 rounded-lg px-2 py-1.5 text-left text-sm ${i === paso ? 'bg-marca-50 font-bold text-marca-900' : 'text-slate-700 hover:bg-slate-50'}`}
+                  onClick={() => ir(i)}
+                >
+                  <span className="w-5 shrink-0 text-right text-slate-400 tabular-nums">{i + 1}</span> {x.titulo}
+                </button>
+              </li>
+            ))}
+          </ol>
+        )}
+        {!lista && !chico && (
           <div className="max-h-[38dvh] overflow-y-auto px-4 pt-3 pb-2 md:max-h-none">
             <h2 className="text-base leading-snug font-extrabold text-slate-900">{p.titulo}</h2>
             <p className="mt-1 text-sm leading-relaxed text-slate-600">{conLugares(p.texto)}</p>

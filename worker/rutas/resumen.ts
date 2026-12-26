@@ -16,7 +16,7 @@ resumen.get('/resumen', async (c) => {
   const pt = t ? [t] : [];
   const dia = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
   const [estados, transito, agencias, transitos, actividad, pendientes, avisos, antiguedad] = await db.batch<Record<string, unknown>>([
-    db.prepare(`SELECT status, COUNT(*) AS n FROM cars c WHERE deleted_at IS NULL${ft} GROUP BY status`).bind(...pt),
+    db.prepare(`SELECT status, COUNT(*) AS n FROM cars c WHERE deleted_at IS NULL AND delivered_at IS NULL${ft} GROUP BY status`).bind(...pt),
     db.prepare(`SELECT COUNT(*) AS n FROM cars c WHERE deleted_at IS NULL AND transit_id IS NOT NULL${ft}`).bind(...pt),
     db.prepare(
       `SELECT a.id, a.name, a.kind, a.lat, a.lng,
@@ -28,7 +28,7 @@ resumen.get('/resumen', async (c) => {
               (SELECT COUNT(*) FROM movements m JOIN cars mc ON mc.id = m.car_id
                 WHERE m.to_agency_id = a.id AND m.status = 'transito' AND mc.deleted_at IS NULL${t ? ' AND mc.condition = ?' : ''}) AS llegando
          FROM agencies a
-         LEFT JOIN cars c ON c.agency_id = a.id AND c.deleted_at IS NULL AND c.transit_id IS NULL${ft}
+         LEFT JOIN cars c ON c.agency_id = a.id AND c.deleted_at IS NULL AND c.transit_id IS NULL AND c.delivered_at IS NULL${ft}
         WHERE a.active = 1
         GROUP BY a.id ORDER BY CASE a.kind WHEN 'agencia' THEN 0 WHEN 'bodega' THEN 1 WHEN 'taller' THEN 2 ELSE 3 END, a.name`,
     ).bind(...pt, ...pt),
@@ -113,7 +113,7 @@ resumen.get('/exportar', async (c) => {
   exigir(c, 'exportar');
   const db = c.env.DB;
   const [carrosRes, movs] = await db.batch<Record<string, unknown>>([
-    db.prepare(`${SELECT_CARRO} WHERE c.deleted_at IS NULL ORDER BY a.name, c.brand, c.model`),
+    db.prepare(`${SELECT_CARRO} WHERE c.deleted_at IS NULL AND c.delivered_at IS NULL ORDER BY a.name, c.brand, c.model`),
     db.prepare(
       `SELECT m.started_at, m.closed_at, m.status, m.notes, m.close_notes,
               c.brand, c.model, c.year, c.plates, c.vin, c.stock_number,
