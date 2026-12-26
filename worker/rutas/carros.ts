@@ -1,10 +1,11 @@
 import { Hono } from 'hono';
-import { motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, motivoNoLinea } from '../../shared/reglas';
+import { motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, motivoNoLinea, motivoNoMarca } from '../../shared/reglas';
 import { normalizar } from '../../shared/texto';
 import { CONDICIONES, ESTADOS_CARRO, type Carro, type Condicion, type EstadoCarro } from '../../shared/tipos';
 import { exigir, requiereSesion } from '../auth';
+import { avisar, personalDe } from '../avisos';
 import type { App } from '../tipos';
-import { ahora, hoyMexico, entero, error, fechaOpcional, fmtNumero, fmtPrecio, haceTexto, nuevoId, texto } from '../util';
+import { ahora, hoyMexico, entero, error, fechaOpcional, fmtNumero, fmtPrecio, haceTexto, momentoRegistrado, notaSinSenal, nuevoId, texto } from '../util';
 
 export const carros = new Hono<App>();
 export const fotosPublicas = new Hono<App>();
@@ -12,9 +13,10 @@ export const reportes = new Hono<App>();
 export const movimientos = new Hono<App>();
 export const altasBajas = new Hono<App>();
 
-const MAX_FOTO = 1_800_000; // bytes; D1 permite valores de hasta ~2 MB
+export const MAX_FOTO = 1_800_000; // bytes; D1 permite valores de hasta ~2 MB
+export const claveR2 = (id: string) => `fotos/${id}`;
 const MAX_FOTOS_POR_CARRO = 12;
-const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp'];
+export const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp'];
 
 // ---------------------------------------------------------------------------
 // Consultas
@@ -28,6 +30,8 @@ export const SELECT_CARRO = `
          c.cover_photo_id, c.created_at, c.updated_at, c.created_by,
          c.seen_at, vu.name AS seen_by_name, va.name AS seen_agency_name,
          c.reserved_by, ru.name AS reserved_by_name, c.reserved_for, c.reserved_until, c.sold_by, so.name AS sold_by_name, c.sold_at,
+         c.sold_price, c.delivered_at, c.spot, c.key_holder_id, kh.name AS key_holder_name, c.key_place, c.key_at,
+         pm.id AS p_id, pm.seller_id AS p_seller_id, pu.name AS p_seller_name, pm.out_at AS p_out_at,
          (SELECT COUNT(*) FROM reports r WHERE r.car_id = c.id AND r.status = 'abierto') AS reportes_abiertos,
          m.id AS t_id, m.to_agency_id AS t_to_agency_id, ta.name AS t_to_agency_name,
          ta.kind AS t_to_agency_kind, ta.lat AS t_to_agency_lat, ta.lng AS t_to_agency_lng,
@@ -45,9 +49,16 @@ export const SELECT_CARRO = `
     LEFT JOIN users vu    ON vu.id = c.seen_by
     LEFT JOIN agencies va ON va.id = c.seen_agency_id
     LEFT JOIN users ru    ON ru.id = c.reserved_by
-    LEFT JOIN users so    ON so.id = c.sold_by`;
+    LEFT JOIN users so    ON so.id = c.sold_by
+    LEFT JOIN users kh    ON kh.id = c.key_holder_id
+    LEFT JOIN appointments pm ON pm.car_id = c.id AND pm.status = 'en_prueba'
+    LEFT JOIN users pu    ON pu.id = pm.seller_id`;
 
-type FilaCarro = Omit<Carro, 'transito'> & {
+export type FilaCarro = Omit<Carro, 'transito' | 'prueba'> & {
+  p_id: string | null;
+  p_seller_id: string;
+  p_seller_name: string;
+  p_out_at: string;
   created_by: string | null;
   t_id: string | null;
   t_to_agency_id: string;
@@ -81,11 +92,16 @@ export function aCarro(f: FilaCarro): Carro {
     t_started_by_name,
     t_notes,
     t_transfer,
+    p_id,
+    p_seller_id,
+    p_seller_name,
+    p_out_at,
     created_by: _cb,
     ...resto
   } = f;
   return {
     ...resto,
+    prueba: p_id ? { id: p_id, seller_id: p_seller_id, seller_name: p_seller_name, out_at: p_out_at } : null,
     transito: t_id
       ? {
           id: t_id,
@@ -111,7 +127,7 @@ export function etiqueta(c: { brand: string; model: string; year: number | null 
   return [c.brand, c.model, c.year ?? ''].join(' ').trim();
 }
 
-function textoBusqueda(c: Record<string, unknown>): string {
+export function textoBusqueda(c: Record<string, unknown>): string {
   const partes = [c.brand, c.model, c.version, c.year, c.color, c.plates, c.vin, c.stock_number, c.transmission, c.condition, c.notes]
     .filter((x) => x !== null && x !== undefined && x !== '')
     .join(' ');
@@ -120,22 +136,32 @@ function textoBusqueda(c: Record<string, unknown>): string {
   return `${n} ${n.replace(/[-.]/g, '')}`;
 }
 
-async function buscarCarro(db: D1Database, id: string): Promise<FilaCarro> {
+export async function buscarCarro(db: D1Database, id: string): Promise<FilaCarro> {
   const f = await db.prepare(`${SELECT_CARRO} WHERE c.id = ? AND c.deleted_at IS NULL`).bind(id).first<FilaCarro>();
   if (!f) error(404, 'No se encontró ese carro. Puede que lo hayan eliminado.');
   return f;
 }
 
-async function nombreAgencia(db: D1Database, id: string): Promise<string> {
+export async function nombreAgencia(db: D1Database, id: string): Promise<string> {
   const a = await db.prepare('SELECT name FROM agencies WHERE id = ? AND active = 1').bind(id).first<{ name: string }>();
   if (!a) error(400, 'La agencia elegida no existe o está desactivada');
   return a.name;
 }
 
-/** La agencia responsable de un carro debe ser una agencia o bodega activa. */
-async function agenciaResponsable(db: D1Database, id: string): Promise<string> {
-  const a = await db.prepare("SELECT name FROM agencies WHERE id = ? AND active = 1 AND kind IN ('agencia', 'bodega')").bind(id).first<{ name: string }>();
+/**
+ * La agencia responsable de un carro debe ser una agencia o bodega activa. Con `carro`, revisa también la marca:
+ * un auto nuevo solo puede ser de una agencia de su marca.
+ */
+export async function agenciaResponsable(db: D1Database, id: string, carro?: { condition: string; brand: string | null }): Promise<string> {
+  const a = await db
+    .prepare("SELECT name, brand FROM agencies WHERE id = ? AND active = 1 AND kind IN ('agencia', 'bodega')")
+    .bind(id)
+    .first<{ name: string; brand: string | null }>();
   if (!a) error(400, 'La agencia responsable debe ser una agencia o bodega activa');
+  if (carro) {
+    const m = motivoNoMarca(carro, a);
+    if (m) error(400, m);
+  }
   return a.name;
 }
 
@@ -146,7 +172,7 @@ export function evento(db: D1Database, carId: string, userId: string, type: stri
 }
 
 /** Ejecuta un lote atómico y convierte los choques con las reglas de la base en mensajes claros. */
-async function lote(db: D1Database, sentencias: D1PreparedStatement[], explicar: (tipo: 'carro' | 'chofer' | 'cerrado' | 'reporte') => Promise<never>) {
+export async function lote(db: D1Database, sentencias: D1PreparedStatement[], explicar: (tipo: 'carro' | 'chofer' | 'cerrado' | 'reporte') => Promise<never>) {
   try {
     return await db.batch(sentencias);
   } catch (e) {
@@ -189,7 +215,7 @@ async function trasladoDeChofer(db: D1Database, userId: string) {
     .first<{ brand: string; model: string; year: number | null; plates: string | null; destino: string; registro: string | null; started_at: string }>();
 }
 
-const NOMBRE_ESTADO = Object.fromEntries(ESTADOS_CARRO.map((e) => [e.valor, e.nombre])) as Record<EstadoCarro, string>;
+export const NOMBRE_ESTADO = Object.fromEntries(ESTADOS_CARRO.map((e) => [e.valor, e.nombre])) as Record<EstadoCarro, string>;
 const NOMBRE_CONDICION = Object.fromEntries(CONDICIONES.map((e) => [e.valor, e.nombre])) as Record<Condicion, string>;
 
 function estadoValido(v: unknown): EstadoCarro {
@@ -205,7 +231,7 @@ function condicionValida(v: unknown): Condicion {
 }
 
 /** Lee y valida los campos editables de un carro. */
-function camposCarro(b: Record<string, unknown>) {
+export function camposCarro(b: Record<string, unknown>) {
   const brand = texto(b.brand, 60);
   const model = texto(b.model, 80);
   if (!brand) error(400, 'Escribe la marca');
@@ -248,14 +274,19 @@ const ETIQUETAS: Record<string, string> = {
 // Fotos (lectura pública con identificador imposible de adivinar, para usar en <img>)
 
 fotosPublicas.get('/:id', async (c) => {
-  const f = await c.env.DB.prepare('SELECT mime, data FROM photos WHERE id = ?')
-    .bind(c.req.param('id'))
-    .first<{ mime: string; data: ArrayBuffer | number[] }>();
+  const id = c.req.param('id');
+  const f = await c.env.DB.prepare('SELECT mime, data, r2 FROM photos WHERE id = ?1 UNION ALL SELECT mime, data, r2 FROM appraisal_photos WHERE id = ?1')
+    .bind(id)
+    .first<{ mime: string; data: ArrayBuffer | number[]; r2: number }>();
   if (!f) return c.text('No encontrada', 404);
+  const cabeceras = { 'Content-Type': f.mime, 'Cache-Control': 'public, max-age=31536000, immutable' };
+  if (f.r2) {
+    const archivo = await c.env.FOTOS?.get(claveR2(id));
+    if (!archivo) return c.text('No encontrada', 404);
+    return new Response(archivo.body, { headers: cabeceras });
+  }
   const bytes = f.data instanceof ArrayBuffer ? new Uint8Array(f.data) : new Uint8Array(f.data);
-  return new Response(bytes, {
-    headers: { 'Content-Type': f.mime, 'Cache-Control': 'public, max-age=31536000, immutable' },
-  });
+  return new Response(bytes, { headers: cabeceras });
 });
 
 // ---------------------------------------------------------------------------
@@ -286,7 +317,8 @@ carros.get('/', async (c) => {
     params.push(`%${t.replace(/[\\%_]/g, (m) => '\\' + m)}%`);
   }
   if (agencia) {
-    where.push('c.agency_id = ? AND c.transit_id IS NULL');
+    // Un auto ya entregado a su dueño no está en ningún patio
+    where.push('c.agency_id = ? AND c.transit_id IS NULL AND c.delivered_at IS NULL');
     params.push(agencia);
   }
   const de = c.req.query('de');
@@ -316,7 +348,13 @@ carros.get('/', async (c) => {
     where.push('c.created_at <= ?');
     params.push(new Date(Date.now() - dias * 86_400_000).toISOString());
   }
+  const llaves = c.req.query('llaves');
+  if (llaves) {
+    where.push('c.key_holder_id = ?');
+    params.push(llaves === 'mias' ? c.var.user.id : llaves);
+  }
   if (estado === 'activos') where.push("c.status != 'vendido'");
+  else if (estado === 'por_entregar') where.push("c.status = 'vendido' AND c.delivered_at IS NULL");
   else if (estado !== 'todos') {
     where.push('c.status = ?');
     params.push(estadoValido(estado));
@@ -369,7 +407,7 @@ carros.get('/:id', async (c) => {
 });
 
 /** Quien es de una línea (nuevos o seminuevos) solo administra carros de esa línea. */
-function exigirLinea(c: { var: { user: { area: string | null } } }, condicion: string, accion: string) {
+export function exigirLinea(c: { var: { user: { area: string | null } } }, condicion: string, accion: string) {
   const m = motivoNoLinea(c.var.user, condicion, accion);
   if (m) error(403, m);
 }
@@ -385,12 +423,12 @@ carros.post('/', async (c) => {
   const lugar = await c.env.DB.prepare('SELECT kind FROM agencies WHERE id = ?').bind(agencyId).first<{ kind: string }>();
   const homeId = texto(b.home_agency_id, 40) ?? (lugar?.kind === 'agencia' || lugar?.kind === 'bodega' ? agencyId : c.var.user.agency_id);
   if (!homeId) error(400, 'Elige de qué agencia es el carro');
-  await agenciaResponsable(c.env.DB, homeId);
+  await agenciaResponsable(c.env.DB, homeId, campos);
 
   // Aviso de duplicados: mismo VIN o mismas placas ya en el inventario.
   if (campos.vin || campos.plates) {
     const dup = await c.env.DB.prepare(
-      `SELECT brand, model, year FROM cars WHERE deleted_at IS NULL AND ((? IS NOT NULL AND vin = ?) OR (? IS NOT NULL AND plates = ?)) LIMIT 1`,
+      `SELECT brand, model, year FROM cars WHERE deleted_at IS NULL AND delivered_at IS NULL AND ((? IS NOT NULL AND vin = ?) OR (? IS NOT NULL AND plates = ?)) LIMIT 1`,
     )
       .bind(campos.vin, campos.vin, campos.plates, campos.plates)
       .first<{ brand: string; model: string; year: number | null }>();
@@ -443,6 +481,7 @@ carros.put('/:id', async (c) => {
   if (campos.status !== antes.status) {
     const m = motivoNoEstado(c.var.user, antes, campos.status);
     if (m) error(403, m);
+    noVenderEnMovimiento(antes, campos.status);
   }
 
   const cambios: string[] = [];
@@ -462,7 +501,7 @@ carros.put('/:id', async (c) => {
   if (campos.status !== antes.status) {
     sentencias.push(
       evento(c.env.DB, id, c.var.user.id, 'estado', `Cambió el estado: ${NOMBRE_ESTADO[antes.status]} → ${NOMBRE_ESTADO[campos.status]}.`),
-      datosVenta(c.env.DB, id, campos.status, c.var.user.id, null, null, null),
+      ...datosVenta(c.env.DB, antes, campos.status, c.var.user.id),
     );
   }
   if (cambios.length) {
@@ -474,17 +513,24 @@ carros.put('/:id', async (c) => {
   const nuevaAgencia = texto(b.agency_id, 40);
   if (nuevaAgencia && nuevaAgencia !== antes.agency_id) {
     if (antes.t_id) error(409, 'El carro va en tránsito. Confirma la llegada o cancela la salida antes de corregir su ubicación.');
+    if (antes.p_id) error(409, `El carro anda en una prueba de manejo con ${antes.p_seller_name}. Registra su regreso antes de corregir su ubicación.`);
     const nombre = await nombreAgencia(c.env.DB, nuevaAgencia);
     agencyId = nuevaAgencia;
     sentencias.push(
       evento(c.env.DB, id, c.var.user.id, 'ubicacion', `Corrigió la ubicación a mano: ${antes.agency_name ?? '—'} → ${nombre}.`),
+      // El cajón era del patio anterior
+      c.env.DB.prepare('UPDATE cars SET spot = NULL WHERE id = ?').bind(id),
     );
   }
 
   let homeId = antes.home_agency_id;
   const nuevaHome = texto(b.home_agency_id, 40);
+  // Si cambia la marca, el tipo o la agencia responsable, la agencia debe vender esa marca (autos nuevos)
+  if (homeId && (!nuevaHome || nuevaHome === antes.home_agency_id) && (campos.brand !== antes.brand || campos.condition !== antes.condition)) {
+    await agenciaResponsable(c.env.DB, homeId, campos);
+  }
   if (nuevaHome && nuevaHome !== antes.home_agency_id) {
-    const nombre = await agenciaResponsable(c.env.DB, nuevaHome);
+    const nombre = await agenciaResponsable(c.env.DB, nuevaHome, campos);
     homeId = nuevaHome;
     sentencias.push(
       evento(c.env.DB, id, c.var.user.id, 'traspaso', `Cambió la agencia responsable: ${antes.home_agency_name ?? '—'} → ${nombre}.`),
@@ -529,19 +575,46 @@ carros.put('/:id', async (c) => {
 const FECHA_CORTA = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const fechaCorta = (d: string) => FECHA_CORTA.format(new Date(`${d}T12:00:00Z`));
 
+/** Precio al que se ofrece hoy: el de oferta si está vigente, o el normal. */
+export function precioVigente(c: Pick<Carro, 'price' | 'sale_price' | 'promo_until'>): number | null {
+  const vigente = !c.promo_until || c.promo_until >= hoyMexico();
+  return vigente && c.sale_price !== null && c.price !== null && c.sale_price < c.price ? c.sale_price : c.price;
+}
+
+/** Un auto que anda en la calle no se puede marcar como vendido. */
+function noVenderEnMovimiento(antes: FilaCarro, nuevo: EstadoCarro) {
+  if (nuevo !== 'vendido') return;
+  if (antes.t_id) error(409, 'El carro va en camino. Confirma su llegada antes de marcarlo como vendido.');
+  if (antes.p_id) error(409, `El carro anda en una prueba de manejo con ${antes.p_seller_name}. Registra su regreso antes de marcarlo como vendido.`);
+}
+
 /** Datos de apartado y venta según el estado nuevo: se llenan al apartar o vender y se limpian en cualquier otro estado. */
-function datosVenta(db: D1Database, id: string, estado: EstadoCarro, quien: string, cliente: string | null, hasta: string | null, vendedor: string | null) {
+function datosVenta(
+  db: D1Database,
+  antes: FilaCarro,
+  estado: EstadoCarro,
+  quien: string,
+  o: { cliente?: string | null; hasta?: string | null; vendedor?: string | null; precio?: number | null } = {},
+): D1PreparedStatement[] {
+  const id = antes.id;
+  // Si se deshace una venta, su entrega tampoco vale
+  const sinEntrega = antes.status === 'vendido' ? [db.prepare('DELETE FROM deliveries WHERE car_id = ?').bind(id)] : [];
+  const sinVenta = 'sold_by = NULL, sold_at = NULL, sold_price = NULL, delivered_at = NULL';
   if (estado === 'apartado') {
-    return db
-      .prepare('UPDATE cars SET reserved_by = ?, reserved_for = ?, reserved_until = ?, sold_by = NULL, sold_at = NULL WHERE id = ?')
-      .bind(quien, cliente, hasta, id);
+    return [
+      ...sinEntrega,
+      db.prepare(`UPDATE cars SET reserved_by = ?, reserved_for = ?, reserved_until = ?, ${sinVenta} WHERE id = ?`).bind(quien, o.cliente ?? null, o.hasta ?? null, id),
+    ];
   }
   if (estado === 'vendido') {
-    return db
-      .prepare('UPDATE cars SET sold_by = ?, sold_at = ?, reserved_for = COALESCE(?, reserved_for), reserved_until = NULL WHERE id = ?')
-      .bind(vendedor ?? quien, ahora(), cliente, id);
+    return [
+      db
+        .prepare('UPDATE cars SET sold_by = ?, sold_at = ?, sold_price = ?, reserved_for = COALESCE(?, reserved_for), reserved_until = NULL WHERE id = ?')
+        .bind(o.vendedor ?? quien, ahora(), o.precio ?? precioVigente(antes), o.cliente ?? null, id),
+      db.prepare('INSERT OR IGNORE INTO deliveries (car_id, updated_at) VALUES (?, ?)').bind(id, ahora()),
+    ];
   }
-  return db.prepare('UPDATE cars SET reserved_by = NULL, reserved_for = NULL, reserved_until = NULL, sold_by = NULL, sold_at = NULL WHERE id = ?').bind(id);
+  return [...sinEntrega, db.prepare(`UPDATE cars SET reserved_by = NULL, reserved_for = NULL, reserved_until = NULL, ${sinVenta} WHERE id = ?`).bind(id)];
 }
 
 /**
@@ -562,7 +635,9 @@ carros.post('/:id/estado', async (c) => {
   if (nuevo === 'apartado' && !cliente) error(400, 'Escribe para qué cliente se aparta.');
   if (nuevo === 'apartado' && hasta && hasta < hoyMexico()) error(400, 'La fecha de vencimiento del apartado ya pasó.');
   if (nuevo === antes.status && nuevo !== 'apartado') return c.json({ ok: true, sinCambios: true });
-  if (antes.t_id && nuevo === 'vendido') error(409, 'El carro va en camino. Confirma su llegada antes de marcarlo como vendido.');
+  noVenderEnMovimiento(antes, nuevo);
+  if (antes.delivered_at) error(409, 'Este carro ya se entregó a su dueño. Si fue un error, deshaz la entrega primero.');
+  const precioVenta = nuevo === 'vendido' ? entero(b.precio, 'El precio de venta', 1, 100_000_000) : null;
 
   // Quién lo vendió: el que se indique, o quien lo apartó, o quien lo marca
   let vendedor: string | null = null;
@@ -591,9 +666,18 @@ carros.post('/:id/estado', async (c) => {
   const tipo = nuevo === 'apartado' || nuevo === 'vendido' || antes.status === 'apartado' || antes.status === 'vendido' ? 'venta' : 'estado';
   await db.batch([
     db.prepare('UPDATE cars SET status = ?, updated_at = ? WHERE id = ?').bind(nuevo, ahora(), id),
-    datosVenta(db, id, nuevo, c.var.user.id, cliente, hasta, vendedor),
+    ...datosVenta(db, antes, nuevo, c.var.user.id, { cliente, hasta, vendedor, precio: precioVenta }),
     evento(db, id, c.var.user.id, tipo, mensaje),
   ]);
+  if (nuevo === 'vendido') {
+    const jefes = await personalDe(db, antes.home_agency_id, 'ventas.reporte', { linea: antes.condition, menos: c.var.user.id });
+    await avisar(c, [...jefes, vendedor === c.var.user.id ? null : vendedor], {
+      kind: 'venta',
+      title: `Se vendió el ${etiqueta(antes)}`,
+      body: `Lo vendió ${nombreVendedor}. Falta prepararlo para entregarlo.`,
+      link: `/carros/${id}`,
+    });
+  }
   return c.json({ ok: true });
 });
 
@@ -605,6 +689,7 @@ carros.delete('/:id', async (c) => {
   const b = await c.req.json<Record<string, unknown>>().catch(() => ({}) as Record<string, unknown>);
   const motivo = texto(b.motivo, 300);
   if (!motivo) error(400, 'Escribe por qué se quita el carro del inventario.');
+  if (antes.p_id) error(409, `El carro anda en una prueba de manejo con ${antes.p_seller_name}. Registra su regreso antes de quitarlo.`);
   const t = ahora();
   const sentencias = [
     c.env.DB.prepare('UPDATE cars SET deleted_at = ?, transit_id = NULL, updated_at = ? WHERE id = ?').bind(t, t, id),
@@ -692,11 +777,33 @@ carros.post('/:id/salida', async (c) => {
     );
   }
 
+  if (carro.p_id) {
+    error(409, `Este carro anda en una prueba de manejo con ${carro.p_seller_name} desde ${haceTexto(carro.p_out_at)}. Registra su regreso antes de mandarlo a otro lugar.`);
+  }
+  if (carro.delivered_at) error(409, 'Este carro ya se entregó a su dueño.');
+
   const b = await c.req.json<Record<string, unknown>>();
   // Lo que la persona vio en su pantalla. Si cambió mientras llenaba el formulario, no adivinamos.
   const vio = texto(b.desde, 40);
   if (vio && vio !== carro.agency_id) {
     error(409, `La ubicación cambió mientras registrabas: ahora la app dice que está en ${carro.agency_name ?? 'otra agencia'}. Revisa antes de continuar.`);
+  }
+
+  // Registrada sin señal: si mientras tanto el carro se movió (aunque haya vuelto al mismo lugar), no se guarda encima
+  const cuando = momentoRegistrado(b.cuando);
+  if (cuando) {
+    const despues = await c.env.DB.prepare(
+      `SELECT a.name AS destino, m.closed_at FROM movements m LEFT JOIN agencies a ON a.id = m.to_agency_id
+       WHERE m.car_id = ? AND (m.started_at > ? OR m.closed_at > ?) ORDER BY m.started_at DESC LIMIT 1`,
+    )
+      .bind(id, cuando, cuando)
+      .first<{ destino: string | null; closed_at: string | null }>();
+    if (despues) {
+      error(
+        409,
+        `Mientras no había señal, alguien más registró un traslado de este carro${despues.destino ? ` hacia ${despues.destino}` : ''}. Revisa dónde está antes de registrar la salida otra vez.`,
+      );
+    }
   }
 
   const destino = texto(b.to_agency_id, 40);
@@ -722,14 +829,20 @@ carros.post('/:id/salida', async (c) => {
   }
 
   const notas = texto(b.notes, 500);
-  const destinoTipo = (await c.env.DB.prepare('SELECT kind FROM agencies WHERE id = ?').bind(destino).first<{ kind: string }>())?.kind;
+  const lugarDestino = await c.env.DB.prepare('SELECT kind, brand FROM agencies WHERE id = ?').bind(destino).first<{ kind: string; brand: string | null }>();
+  const destinoTipo = lugarDestino?.kind;
   const traspaso = b.traspaso === true && (destinoTipo === 'agencia' || destinoTipo === 'bodega') && destino !== carro.home_agency_id ? 1 : 0;
+  if (traspaso) {
+    const m = motivoNoMarca(carro, { name: nombreDestino, brand: lugarDestino?.brand });
+    if (m) error(400, m);
+  }
   const nuevoEstado = b.estado === undefined || b.estado === null || b.estado === '' ? null : estadoValido(b.estado);
   if (nuevoEstado && nuevoEstado !== carro.status && !c.var.user.permissions.includes('carros.editar') && nuevoEstado !== 'taller' && nuevoEstado !== 'disponible') {
     error(403, 'No tienes permiso para cambiar el estado del carro.');
   }
   const movId = nuevoId();
   const t = ahora();
+  const inicio = cuando ?? t;
   const desde = carro.agency_name ? `de ${carro.agency_name} ` : '';
   const cambioEstado =
     nuevoEstado && nuevoEstado !== carro.status
@@ -744,14 +857,15 @@ carros.post('/:id/salida', async (c) => {
       c.env.DB.prepare(
         `INSERT INTO movements (id, car_id, from_agency_id, to_agency_id, driver_id, driver_name, status, notes, started_by, started_at, transfer)
          VALUES (?, ?, ?, ?, ?, ?, 'transito', ?, ?, ?, ?)`,
-      ).bind(movId, id, carro.agency_id, destino, driverId, driverName, notas, c.var.user.id, t, traspaso),
-      c.env.DB.prepare('UPDATE cars SET transit_id = ?, updated_at = ? WHERE id = ?').bind(movId, t, id),
+      ).bind(movId, id, carro.agency_id, destino, driverId, driverName, notas, c.var.user.id, inicio, traspaso),
+      // Las llaves se van con quien lo lleva
+      c.env.DB.prepare('UPDATE cars SET transit_id = ?, updated_at = ?, key_holder_id = ?, key_place = ?, key_at = ? WHERE id = ?').bind(movId, t, driverId, driverName, inicio, id),
       evento(
         c.env.DB,
         id,
         c.var.user.id,
         'salida',
-        `Registró la salida ${desde}hacia ${nombreDestino}${traspaso ? ' como traspaso (al llegar será de esa agencia)' : ''}. Lo lleva ${nombreChofer}.${notas ? ` Nota: ${notas}` : ''}`,
+        `Registró la salida ${desde}hacia ${nombreDestino}${traspaso ? ' como traspaso (al llegar será de esa agencia)' : ''}. Lo lleva ${nombreChofer}.${notas ? ` Nota: ${notas}` : ''}${notaSinSenal(cuando)}`,
       ),
       ...cambioEstado,
     ],
@@ -764,6 +878,13 @@ carros.post('/:id/salida', async (c) => {
       );
     },
   );
+  const reciben = await personalDe(c.env.DB, destino, 'carros.mover', { menos: c.var.user.id });
+  await avisar(c, reciben.filter((x) => x !== driverId), {
+    kind: 'salida',
+    title: `Va para ${nombreDestino} el ${etiqueta(carro)}`,
+    body: `Salió${carro.agency_name ? ` de ${carro.agency_name}` : ''} y lo lleva ${nombreChofer}. Confirma cuando llegue.`,
+    link: `/carros/${id}`,
+  });
   return c.json({ ok: true, movimiento: movId });
 });
 
@@ -790,21 +911,30 @@ carros.post('/:id/llegada', async (c) => {
 
   const notas = texto(b.notes, 500);
   const momento = ahora();
+  // Confirmada sin señal: cuenta la hora en que se recibió (nunca antes de que saliera)
+  const cuando = momentoRegistrado(b.cuando);
+  const recibido = cuando && carro.t_started_at && cuando > carro.t_started_at ? cuando : momento;
+  const externo = carro.t_to_agency_kind === 'taller' || carro.t_to_agency_kind === 'otro';
   await lote(
     c.env.DB,
     [
       c.env.DB.prepare(
         "UPDATE movements SET status = 'entregado', closed_by = ?, closed_at = ?, close_notes = ? WHERE id = ?",
-      ).bind(c.var.user.id, momento, notas, carro.t_id),
+      ).bind(c.var.user.id, recibido, notas, carro.t_id),
       c.env.DB.prepare(
-        'UPDATE cars SET agency_id = ?, transit_id = NULL, updated_at = ?, seen_at = ?, seen_by = ?, seen_agency_id = ? WHERE id = ? AND transit_id = ?',
-      ).bind(carro.t_to_agency_id, momento, momento, c.var.user.id, carro.t_to_agency_id, id, carro.t_id),
+        // Las llaves quedan con quien lo recibió; en un taller externo, en el taller. El cajón era del patio anterior.
+        `UPDATE cars SET agency_id = ?, transit_id = NULL, updated_at = ?, seen_at = ?, seen_by = ?, seen_agency_id = ?,
+                spot = NULL, key_holder_id = ?, key_place = ?, key_at = ? WHERE id = ? AND transit_id = ?`,
+      ).bind(
+        carro.t_to_agency_id, momento, momento, c.var.user.id, carro.t_to_agency_id,
+        externo ? null : c.var.user.id, externo ? carro.t_to_agency_name : null, recibido, id, carro.t_id,
+      ),
       evento(
         c.env.DB,
         id,
         c.var.user.id,
         'llegada',
-        `Confirmó que llegó a ${carro.t_to_agency_name}. Lo trajo ${carro.t_driver_name ?? 'alguien'}.${notas ? ` Nota: ${notas}` : ''}`,
+        `Confirmó que llegó a ${carro.t_to_agency_name}. Lo trajo ${carro.t_driver_name ?? 'alguien'}.${notas ? ` Nota: ${notas}` : ''}${notaSinSenal(cuando)}`,
       ),
       ...(carro.t_transfer
         ? [
@@ -815,6 +945,12 @@ carros.post('/:id/llegada', async (c) => {
     ],
     () => explicarCierre(c.env.DB, carro.t_id!),
   );
+  await avisar(c, [carro.t_started_by_id, carro.t_driver_id].filter((x) => x !== c.var.user.id), {
+    kind: 'llegada',
+    title: `Llegó a ${carro.t_to_agency_name} el ${etiqueta(carro)}`,
+    body: `Lo recibió ${c.var.user.name}.`,
+    link: `/carros/${id}`,
+  });
   return c.json({ ok: true });
 });
 
@@ -883,6 +1019,16 @@ carros.post('/:id/reportes', async (c) => {
     ).bind(nuevoId(), id, agencia, notas, 'abierto', u, t),
     evento(c.env.DB, id, u, 'reporte', `${mensaje}${notas ? ` Nota: ${notas}` : ''}`),
   ]);
+  const resuelven = [
+    ...(await personalDe(c.env.DB, carro.agency_id, 'reportes.resolver', { menos: u })),
+    ...(await personalDe(c.env.DB, agencia, 'reportes.resolver', { menos: u })),
+  ];
+  await avisar(c, resuelven, {
+    kind: 'aviso',
+    title: `Ubicación en duda: ${etiqueta(carro)}`,
+    body: `${c.var.user.name} ${mensaje.charAt(0).toLowerCase()}${mensaje.slice(1)}`,
+    link: `/carros/${id}`,
+  });
   return c.json({ ok: true }, 201);
 });
 
@@ -934,7 +1080,7 @@ reportes.put('/:rid', async (c) => {
     );
   }
   sentencias.push(
-    c.env.DB.prepare('UPDATE cars SET agency_id = ?, transit_id = NULL, updated_at = ? WHERE id = ?').bind(r.agency_id, t, r.car_id),
+    c.env.DB.prepare('UPDATE cars SET agency_id = ?, transit_id = NULL, spot = NULL, updated_at = ? WHERE id = ?').bind(r.agency_id, t, r.car_id),
     c.env.DB.prepare(
       `UPDATE reports SET status = CASE WHEN agency_id = ? THEN 'confirmado' ELSE 'descartado' END,
               resolved_by = ?, resolved_at = ?, resolution = ?
@@ -1012,13 +1158,13 @@ movimientos.get('/', async (c) => {
 });
 
 // ---------------------------------------------------------------------------
-// Catálogo para clientes: publicar, precio de oferta y promoción
+// Ficha del QR (lo que ve quien escanea el auto): mostrarla u ocultarla, precio de oferta, promoción y descripción
 
-carros.put('/:id/catalogo', async (c) => {
+carros.put('/:id/ficha', async (c) => {
   exigir(c, 'catalogo.gestionar');
   const id = c.req.param('id');
   const antes = await buscarCarro(c.env.DB, id);
-  exigirLinea(c, antes.condition, 'publicar ni poner ofertas a');
+  exigirLinea(c, antes.condition, 'cambiar la ficha del QR de');
   const b = await c.req.json<Record<string, unknown>>();
   const published = b.published === undefined ? antes.published : b.published === true || b.published === 1 ? 1 : 0;
   const salePrice = b.sale_price === undefined ? antes.sale_price : entero(b.sale_price, 'El precio de oferta', 0, 100_000_000);
@@ -1030,20 +1176,20 @@ carros.put('/:id/catalogo', async (c) => {
   const desc = b.public_description === undefined ? antes.public_description : texto(b.public_description, 2000);
 
   const cambios: string[] = [];
-  if (published !== antes.published) cambios.push(published ? 'lo publicó en el catálogo' : 'lo ocultó del catálogo');
+  if (published !== antes.published) cambios.push(published ? 'se muestra al escanear' : 'no se muestra al escanear');
   if (salePrice !== antes.sale_price) {
     cambios.push(salePrice === null ? 'quitó el precio de oferta' : `puso precio de oferta ${fmtPrecio(salePrice)} (normal ${fmtPrecio(antes.price)})`);
   }
   if (promoText !== antes.promo_text) cambios.push(promoText ? `promoción «${promoText}»` : 'quitó la promoción');
   if (promoUntil !== antes.promo_until) cambios.push(promoUntil ? `vigente hasta el ${promoUntil}` : 'sin fecha de vencimiento');
-  if (desc !== antes.public_description) cambios.push('descripción para clientes');
+  if (desc !== antes.public_description) cambios.push('descripción');
   if (!cambios.length) return c.json({ ok: true, sinCambios: true });
 
   await c.env.DB.batch([
     c.env.DB.prepare(
       'UPDATE cars SET published = ?, sale_price = ?, promo_text = ?, promo_until = ?, public_description = ?, updated_at = ? WHERE id = ?',
     ).bind(published, salePrice, promoText, promoUntil, desc, ahora(), id),
-    evento(c.env.DB, id, c.var.user.id, 'catalogo', `Catálogo: ${cambios.join(', ')}.`),
+    evento(c.env.DB, id, c.var.user.id, 'catalogo', `Ficha del QR: ${cambios.join(', ')}.`),
   ]);
   return c.json({ ok: true });
 });
@@ -1070,22 +1216,32 @@ carros.post('/:id/fotos', async (c) => {
 
   const fotoId = nuevoId(24);
   const t = ahora();
+  // Con R2 la foto va como archivo y la base solo guarda el registro; sin R2, la foto va dentro de la base
+  const enR2 = !!c.env.FOTOS;
+  if (c.env.FOTOS) await c.env.FOTOS.put(claveR2(fotoId), datos, { httpMetadata: { contentType: mime } });
   const sentencias = [
-    c.env.DB.prepare('INSERT INTO photos (id, car_id, mime, data, size, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(
+    c.env.DB.prepare('INSERT INTO photos (id, car_id, mime, data, size, created_by, created_at, r2) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(
       fotoId,
       id,
       mime,
-      datos,
+      enR2 ? new ArrayBuffer(0) : datos,
       datos.byteLength,
       u.id,
       t,
+      enR2 ? 1 : 0,
     ),
     c.env.DB.prepare('UPDATE cars SET updated_at = ? WHERE id = ?').bind(t, id),
   ];
   if (!carro.cover_photo_id) {
     sentencias.push(c.env.DB.prepare('UPDATE cars SET cover_photo_id = ? WHERE id = ?').bind(fotoId, id));
   }
-  await c.env.DB.batch(sentencias);
+  try {
+    await c.env.DB.batch(sentencias);
+  } catch (e) {
+    // Si no quedó el registro, no se deja el archivo suelto
+    if (enR2) await c.env.FOTOS?.delete(claveR2(fotoId)).catch(() => {});
+    throw e;
+  }
   return c.json({ id: fotoId }, 201);
 });
 
@@ -1108,6 +1264,7 @@ carros.delete('/:id/fotos/:foto', async (c) => {
   const id = c.req.param('id');
   const foto = c.req.param('foto');
   exigirLinea(c, (await buscarCarro(c.env.DB, id)).condition, 'cambiar fotos de');
+  const fila = await c.env.DB.prepare('SELECT r2 FROM photos WHERE id = ? AND car_id = ?').bind(foto, id).first<{ r2: number }>();
   await c.env.DB.batch([
     c.env.DB.prepare('DELETE FROM photos WHERE id = ? AND car_id = ?').bind(foto, id),
     c.env.DB.prepare(
@@ -1115,5 +1272,6 @@ carros.delete('/:id/fotos/:foto', async (c) => {
         WHERE id = ? AND cover_photo_id = ?`,
     ).bind(id, ahora(), id, foto),
   ]);
+  if (fila?.r2) await c.env.FOTOS?.delete(claveR2(foto)).catch(() => {});
   return c.json({ ok: true });
 });

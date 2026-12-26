@@ -14,6 +14,21 @@ export function ahora(): string {
   return new Date().toISOString();
 }
 
+/**
+ * Hora en que se registró algo en un teléfono sin señal (la manda al enviarlo después). Solo se acepta si es de las
+ * últimas 72 horas; una hora futura (reloj adelantado) se toma como ahora.
+ */
+export function momentoRegistrado(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const t = Date.parse(v);
+  const ya = Date.now();
+  if (!Number.isFinite(t) || t > ya + 10 * 60_000 || t < ya - 72 * 3_600_000) return null;
+  return new Date(Math.min(t, ya)).toISOString();
+}
+
+const SIN_SENAL = ' Se registró sin señal y se envió al volver la conexión.';
+export const notaSinSenal = (cuando: string | null) => (cuando ? SIN_SENAL : '');
+
 export function error(status: 400 | 401 | 403 | 404 | 409 | 413 | 415 | 429, mensaje: string): never {
   throw new HTTPException(status, { message: mensaje });
 }

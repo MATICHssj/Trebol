@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Condicion } from '../shared/tipos';
+import { CLAVE } from './grupo';
 import { useSesion } from './sesion';
 
 /** Apartado que la persona está viendo: todo el grupo o una agencia, y nuevos/seminuevos. */
@@ -24,7 +25,7 @@ function leer(clave: string): Partial<Apartado> {
 
 export function ProveedorApartado({ children }: { children: ReactNode }) {
   const { yo } = useSesion();
-  const clave = `trebol.apartado.${yo?.id ?? 'nadie'}`;
+  const clave = `${CLAVE}.apartado.${yo?.id ?? 'nadie'}`;
   // Por omisión, cada quien ve su propia agencia (Dirección y el gerente general, todo el grupo)
   // y su línea si es de nuevos o de seminuevos.
   const deTodoElGrupo = yo?.role === 'director' || yo?.role === 'gerente_general';

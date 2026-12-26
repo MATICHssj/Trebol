@@ -33,7 +33,7 @@ function duracion(desde: string, hasta: string): string {
 
 const ESTILO: Record<EstadoTraslado, { clase: string; icono: ReactNode; nombre: string }> = {
   transito: { clase: 'bg-violet-100 text-violet-800', icono: <Truck className="size-3.5" />, nombre: 'En camino' },
-  entregado: { clase: 'bg-trebol-100 text-trebol-800', icono: <Check className="size-3.5" />, nombre: 'Entregado' },
+  entregado: { clase: 'bg-exito-100 text-exito-800', icono: <Check className="size-3.5" />, nombre: 'Entregado' },
   cancelado: { clase: 'bg-slate-200 text-slate-700', icono: <Undo2 className="size-3.5" />, nombre: 'Cancelado' },
 };
 

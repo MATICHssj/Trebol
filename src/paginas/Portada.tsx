@@ -1,21 +1,11 @@
 import {
-  ShieldCheck,
-  History,
-  ListChecks,
   ArrowRight,
-  BadgePercent,
-  ClipboardList,
-  Users,
   CarFront,
+  ChevronDown,
   House,
-  LayoutDashboard,
-  Map as IconoMapa,
   MapPin,
-  Plus,
-  Route,
   ScanLine,
   Search,
-  Store,
   Tag,
   Truck,
   Wrench,
@@ -24,14 +14,16 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { Carro, Condicion } from '../../shared/tipos';
 import { api } from '../api';
-import { FachadaFondo, HojasTrebol } from '../componentes/Marca';
+import { FachadaFondo, Emblema } from '../componentes/Marca';
 import { Cargando, FotoCarro, InsigniaCondicion, MensajeError, Vacio } from '../componentes/ui';
 import { useAgencias } from '../datos';
 import { useApartado } from '../espacio';
+import { accesosDe } from '../secciones';
 import { useSesion } from '../sesion';
 import { enlaceLugar, esMia, tituloCarro, useDatos } from '../util';
 import { PrecioCarro, Renglon } from './Buscar';
 import { Pendientes } from '../componentes/Pendientes';
+import { GRUPO } from '../grupo';
 
 function saludo() {
   const h = new Date().getHours();
@@ -60,11 +52,14 @@ const hoy = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_C
 const conOferta = (c: Carro) => c.status === 'disponible' && (!c.promo_until || c.promo_until >= hoy()) && ((c.sale_price !== null && c.price !== null && c.sale_price < c.price) || !!c.promo_text);
 
 export function Portada() {
-  const { yo, puede } = useSesion();
+  const { yo } = useSesion();
   const navegar = useNavigate();
   const { tipo, cambiar } = useApartado();
   const agencias = useAgencias();
   const [texto, setTexto] = useState('');
+  // Grupos con agencias de varias marcas: se filtran por marca (Toyota, Honda…)
+  const [marca, setMarca] = useState('');
+  const [verTodo, setVerTodo] = useState(false);
   const { datos, error, cargando, recargar } = useDatos(() => api<Carro[]>('/carros?estado=activos&limite=1000'), [], 30_000);
 
   function buscar(e: FormEvent) {
@@ -83,6 +78,8 @@ export function Portada() {
     .sort((a, b) => Number(a.kind === 'bodega') - Number(b.kind === 'bodega'));
   const deMias = (id: string) => esMia(yo, id, lugares.length);
   lugares.sort((a, b) => Number(deMias(b.id)) - Number(deMias(a.id)));
+  const marcas = [...new Set(lugares.map((a) => a.brand).filter((m): m is string => !!m))].sort((a, b) => Number(/^seminuevo/i.test(a)) - Number(/^seminuevo/i.test(b)) || a.localeCompare(b));
+  const visibles = marca && marcas.includes(marca) ? lugares.filter((a) => a.brand === marca) : lugares;
   const deLugar = (id: string) => lista.filter((c) => !c.transito && c.agency_id === id);
   const primerNombre = yo?.name.split(' ')[0] ?? '';
 
@@ -93,7 +90,7 @@ export function Portada() {
         <FachadaFondo className="pointer-events-none absolute inset-x-0 bottom-0 h-[78%] w-full" />
         <div className="relative mx-auto max-w-5xl">
           <p className="flex items-center gap-2 text-xs font-bold tracking-wide text-oro-300 uppercase">
-            <span className="h-px w-6 bg-oro-300" /> Grupo Trébol · Nuevos y seminuevos
+            <span className="h-px w-6 bg-oro-300" /> {GRUPO.nombre} · Nuevos y seminuevos
           </p>
           <h1 className="mt-2 text-3xl leading-[1.05] font-extrabold tracking-tight [text-wrap:balance] md:text-5xl">
             {saludo()}, {primerNombre}
@@ -110,7 +107,7 @@ export function Portada() {
               </Link>
             )}
             {ofertas.length > 0 && (
-              <a href="#ofertas" className="inline-flex items-center gap-1.5 rounded-full bg-trebol-500/90 px-3 py-1.5 font-semibold hover:bg-trebol-500">
+              <a href="#ofertas" className="inline-flex items-center gap-1.5 rounded-full bg-exito-500/90 px-3 py-1.5 font-semibold hover:bg-exito-500">
                 <Tag className="size-4" /> {ofertas.length} con oferta
               </a>
             )}
@@ -142,67 +139,18 @@ export function Portada() {
         <Pendientes />
 
         {/* Accesos rápidos */}
-        <section className="grid grid-cols-4 gap-1 sm:grid-cols-8">
-          <Acceso a="/buscar" color="bg-marca-700 text-white" icono={<CarFront className="size-6" />}>
-            Inventario
-          </Acceso>
-          <Acceso a="/agencia/mia" color="bg-marca-100 text-marca-800" icono={<House className="size-6" />}>
-            Mi agencia
-          </Acceso>
-          {puede('carros.agregar') ? (
-            <Acceso a="/carros/nuevo" color="bg-trebol-500 text-white" icono={<Plus className="size-6" />}>
-              Agregar carro
-            </Acceso>
-          ) : (
-            <Acceso a="/resumen" color="bg-trebol-500 text-white" icono={<LayoutDashboard className="size-6" />}>
-              Resumen
-            </Acceso>
-          )}
-          <Acceso a="/escanear" color="bg-slate-800 text-white" icono={<ScanLine className="size-6" />}>
-            Escanear QR
-          </Acceso>
-          <Acceso a="/ubicaciones" color="bg-sky-100 text-sky-800" icono={<IconoMapa className="size-6" />}>
-            Mapa
-          </Acceso>
-          <Acceso a="/movimientos" color="bg-violet-100 text-violet-800" icono={<Route className="size-6" />}>
-            Movimientos
-          </Acceso>
-          {puede('carros.mover') && (
-            <Acceso a="/conteo/mia" color="bg-sky-600 text-white" icono={<ListChecks className="size-6" />}>
-              Conteo de patio
-            </Acceso>
-          )}
-          <Acceso a="/actividad" color="bg-slate-800 text-oro-300" icono={<History className="size-6" />}>
-            Registro
-          </Acceso>
-          <Acceso a="/catalogo" color="bg-oro-100 text-oro-700" icono={<Store className="size-6" />}>
-            Catálogo clientes
-          </Acceso>
-          {puede('catalogo.gestionar') ? (
-            <Acceso a="/promociones" color="bg-trebol-100 text-trebol-800" icono={<BadgePercent className="size-6" />}>
-              Promociones
-            </Acceso>
-          ) : (
-            <Acceso a="/resumen" color="bg-trebol-100 text-trebol-800" icono={<LayoutDashboard className="size-6" />}>
-              Resumen
-            </Acceso>
-          )}
-          {(puede('usuarios.gestionar') || puede('usuarios.agencia')) && (
-            <>
-              <Acceso a="/panel" color="bg-marca-900 text-oro-300" icono={<ShieldCheck className="size-6" />}>
-                Panel
+        <section aria-label="Accesos rápidos">
+          <div className="grid grid-cols-4 gap-1 sm:grid-cols-8">
+            {accesosDe(yo, verTodo ? 99 : 8).map((x) => (
+              <Acceso key={x.a} a={x.a} color={x.color} icono={<x.icono className="size-6" />}>
+                {x.nombre}
+                {x.a === '/personal' && yo?.usuarios_pendientes ? ` (${yo.usuarios_pendientes})` : ''}
               </Acceso>
-              <Acceso a="/personal" color="bg-oro-400 text-marca-950" icono={<Users className="size-6" />}>
-                Personal{yo?.usuarios_pendientes ? ` (${yo.usuarios_pendientes})` : ''}
-              </Acceso>
-              <Acceso a="/altas-bajas" color="bg-red-100 text-red-700" icono={<ClipboardList className="size-6" />}>
-                Altas y bajas
-              </Acceso>
-              <Acceso a="/resumen" color="bg-slate-200 text-slate-700" icono={<LayoutDashboard className="size-6" />}>
-                Resumen
-              </Acceso>
-            </>
-          )}
+            ))}
+          </div>
+          <button className="mx-auto mt-2 flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold text-marca-700 hover:bg-white" onClick={() => setVerTodo(!verTodo)} aria-expanded={verTodo}>
+            {verTodo ? 'Ver menos' : 'Ver todo lo que puedes hacer'} <ChevronDown className={`size-4 transition ${verTodo ? 'rotate-180' : ''}`} />
+          </button>
         </section>
 
         {/* Nuevos / seminuevos */}
@@ -242,8 +190,28 @@ export function Portada() {
               >
                 Nuestras agencias
               </Titulo>
+              {marcas.length > 1 && (
+                <div className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0" role="group" aria-label="Filtrar agencias por marca">
+                  {['', ...marcas].map((m) => (
+                    <button
+                      key={m || 'todas'}
+                      type="button"
+                      onClick={() => setMarca(m)}
+                      aria-pressed={marca === m}
+                      className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1 ring-inset transition ${
+                        marca === m ? 'bg-marca-800 text-white ring-marca-800' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      {m || 'Todas'}
+                      <span className={`ml-1.5 text-xs tabular-nums ${marca === m ? 'text-white/70' : 'text-slate-400'}`}>
+                        {m ? lugares.filter((a) => a.brand === m).length : lugares.length}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
-                {lugares.map((a) => {
+                {visibles.map((a) => {
                   const cs = deLugar(a.id);
                   const mia = deMias(a.id);
                   const llegan = lista.filter((c) => c.transito?.to_agency_id === a.id).length;
@@ -255,11 +223,11 @@ export function Portada() {
                       } ${mia ? 'ring-2 ring-oro-400' : ''}`}
                     >
                       <svg viewBox="-50 -50 100 100" className="pointer-events-none absolute -right-6 -bottom-8 size-32 opacity-10" aria-hidden>
-                        <HojasTrebol color="#fff" />
+                        <Emblema color="#fff" />
                       </svg>
                       <div className="relative">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-bold tracking-wide text-white/70 uppercase">{a.kind === 'bodega' ? 'Bodega' : 'Agencia'}</span>
+                          <span className="text-[11px] font-bold tracking-wide text-white/70 uppercase">{a.kind === 'bodega' ? 'Bodega' : !a.brand ? 'Agencia' : /^seminuevo/i.test(a.brand) ? 'Seminuevos' : `Agencia ${a.brand}`}</span>
                           {mia && <span className="rounded-full bg-oro-400 px-2 py-0.5 text-[10px] font-extrabold text-marca-950 uppercase">Tu agencia</span>}
                         </div>
                         <h3 className="mt-0.5 text-xl leading-tight font-extrabold">{a.name}</h3>
@@ -295,15 +263,7 @@ export function Portada() {
             {/* Ofertas */}
             {ofertas.length > 0 && (
               <section id="ofertas" className="scroll-mt-20">
-                <Titulo
-                  mas={
-                    <Link to="/catalogo" className="text-sm font-semibold text-marca-700 hover:underline">
-                      Catálogo para clientes
-                    </Link>
-                  }
-                >
-                  Ofertas del momento
-                </Titulo>
+                <Titulo>Ofertas del momento</Titulo>
                 <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] md:mx-0 md:px-0">
                   {ofertas.map((c) => (
                     <Link key={c.id} to={`/carros/${c.id}`} className="w-60 shrink-0 snap-start overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200 transition hover:shadow-md">
@@ -312,7 +272,7 @@ export function Portada() {
                         <span className="absolute top-2 left-2">
                           <InsigniaCondicion condicion={c.condition} />
                         </span>
-                        <span className="absolute right-2 bottom-2 inline-flex max-w-[90%] items-center gap-1 truncate rounded-full bg-trebol-500 px-2 py-0.5 text-[11px] font-bold text-white">
+                        <span className="absolute right-2 bottom-2 inline-flex max-w-[90%] items-center gap-1 truncate rounded-full bg-exito-500 px-2 py-0.5 text-[11px] font-bold text-white">
                           <Tag className="size-3" /> {c.promo_text ?? 'Oferta'}
                         </span>
                       </div>
@@ -334,7 +294,7 @@ export function Portada() {
             {lista.length === 0 && <Vacio icono={<CarFront className="size-7" />} titulo="Todavía no hay carros" texto="Cuando alguien agregue carros aparecerán aquí, organizados por agencia." />}
 
             {/* Inventario por agencia */}
-            {lugares.map((a) => {
+            {visibles.map((a) => {
               const cs = deLugar(a.id);
               if (!cs.length) return null;
               const muestra = cs.slice(0, 4);

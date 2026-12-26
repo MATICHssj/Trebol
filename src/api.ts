@@ -1,6 +1,7 @@
 import { DEMO, servidorDemo } from './modo';
+import { CLAVE } from './grupo';
 
-const CLAVE_TOKEN = DEMO ? 'trebol.demo.token' : 'trebol.token';
+const CLAVE_TOKEN = DEMO ? `${CLAVE}.demo.token` : `${CLAVE}.token`;
 let tokenEnMemoria: string | null = null;
 
 export function leerToken(): string | null {
@@ -30,6 +31,24 @@ export class ErrorApi extends Error {
   }
 }
 
+// Demo: «Simular sin señal» hace que toda petición falle como si no hubiera internet
+let sinSenal = false;
+const oyentesSenal = new Set<(v: boolean) => void>();
+export function sinSenalSimulada() {
+  return sinSenal;
+}
+export function simularSinSenal(v: boolean) {
+  if (!DEMO || v === sinSenal) return;
+  sinSenal = v;
+  oyentesSenal.forEach((fn) => fn(v));
+}
+export function alCambiarSenal(fn: (v: boolean) => void) {
+  oyentesSenal.add(fn);
+  return () => {
+    oyentesSenal.delete(fn);
+  };
+}
+
 let alExpirar: (() => void) | null = null;
 export function alExpirarSesion(fn: () => void) {
   alExpirar = fn;
@@ -37,10 +56,11 @@ export function alExpirarSesion(fn: () => void) {
 
 export async function api<T = unknown>(
   ruta: string,
-  opciones: { method?: string; body?: unknown; raw?: Blob; tipo?: string } = {},
+  opciones: { method?: string; body?: unknown; raw?: Blob; tipo?: string; /** Sesión con la que se registró (envíos guardados sin señal) */ token?: string | null } = {},
 ): Promise<T> {
   const headers: Record<string, string> = {};
-  const token = leerToken();
+  const propio = opciones.token === undefined;
+  const token = propio ? leerToken() : opciones.token;
   if (token) headers.Authorization = `Bearer ${token}`;
   let body: BodyInit | undefined;
   if (opciones.raw) {
@@ -52,6 +72,7 @@ export async function api<T = unknown>(
   }
   let r: Response;
   try {
+    if (sinSenal) throw new Error('sin señal (simulado)');
     const init = { method: opciones.method ?? (body ? 'POST' : 'GET'), headers, body };
     const demo = servidorDemo();
     r = demo ? await demo.fetch(new Request(`https://demo.local/api${ruta}`, init)) : await fetch(`/api${ruta}`, init);
@@ -60,7 +81,7 @@ export async function api<T = unknown>(
   }
   const datos = await r.json().catch(() => ({}));
   if (!r.ok) {
-    if (r.status === 401 && token) {
+    if (r.status === 401 && token && propio) {
       guardarToken(null);
       alExpirar?.();
     }

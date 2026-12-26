@@ -1,0 +1,22 @@
+{
+  "id": "dalton",
+  "nombre": "Grupo Dalton",
+  "corto": "Dalton",
+  "lema": "Inventario de nuevos y seminuevos",
+  "color": "#1a355b",
+  "acento": "#ea7666",
+  "emblema": "estrella",
+  "aviso": "Propuesta de demostración con datos de ejemplo. No es un sitio oficial de Grupo Dalton.",
+  "mapa": { "base": "gdl", "centro": [20.665, -103.39], "zona": "zona metropolitana de Guadalajara" },
+  "lugares": {
+    "toyota1": { "name": "Toyota López Mateos", "lat": 20.6418, "lng": -103.412, "address": "Zona Av. López Mateos Sur, Zapopan" },
+    "toyota2": { "name": "Toyota Patria", "lat": 20.7105, "lng": -103.4085, "address": "Zona Av. Patria, Zapopan" },
+    "honda": { "name": "Honda Colomos", "lat": 20.702, "lng": -103.3905, "address": "Zona Av. Américas, Colomos Providencia, Guadalajara" },
+    "kia": { "name": "Kia Plaza del Sol", "lat": 20.652, "lng": -103.4015, "address": "Zona Av. López Mateos Sur (Plaza del Sol), Zapopan" },
+    "semi1": { "name": "Seminuevos Servidor Público", "lat": 20.674, "lng": -103.444, "address": "Zona Av. Servidor Público, Zapopan" },
+    "semi2": { "name": "Seminuevos Centro Magno", "lat": 20.6748, "lng": -103.3872, "address": "Zona Av. Vallarta (Centro Magno), Guadalajara" },
+    "patio": { "lat": 20.615, "lng": -103.335, "address": "Zona Tlaquepaque (lugar de ejemplo)" },
+    "hojalateria": { "lat": 20.718, "lng": -103.37, "address": "Zona norte de Guadalajara (lugar de ejemplo)" },
+    "suspension": { "lat": 20.636, "lng": -103.35, "address": "Zona Tlaquepaque (lugar de ejemplo)" }
+  }
+}

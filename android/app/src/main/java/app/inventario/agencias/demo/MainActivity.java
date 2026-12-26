@@ -1,4 +1,4 @@
-package app.trebol.inventario.demo;
+package app.inventario.agencias.demo;
 
 import com.getcapacitor.BridgeActivity;
 

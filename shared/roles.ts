@@ -8,7 +8,7 @@ export type Rol = 'director' | 'gerente_general' | 'gerente' | 'gerente_nuevos' 
 /** Línea de carros: nuevos o seminuevos. null = las dos. */
 export type Linea = 'nuevo' | 'seminuevo';
 
-const GERENCIA: Permiso[] = ['carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.vender', 'carros.mover', 'reportes.resolver', 'catalogo.gestionar', 'exportar', 'usuarios.agencia'];
+const GERENCIA: Permiso[] = ['carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.vender', 'carros.mover', 'reportes.resolver', 'catalogo.gestionar', 'costos.ver', 'ventas.reporte', 'exportar', 'usuarios.agencia'];
 
 export interface DatosRol {
   clave: Rol;

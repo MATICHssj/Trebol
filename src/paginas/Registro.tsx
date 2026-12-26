@@ -49,11 +49,11 @@ const ICONO: Record<string, ReactNode> = {
   personal: <UserCog className="size-4" />,
 };
 const COLOR: Record<string, string> = {
-  creado: 'bg-trebol-100 text-trebol-800',
+  creado: 'bg-exito-100 text-exito-800',
   eliminado: 'bg-red-100 text-red-700',
-  restaurado: 'bg-trebol-100 text-trebol-800',
+  restaurado: 'bg-exito-100 text-exito-800',
   salida: 'bg-violet-100 text-violet-700',
-  llegada: 'bg-trebol-100 text-trebol-700',
+  llegada: 'bg-exito-100 text-exito-700',
   cancelado: 'bg-amber-100 text-amber-700',
   traspaso: 'bg-violet-100 text-violet-700',
   reporte: 'bg-orange-100 text-orange-700',
@@ -61,6 +61,13 @@ const COLOR: Record<string, string> = {
   catalogo: 'bg-oro-100 text-oro-700',
   conteo: 'bg-sky-100 text-sky-700',
   venta: 'bg-amber-100 text-amber-800',
+  entrega: 'bg-exito-100 text-exito-700',
+  taller: 'bg-orange-100 text-orange-700',
+  papeles: 'bg-slate-200 text-slate-700',
+  gasto: 'bg-slate-200 text-slate-700',
+  cita: 'bg-sky-100 text-sky-700',
+  cotizacion: 'bg-marca-100 text-marca-700',
+  llaves: 'bg-oro-100 text-oro-700',
   lugar: 'bg-sky-100 text-sky-800',
   personal: 'bg-marca-100 text-marca-800',
 };
@@ -71,8 +78,9 @@ const TIPOS = [
   { valor: 'bajas', nombre: 'Bajas' },
   { valor: 'traslados', nombre: 'Traslados' },
   { valor: 'ventas', nombre: 'Apartados y ventas' },
+  { valor: 'operacion', nombre: 'Taller, papeles y citas' },
   { valor: 'cambios', nombre: 'Cambios' },
-  { valor: 'catalogo', nombre: 'Catálogo' },
+  { valor: 'catalogo', nombre: 'Ficha del QR' },
   { valor: 'avisos', nombre: 'Avisos' },
   { valor: 'conteos', nombre: 'Conteos' },
   { valor: 'lugares', nombre: 'Agencias y lugares' },
@@ -254,7 +262,7 @@ export function Registro() {
         acciones={
           puede('exportar') && (
             <button className="btn-secundario" onClick={exportar} disabled={exportando || !entradas.length}>
-              {exportando ? <LoaderCircle className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4 text-trebol-700" />}
+              {exportando ? <LoaderCircle className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4 text-exito-700" />}
               <span className="hidden sm:inline">Exportar a Excel</span>
               <span className="sm:hidden">Excel</span>
             </button>

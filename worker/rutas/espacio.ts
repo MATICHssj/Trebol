@@ -16,7 +16,7 @@ espacio.get('/', async (c) => {
   if (tipo && tipo !== 'nuevo' && tipo !== 'seminuevo') error(400, 'Tipo inválido');
   const db = c.env.DB;
   const agencia = await db
-    .prepare('SELECT id, name, kind, address, phone, notes, lat, lng, maps_url, active FROM agencies WHERE id = ?')
+    .prepare('SELECT id, name, kind, brand, address, phone, notes, lat, lng, maps_url, active FROM agencies WHERE id = ?')
     .bind(id)
     .first();
   if (!agencia) error(404, 'No existe esa agencia');

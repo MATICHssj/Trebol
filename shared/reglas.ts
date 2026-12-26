@@ -48,6 +48,25 @@ export function motivoNoCancelar(u: Quien, t: DatosTraslado): string | null {
   return 'Solo quien registró la salida, quien lo lleva o un administrador puede cancelar el traslado.';
 }
 
+const sinAcentos = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+/** ¿La agencia vende de todas las marcas? Sin marca fija, o un lote de seminuevos o multimarca. */
+export function agenciaMultimarca(a: { brand?: string | null }): boolean {
+  const m = sinAcentos(a.brand ?? '');
+  return !m || m.startsWith('seminuevo') || m.startsWith('multimarca');
+}
+
+/**
+ * Grupos con agencias de varias marcas: un auto nuevo solo puede ser de (pertenecer a) una agencia de su marca. Un Toyota
+ * nuevo no se traspasa a una agencia Kia; sí puede ir ahí de visita (exhibición, prueba de manejo) sin traspaso.
+ * Los seminuevos y las agencias sin marca fija no tienen esta regla. null = puede; texto = por qué no.
+ */
+export function motivoNoMarca(carro: { condition: string; brand: string | null }, agencia: { name: string; brand?: string | null }): string | null {
+  if (carro.condition !== 'nuevo' || !carro.brand || agenciaMultimarca(agencia)) return null;
+  if (sinAcentos(carro.brand) === sinAcentos(agencia.brand!)) return null;
+  return `Un ${carro.brand} nuevo no puede ser de ${agencia.name}, que vende ${agencia.brand}. Los nuevos son de una agencia de su marca; para llevarlo ahí de visita (exhibición o prueba de manejo), registra la salida sin traspaso.`;
+}
+
 /** Horas a partir de las cuales un traslado se marca como demorado. */
 export const HORAS_DEMORA = 24;
 

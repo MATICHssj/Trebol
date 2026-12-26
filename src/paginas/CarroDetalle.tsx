@@ -2,7 +2,6 @@ import {
   ArrowRight,
   BadgePercent,
   Eye,
-  Store,
   Camera,
   CarFront,
   Check,
@@ -26,20 +25,30 @@ import {
   MessageCircle,
   Copy,
   ListChecks,
+  CloudOff,
+  PackageCheck,
+  FileText,
+  Wallet,
+  Wrench,
+  Gauge,
+  Calculator,
+  Key,
 } from 'lucide-react';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { HORAS_DEMORA, motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, type DatosTraslado } from '../../shared/reglas';
+import { HORAS_DEMORA, motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, motivoNoMarca, type DatosTraslado } from '../../shared/reglas';
 import { ESTADOS_CARRO, type CarroDetalle as TCarro, type EstadoCarro, type Reporte } from '../../shared/tipos';
+import type { Expediente } from '../../shared/tipos';
 import { api, ErrorApi, urlFoto } from '../api';
+import { AccionesVenta, CostosAuto, EntregaAuto, LugarYLlaves, OrdenesAuto, PapelesAuto, PruebaEnCurso } from '../carro/Secciones';
 import { Campo, Cargando, EnlaceLugar, EnlacePersona, Encabezado, FotoCarro, InsigniaCondicion, InsigniaDias, InsigniaEstado, MensajeError, Modal, useConfirmar } from '../componentes/ui';
 import { IconoUbicacion, nombreTipo, OpcionesUbicacion } from '../componentes/Ubicaciones';
 import { useAgencias, useDirectorio } from '../datos';
 import { BotonesLlegar } from './Ubicaciones';
 import { useSesion } from '../sesion';
 import { fecha, hace, horasDesde, numero, precio, reducirImagen, tituloCarro, useDatos } from '../util';
-import { enlaceAuto, FICHA_EN_ENLACE, fichaDesdeCarro } from '../publico/enlaces';
-import { DEMO } from '../modo';
+import { enlaceAuto, fichaDesdeCarro } from '../publico/enlaces';
+import { enviarOGuardar, usePendientes } from '../pendientes';
 
 const ICONO_EVENTO: Record<string, ReactNode> = {
   creado: <CarFront className="size-3.5" />,
@@ -53,17 +62,29 @@ const ICONO_EVENTO: Record<string, ReactNode> = {
   eliminado: <Trash2 className="size-3.5" />,
   conteo: <ListChecks className="size-3.5" />,
   venta: <Handshake className="size-3.5" />,
+  entrega: <PackageCheck className="size-3.5" />,
+  papeles: <FileText className="size-3.5" />,
+  gasto: <Wallet className="size-3.5" />,
+  taller: <Wrench className="size-3.5" />,
+  cita: <Gauge className="size-3.5" />,
+  cotizacion: <Calculator className="size-3.5" />,
+  llaves: <Key className="size-3.5" />,
 };
 
 const COLOR_EVENTO: Record<string, string> = {
   salida: 'bg-violet-100 text-violet-700',
-  llegada: 'bg-trebol-100 text-trebol-700',
+  llegada: 'bg-exito-100 text-exito-700',
   cancelado: 'bg-amber-100 text-amber-700',
   creado: 'bg-violet-100 text-violet-700',
   reporte: 'bg-orange-100 text-orange-700',
   ubicacion: 'bg-orange-100 text-orange-700',
   conteo: 'bg-sky-100 text-sky-700',
   venta: 'bg-amber-100 text-amber-800',
+  entrega: 'bg-exito-100 text-exito-700',
+  taller: 'bg-orange-100 text-orange-700',
+  cita: 'bg-sky-100 text-sky-700',
+  cotizacion: 'bg-marca-100 text-marca-700',
+  llaves: 'bg-oro-100 text-oro-700',
 };
 
 type ModalAbierto = 'salida' | 'llegada' | 'cancelar' | 'eliminar' | 'aviso' | null;
@@ -80,6 +101,7 @@ export function CarroDetalle() {
   const navegar = useNavigate();
   const { puede, puedeCarro } = useSesion();
   const { datos: c, error, cargando, recargar } = useDatos(() => api<TCarro>(`/carros/${id}`), [id], 20_000);
+  const { datos: exp, recargar: recargarExp } = useDatos(() => api<Expediente>(`/carros/${id}/expediente`), [id], 20_000);
   const [modal, setModal] = useState<ModalAbierto>(null);
   const [fotoGrande, setFotoGrande] = useState<string | null>(null);
 
@@ -96,9 +118,13 @@ export function CarroDetalle() {
   const cerrar = () => setModal(null);
   const hecho = () => {
     setModal(null);
-    recargar(true);
+    refrescar();
   };
-  const refrescar = () => recargar(true);
+  const refrescar = () => {
+    recargar(true);
+    recargarExp(true);
+  };
+  const seccion = { carro: c, exp, alCambiar: refrescar };
 
   const datosFicha: [string, ReactNode][] = [
     ['Es de (agencia)', c.home_agency_name && <EnlaceLugar id={c.home_agency_id} nombre={c.home_agency_name} />],
@@ -150,8 +176,11 @@ export function CarroDetalle() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-4">
           <Galeria carro={c} alCambiar={refrescar} abrir={setFotoGrande} />
-          <TarjetaUbicacion carro={c} abrir={setModal} />
+          {c.prueba ? <PruebaEnCurso {...seccion} /> : <TarjetaUbicacion carro={c} abrir={setModal} />}
+          <LugarYLlaves carro={c} alCambiar={refrescar} />
           <AvisoVenta carro={c} />
+          <EntregaAuto {...seccion} />
+          <AccionesVenta {...seccion} />
           <Avisos carro={c} avisos={avisosAbiertos} alCambiar={refrescar} avisar={() => setModal('aviso')} />
           <section className="tarjeta p-4">
             <div className="mb-3 flex items-center justify-between">
@@ -185,8 +214,11 @@ export function CarroDetalle() {
               </div>
             )}
           </section>
-          {(puedeCarro('carros.editar', c.condition) || puede('carros.vender')) && <CambioEstado carro={c} alCambiar={refrescar} />}
-          <ParaClientes carro={c} alCambiar={refrescar} />
+          {(puedeCarro('carros.editar', c.condition) || puede('carros.vender')) && !c.delivered_at && <CambioEstado carro={c} alCambiar={refrescar} />}
+          <PapelesAuto {...seccion} />
+          <OrdenesAuto {...seccion} />
+          <CostosAuto {...seccion} />
+          <AlEscanear carro={c} alCambiar={refrescar} />
         </div>
 
         <div className="space-y-4">
@@ -253,6 +285,7 @@ export function CarroDetalle() {
         boton="Sí, ya llegó"
         ruta={`/carros/${c.id}/llegada`}
         cuerpo={{ movimiento: c.transito?.id }}
+        guardarSinSenal={{ titulo: `Llegada del ${tituloCarro(c)} a ${c.transito?.to_agency_name ?? 'su destino'}`, carro_id: c.id }}
         conNota
       />
       <ModalConfirmar
@@ -293,6 +326,16 @@ function TarjetaUbicacion({ carro: c, abrir }: { carro: TCarro; abrir: (m: Modal
   const { yo, puede } = useSesion();
   const t = c.transito;
   const dt = datosTraslado(c);
+  // Lo registrado sin señal para este carro: mientras no se envíe, no se registra otro movimiento encima
+  const guardados = usePendientes().cola.filter((p) => p.carro_id === c.id);
+  const espera = guardados.length > 0 && (
+    <div className="flex items-start gap-2 border-t border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+      <CloudOff className="mt-0.5 size-4 shrink-0 text-amber-700" />
+      <p>
+        <b>{guardados.map((g) => g.titulo).join(' · ')}</b>: guardado en este teléfono sin señal. Se enviará solo cuando vuelva la señal, y entonces se verá aquí.
+      </p>
+    </div>
+  );
   if (t && dt && yo) {
     const tarde = horasDesde(t.started_at) > HORAS_DEMORA;
     const noConfirmar = motivoNoConfirmar(yo, dt);
@@ -351,7 +394,8 @@ function TarjetaUbicacion({ carro: c, abrir }: { carro: TCarro; abrir: (m: Modal
             </p>
           )}
         </div>
-        {puede('carros.mover') && (
+        {espera}
+        {!espera && puede('carros.mover') && (
           <div className="space-y-2 border-t border-violet-200 bg-white/60 p-3">
             <div className="flex gap-2">
               {!noConfirmar && (
@@ -375,15 +419,28 @@ function TarjetaUbicacion({ carro: c, abrir }: { carro: TCarro; abrir: (m: Modal
       </section>
     );
   }
+  if (c.delivered_at) {
+    return (
+      <section className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-100 p-4">
+        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-slate-600 ring-1 ring-slate-200">
+          <PackageCheck className="size-6" />
+        </span>
+        <div>
+          <div className="text-xs font-bold tracking-wider text-slate-500 uppercase">Ya no está en la agencia</div>
+          <div className="text-lg font-bold text-slate-900">Entregado a su dueño</div>
+        </div>
+      </section>
+    );
+  }
   const taller = c.agency_kind === 'taller';
   return (
-    <section className={`overflow-hidden rounded-2xl border ${taller ? 'border-orange-200 bg-orange-50' : 'border-trebol-200 bg-trebol-50'}`}>
+    <section className={`overflow-hidden rounded-2xl border ${taller ? 'border-orange-200 bg-orange-50' : 'border-exito-200 bg-exito-50'}`}>
       <div className="flex items-center gap-3 p-4">
-        <span className={`grid size-11 shrink-0 place-items-center rounded-xl bg-white ring-1 ${taller ? 'text-orange-700 ring-orange-200' : 'text-trebol-700 ring-trebol-200'}`}>
+        <span className={`grid size-11 shrink-0 place-items-center rounded-xl bg-white ring-1 ${taller ? 'text-orange-700 ring-orange-200' : 'text-exito-700 ring-exito-200'}`}>
           <IconoUbicacion tipo={c.agency_kind} className="size-6" />
         </span>
         <div className="min-w-0">
-          <div className={`text-xs font-bold tracking-wider uppercase ${taller ? 'text-orange-700' : 'text-trebol-700'}`}>Está en {c.agency_kind && c.agency_kind !== 'agencia' ? `· ${nombreTipo(c.agency_kind)}` : ''}</div>
+          <div className={`text-xs font-bold tracking-wider uppercase ${taller ? 'text-orange-700' : 'text-exito-700'}`}>Está en {c.agency_kind && c.agency_kind !== 'agencia' ? `· ${nombreTipo(c.agency_kind)}` : ''}</div>
           <div className="truncate text-lg font-bold text-slate-900">
             {c.agency_id ? <EnlaceLugar id={c.agency_id} kind={c.agency_kind} nombre={c.agency_name} /> : 'Sin agencia'}
           </div>
@@ -399,8 +456,9 @@ function TarjetaUbicacion({ carro: c, abrir }: { carro: TCarro; abrir: (m: Modal
           <BotonesLlegar lugar={{ lat: c.agency_lat, lng: c.agency_lng }} chico />
         </div>
       )}
-      {puede('carros.mover') && (
-        <div className={`border-t bg-white/60 p-3 ${taller ? 'border-orange-200' : 'border-trebol-200'}`}>
+      {espera}
+      {!espera && puede('carros.mover') && (
+        <div className={`border-t bg-white/60 p-3 ${taller ? 'border-orange-200' : 'border-exito-200'}`}>
           <button className="btn-azul w-full" onClick={() => abrir('salida')}>
             <Truck className="size-4" /> Registrar salida a otro lugar
           </button>
@@ -410,7 +468,7 @@ function TarjetaUbicacion({ carro: c, abrir }: { carro: TCarro; abrir: (m: Modal
   );
 }
 
-function Avisos({ avisos, alCambiar, avisar }: { carro: TCarro; avisos: Reporte[]; alCambiar: () => void; avisar: () => void }) {
+function Avisos({ carro, avisos, alCambiar, avisar }: { carro: TCarro; avisos: Reporte[]; alCambiar: () => void; avisar: () => void }) {
   const { puede, yo } = useSesion();
   const [trabajando, setTrabajando] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -429,6 +487,7 @@ function Avisos({ avisos, alCambiar, avisar }: { carro: TCarro; avisos: Reporte[
   }
 
   if (!avisos.length) {
+    if (carro.delivered_at) return null;
     return (
       <button onClick={avisar} className="flex w-full items-center gap-2 rounded-xl px-1 text-left text-sm font-medium text-slate-600 hover:text-slate-900">
         <MapPinned className="size-4 text-orange-600" /> ¿Lo viste en otro lugar? Avisa sin cambiar nada
@@ -597,8 +656,8 @@ function Galeria({ carro: c, alCambiar, abrir }: { carro: TCarro; alCambiar: () 
   );
 }
 
-/** Cómo lo ve un cliente: publicado u oculto, precio de oferta y promoción. */
-function ParaClientes({ carro: c, alCambiar }: { carro: TCarro; alCambiar: () => void }) {
+/** Lo que ve quien escanea el QR: si se muestra o no, precio de oferta y promoción. */
+function AlEscanear({ carro: c, alCambiar }: { carro: TCarro; alCambiar: () => void }) {
   const { puedeCarro } = useSesion();
   const [editando, setEditando] = useState(false);
   const gestiona = puedeCarro('catalogo.gestionar', c.condition);
@@ -607,31 +666,31 @@ function ParaClientes({ carro: c, alCambiar }: { carro: TCarro; alCambiar: () =>
   const oferta = c.sale_price !== null && c.price !== null && c.sale_price < c.price && !vencida;
   const visible = !!c.published && c.status === 'disponible';
   const motivo = !c.published
-    ? 'Está oculto del catálogo.'
+    ? 'Quien escanee el QR verá que no está disponible.'
     : c.status !== 'disponible'
-      ? `No se muestra porque está «${c.status === 'apartado' ? 'Apartado' : c.status === 'vendido' ? 'Vendido' : 'En taller'}».`
+      ? `Quien escanee verá que no está disponible, porque está «${c.status === 'apartado' ? 'Apartado' : c.status === 'vendido' ? 'Vendido' : 'En taller'}».`
       : c.agency_kind === 'taller'
-        ? 'No se muestra mientras está en un taller.'
+        ? 'Quien escanee verá que no está disponible mientras esté en un taller.'
         : null;
   return (
     <section className="tarjeta p-4">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-semibold text-slate-900">
-          <Store className="size-4 text-marca-700" /> Para clientes
+          <QrCode className="size-4 text-marca-700" /> Al escanear el QR
         </h2>
-        <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${visible && !motivo ? 'bg-trebol-100 text-trebol-800' : 'bg-slate-200 text-slate-600'}`}>
-          {visible && !motivo ? 'Visible en el catálogo' : 'No visible'}
+        <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${visible && !motivo ? 'bg-exito-100 text-exito-800' : 'bg-slate-200 text-slate-600'}`}>
+          {visible && !motivo ? 'Se muestra' : 'No se muestra'}
         </span>
       </div>
       {motivo && <p className="mb-2 text-sm text-slate-600">{motivo}</p>}
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
         <div>
-          <dt className="text-xs text-slate-500">Precio para el cliente</dt>
+          <dt className="text-xs text-slate-500">Precio que se ve</dt>
           <dd className="font-semibold text-slate-900">
             {oferta ? (
               <>
                 <span className="mr-1.5 text-slate-400 line-through">{precio(c.price)}</span>
-                <span className="text-trebol-700">{precio(c.sale_price)}</span>
+                <span className="text-exito-700">{precio(c.sale_price)}</span>
               </>
             ) : (
               (precio(c.price) ?? 'Sin precio')
@@ -640,7 +699,7 @@ function ParaClientes({ carro: c, alCambiar }: { carro: TCarro; alCambiar: () =>
         </div>
         <div>
           <dt className="text-xs text-slate-500">Promoción</dt>
-          <dd className={c.promo_text && !vencida ? 'font-semibold text-trebol-800' : 'text-slate-400'}>
+          <dd className={c.promo_text && !vencida ? 'font-semibold text-exito-800' : 'text-slate-400'}>
             {c.promo_text ? (vencida ? `${c.promo_text} (vencida)` : c.promo_text) : '—'}
             {c.promo_until && !vencida && <span className="block text-xs font-normal text-slate-500">hasta el {c.promo_until}</span>}
           </dd>
@@ -648,17 +707,17 @@ function ParaClientes({ carro: c, alCambiar }: { carro: TCarro; alCambiar: () =>
       </dl>
       {c.public_description && <p className="mt-2 text-sm text-slate-600">“{c.public_description}”</p>}
       <div className="mt-3 flex flex-wrap gap-2">
-        <Link to={`/catalogo/${c.id}`} className="btn-secundario px-3 py-1.5 text-xs">
-          <Eye className="size-4" /> Ver como cliente
+        <Link to={`/ficha/${c.id}`} className="btn-secundario px-3 py-1.5 text-xs">
+          <Eye className="size-4" /> Ver lo que ve el visitante
         </Link>
         {gestiona && (
           <button className="btn-primario px-3 py-1.5 text-xs" onClick={() => setEditando(true)}>
-            <BadgePercent className="size-4" /> Precio de oferta y promoción
+            <BadgePercent className="size-4" /> Oferta y descripción
           </button>
         )}
       </div>
       {editando && (
-        <ModalCatalogo
+        <ModalFicha
           carro={c}
           cerrar={() => setEditando(false)}
           hecho={() => {
@@ -671,7 +730,7 @@ function ParaClientes({ carro: c, alCambiar }: { carro: TCarro; alCambiar: () =>
   );
 }
 
-export function ModalCatalogo({ carro: c, cerrar, hecho }: { carro: TCarro; cerrar: () => void; hecho: () => void }) {
+export function ModalFicha({ carro: c, cerrar, hecho }: { carro: TCarro; cerrar: () => void; hecho: () => void }) {
   const [f, setF] = useState({
     published: !!c.published,
     sale_price: c.sale_price === null ? '' : String(c.sale_price),
@@ -687,7 +746,7 @@ export function ModalCatalogo({ carro: c, cerrar, hecho }: { carro: TCarro; cerr
     setGuardando(true);
     setError(null);
     try {
-      await api(`/carros/${c.id}/catalogo`, { method: 'PUT', body: f });
+      await api(`/carros/${c.id}/ficha`, { method: 'PUT', body: f });
       hecho();
     } catch (err) {
       setError((err as Error).message);
@@ -696,13 +755,13 @@ export function ModalCatalogo({ carro: c, cerrar, hecho }: { carro: TCarro; cerr
     }
   }
   return (
-    <Modal titulo="Catálogo para clientes" abierto cerrar={cerrar}>
+    <Modal titulo="Lo que se ve al escanear el QR" abierto cerrar={cerrar}>
       <form onSubmit={guardar} className="space-y-4">
         <label className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm">
           <input type="checkbox" className="mt-0.5 size-5 accent-marca-700" checked={f.published} onChange={(e) => setF({ ...f, published: e.target.checked })} />
           <span>
-            <b>Publicar en el catálogo</b>
-            <span className="block text-xs text-slate-500">Solo se muestra a clientes mientras está «Disponible» y en una agencia.</span>
+            <b>Mostrar la información del carro</b>
+            <span className="block text-xs text-slate-500">Solo se muestra mientras está «Disponible» y en una agencia.</span>
           </span>
         </label>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -713,10 +772,10 @@ export function ModalCatalogo({ carro: c, cerrar, hecho }: { carro: TCarro; cerr
             <input className="entrada" type="date" value={f.promo_until} onChange={(e) => setF({ ...f, promo_until: e.target.value })} />
           </Campo>
         </div>
-        <Campo etiqueta="Texto de promoción" ayuda="Se ve como una etiqueta verde en el catálogo.">
+        <Campo etiqueta="Texto de promoción" ayuda="Se ve debajo del precio.">
           <input className="entrada" maxLength={120} value={f.promo_text} onChange={(e) => setF({ ...f, promo_text: e.target.value })} placeholder="Ej. Bono de $20,000 · Tasa preferencial" />
         </Campo>
-        <Campo etiqueta="Descripción para clientes" ayuda="No pongas aquí datos internos: esto lo ve cualquier persona.">
+        <Campo etiqueta="Descripción" ayuda="No pongas aquí datos internos: esto lo ve cualquier persona.">
           <textarea className="entrada min-h-24" maxLength={2000} value={f.public_description} onChange={(e) => setF({ ...f, public_description: e.target.value })} placeholder="Equipamiento, estado, por qué vale la pena…" />
         </Campo>
         {error && <MensajeError texto={error} />}
@@ -775,6 +834,7 @@ function AvisoVenta({ carro: c }: { carro: TCarro }) {
                 Lo vendió <EnlacePersona id={c.sold_by} nombre={c.sold_by_name} className="font-semibold" />
               </>
             )}
+            {c.sold_price !== null && ` en ${precio(c.sold_price)}`}
             {c.sold_at && ` · ${fecha(c.sold_at)}`}
           </span>
         </div>
@@ -791,7 +851,7 @@ function CambioEstado({ carro, alCambiar }: { carro: TCarro; alCambiar: () => vo
   const [guardando, setGuardando] = useState<EstadoCarro | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [modal, setModal] = useState<'apartado' | 'vendido' | null>(null);
-  const [f, setF] = useState({ cliente: '', hasta: '', nota: '', vendedor: '' });
+  const [f, setF] = useState({ cliente: '', hasta: '', nota: '', vendedor: '', precio: '' });
 
   async function enviar(status: EstadoCarro, extra: Record<string, unknown> = {}) {
     setGuardando(status);
@@ -808,10 +868,11 @@ function CambioEstado({ carro, alCambiar }: { carro: TCarro; alCambiar: () => vo
   }
   function elegir(status: EstadoCarro) {
     if (status === 'apartado') {
-      setF({ cliente: carro.reserved_for ?? '', hasta: carro.reserved_until ?? masDias(3), nota: '', vendedor: '' });
+      setF({ cliente: carro.reserved_for ?? '', hasta: carro.reserved_until ?? masDias(3), nota: '', vendedor: '', precio: '' });
       setModal('apartado');
     } else if (status === 'vendido') {
-      setF({ cliente: carro.reserved_for ?? '', hasta: '', nota: '', vendedor: carro.reserved_by ?? yo?.id ?? '' });
+      const oferta = carro.sale_price !== null && carro.price !== null && carro.sale_price < carro.price && (!carro.promo_until || carro.promo_until >= DIA_MX());
+      setF({ cliente: carro.reserved_for ?? '', hasta: '', nota: '', vendedor: carro.reserved_by ?? yo?.id ?? '', precio: String((oferta ? carro.sale_price : carro.price) ?? '') });
       setModal('vendido');
     } else if (status !== carro.status) enviar(status);
   }
@@ -881,11 +942,14 @@ function CambioEstado({ carro, alCambiar }: { carro: TCarro; alCambiar: () => vo
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
-            enviar('vendido', { cliente: f.cliente || null, vendedor_id: f.vendedor || null, nota: f.nota });
+            enviar('vendido', { cliente: f.cliente || null, vendedor_id: f.vendedor || null, nota: f.nota, precio: f.precio || null });
           }}
         >
           <Campo etiqueta="Cliente">
             <input className="entrada" value={f.cliente} onChange={(e) => setF({ ...f, cliente: e.target.value })} placeholder="Nombre del cliente" maxLength={120} />
+          </Campo>
+          <Campo etiqueta="¿En cuánto se vendió?" ayuda="Sirve para el reporte de ventas.">
+            <input className="entrada" inputMode="numeric" value={f.precio} onChange={(e) => setF({ ...f, precio: e.target.value })} placeholder="$" />
           </Campo>
           <Campo etiqueta="¿Quién lo vendió?" ayuda="Cuenta en sus ventas.">
             <select className="entrada" value={f.vendedor} onChange={(e) => setF({ ...f, vendedor: e.target.value })}>
@@ -933,7 +997,10 @@ function ModalSalida({ carro, abierto, cerrar, hecho, refrescar }: { carro: TCar
       : carro.agency_kind === 'taller' && lugarDestino && lugarDestino.kind !== 'taller' && carro.status === 'taller'
         ? 'disponible'
         : null;
-  const puedeTraspaso = !!lugarDestino && (lugarDestino.kind === 'agencia' || lugarDestino.kind === 'bodega') && lugarDestino.id !== carro.home_agency_id;
+  const traspasable = !!lugarDestino && (lugarDestino.kind === 'agencia' || lugarDestino.kind === 'bodega') && lugarDestino.id !== carro.home_agency_id;
+  // Un nuevo solo puede ser de una agencia de su marca: a otra marca va de visita, sin traspaso
+  const noMarca = traspasable && lugarDestino ? motivoNoMarca(carro, lugarDestino) : null;
+  const puedeTraspaso = traspasable && !noMarca;
   const [chofer, setChofer] = useState<string>('yo');
   const [otro, setOtro] = useState('');
   const [notas, setNotas] = useState('');
@@ -945,8 +1012,10 @@ function ModalSalida({ carro, abierto, cerrar, hecho, refrescar }: { carro: TCar
     setEnviando(true);
     setError(null);
     try {
-      await api(`/carros/${carro.id}/salida`, {
-        body: {
+      // Sin señal se guarda en el teléfono y se envía sola al volver la conexión
+      await enviarOGuardar(
+        `/carros/${carro.id}/salida`,
+        {
           to_agency_id: destino,
           desde: carro.agency_id,
           driver_id: chofer === 'yo' ? yo?.id : chofer === 'otro' ? null : chofer,
@@ -955,7 +1024,8 @@ function ModalSalida({ carro, abierto, cerrar, hecho, refrescar }: { carro: TCar
           estado: estadoSugerido && cambiarEstado ? estadoSugerido : null,
           traspaso: puedeTraspaso && traspaso,
         },
-      });
+        { titulo: `Salida del ${tituloCarro(carro)} a ${lugarDestino?.name ?? 'otro lugar'}`, carro_id: carro.id },
+      );
       setDestino('');
       setNotas('');
       hecho();
@@ -985,6 +1055,12 @@ function ModalSalida({ carro, abierto, cerrar, hecho, refrescar }: { carro: TCar
             <OpcionesUbicacion lista={agencias} excluir={carro.agency_id} />
           </select>
         </Campo>
+        {noMarca && (
+          <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600 ring-1 ring-slate-200">
+            <b className="text-slate-900">Va de visita, sin traspaso.</b> {lugarDestino?.name} vende {lugarDestino?.brand}: un {carro.brand} nuevo sigue siendo de{' '}
+            {carro.home_agency_name ?? 'su agencia'}.
+          </p>
+        )}
         {puedeTraspaso && (
           <label className="flex items-start gap-3 rounded-xl bg-violet-50 p-3 text-sm text-slate-800 ring-1 ring-violet-200">
             <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-violet-700" checked={traspaso} onChange={(e) => setTraspaso(e.target.checked)} />
@@ -1055,7 +1131,12 @@ function ModalAviso({ carro, abierto, cerrar, hecho }: { carro: TCarro; abierto:
     setEnviando(true);
     setError(null);
     try {
-      await api(`/carros/${carro.id}/reportes`, { body: { agency_id: agencia === 'no-esta' ? null : agencia, notes: notas } });
+      const lugar = agencias.find((a) => a.id === agencia)?.name;
+      await enviarOGuardar(
+        `/carros/${carro.id}/reportes`,
+        { agency_id: agencia === 'no-esta' ? null : agencia, notes: notas },
+        { titulo: `Aviso: el ${tituloCarro(carro)} ${lugar ? `está en ${lugar}` : 'no está donde dice la app'}`, carro_id: carro.id },
+      );
       setAgencia('');
       setNotas('');
       hecho();
@@ -1114,6 +1195,8 @@ function ModalConfirmar(props: {
   conNota?: boolean;
   /** Pide un motivo obligatorio (se manda como `motivo`) */
   conMotivo?: string;
+  /** Si no hay señal, se guarda en el teléfono y se envía después */
+  guardarSinSenal?: { titulo: string; carro_id: string };
 }) {
   const [enviando, setEnviando] = useState(false);
   const [nota, setNota] = useState('');
@@ -1127,10 +1210,9 @@ function ModalConfirmar(props: {
         setEnviando(false);
         return;
       }
-      await api(props.ruta, {
-        method: props.metodo ?? 'POST',
-        body: { ...props.cuerpo, ...(props.conMotivo ? { motivo: nota } : props.conNota ? { notes: nota } : {}) },
-      });
+      const cuerpo = { ...props.cuerpo, ...(props.conMotivo ? { motivo: nota } : props.conNota ? { notes: nota } : {}) };
+      if (props.guardarSinSenal && (props.metodo ?? 'POST') === 'POST') await enviarOGuardar(props.ruta, cuerpo, props.guardarSinSenal);
+      else await api(props.ruta, { method: props.metodo ?? 'POST', body: cuerpo });
       setNota('');
       props.hecho();
     } catch (e) {
@@ -1187,8 +1269,8 @@ function BotonCompartir({ carro: c }: { carro: TCarro }) {
     c.price !== null ? (oferta ? `Precio: ${precio(c.sale_price)} (antes ${precio(c.price)})` : `Precio: ${precio(c.price)}`) : null,
     c.promo_text ? `Promoción: ${c.promo_text}` : null,
     c.agency_name && !c.transito ? `Está en ${c.agency_kind === 'agencia' ? 'la agencia ' : ''}${c.agency_name}` : null,
-    // El enlace a su página para clientes (en la beta lleva los datos del auto para abrir en cualquier celular)
-    (!DEMO || FICHA_EN_ENLACE) && fichaDesdeCarro(c) ? enlaceAuto(c.id, fichaDesdeCarro(c)) : null,
+    // La misma página que abre el QR
+    fichaDesdeCarro(c) ? enlaceAuto(c.id, fichaDesdeCarro(c)) : null,
   ].filter(Boolean);
   const textoCompartir = lineas.join('\n');
 
@@ -1219,7 +1301,7 @@ function BotonCompartir({ carro: c }: { carro: TCarro }) {
       </button>
       <Modal titulo="Compartir este carro" abierto={abierto} cerrar={() => setAbierto(false)}>
         <pre className="rounded-xl bg-slate-50 p-3 text-sm whitespace-pre-wrap text-slate-800 ring-1 ring-slate-200">{textoCompartir}</pre>
-        {!c.published && <p className="mt-2 text-xs text-slate-500">No está publicado en el catálogo para clientes, así que el texto va sin enlace.</p>}
+        {!fichaDesdeCarro(c) && <p className="mt-2 text-xs text-slate-500">Su ficha del QR no se muestra ahora, así que el texto va sin enlace.</p>}
         <div className="mt-4 flex gap-2">
           <a className="btn-primario flex-1 bg-[#25D366] hover:bg-[#1ebe5b]" href={`https://wa.me/?text=${encodeURIComponent(textoCompartir)}`} target="_blank" rel="noopener noreferrer">
             <MessageCircle className="size-4" /> WhatsApp

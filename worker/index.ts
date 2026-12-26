@@ -4,14 +4,26 @@ import { agencias } from './rutas/agencias';
 import { altasBajas, carros, fotosPublicas, movimientos, reportes } from './rutas/carros';
 import { cuentas } from './rutas/cuentas';
 import { espacio } from './rutas/espacio';
-import { promociones, publico } from './rutas/publico';
+import { publico } from './rutas/publico';
 import { registro } from './rutas/registro';
 import { panel } from './rutas/panel';
 import { resumen } from './rutas/resumen';
 import { usuarios } from './rutas/usuarios';
-import type { App } from './tipos';
+import { recordatorios } from './avisos';
+import { avaluos } from './rutas/avaluos';
+import { avisos } from './rutas/avisos';
+import { citas } from './rutas/citas';
+import { cotizaciones } from './rutas/cotizaciones';
+import { guardias } from './rutas/guardias';
+import { montarImportar } from './rutas/importar';
+import { montarOperacion, papeles } from './rutas/operacion';
+import { taller } from './rutas/taller';
+import { ventas } from './rutas/ventas';
+import type { App, Env } from './tipos';
 
 const app = new Hono<App>().basePath('/api');
+montarOperacion(carros);
+montarImportar(carros);
 
 app.use('*', async (c, next) => {
   await next();
@@ -26,9 +38,16 @@ app.route('/carros', carros);
 app.route('/reportes', reportes);
 app.route('/movimientos', movimientos);
 app.route('/altas-bajas', altasBajas);
+app.route('/citas', citas);
+app.route('/taller', taller);
+app.route('/papeles', papeles);
+app.route('/avaluos', avaluos);
+app.route('/cotizaciones', cotizaciones);
+app.route('/ventas', ventas);
+app.route('/guardias', guardias);
+app.route('/avisos', avisos);
 app.route('/espacio', espacio);
 app.route('/publico', publico);
-app.route('/promociones', promociones);
 app.route('/', resumen);
 app.route('/', registro);
 app.route('/', panel);
@@ -42,4 +61,10 @@ app.onError((err, c) => {
   return c.json({ error: 'Ocurrió un error en el servidor. Intenta de nuevo.' }, 500);
 });
 
-export default app;
+export default {
+  fetch: app.fetch,
+  /** Recordatorios que nadie dispara con un botón (cada 15 minutos; ver «triggers» en wrangler.jsonc) */
+  async scheduled(_: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(recordatorios(env));
+  },
+};

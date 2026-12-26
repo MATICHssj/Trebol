@@ -3,7 +3,7 @@ import { lazy, Suspense } from 'react';
 import { TIPOS_UBICACION, type TipoUbicacion } from '../../shared/mapas';
 import type { Agencia } from '../../shared/tipos';
 import type { PropsMapa } from '../mapa/Mapa';
-import { IconoTrebol } from './Marca';
+import { IconoGrupo } from './Marca';
 
 const MapaDiferido = lazy(() => import('../mapa/Mapa'));
 
@@ -38,7 +38,7 @@ export function OpcionesUbicacion({ lista, excluir }: { lista: Agencia[]; exclui
 }
 
 export function IconoUbicacion({ tipo, className = 'size-4' }: { tipo: TipoUbicacion | null | undefined; className?: string }) {
-  if (tipo === 'agencia') return <IconoTrebol className={className} fondo="transparent" hojas="currentColor" />;
+  if (tipo === 'agencia') return <IconoGrupo className={className} fondo="transparent" hojas="currentColor" />;
   if (tipo === 'taller') return <Wrench className={className} />;
   if (tipo === 'bodega') return <Warehouse className={className} />;
   if (tipo === 'otro') return <MapPin className={className} />;

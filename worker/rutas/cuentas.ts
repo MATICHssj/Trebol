@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { TODOS_LOS_PERMISOS } from '../../shared/permisos';
 import { crearSesion, hashPassword, leerPermisos, requiereSesion, validarPassword, verificarPassword } from '../auth';
+import { avisar, personalDe } from '../avisos';
 import type { App } from '../tipos';
 import { ahora, error, nuevoId, texto } from '../util';
 
@@ -62,6 +63,16 @@ cuentas.post('/auth/registro', async (c) => {
     // La agencia que eligió al registrarse: su gerente es quien aprueba la cuenta.
     ...(agency ? [c.env.DB.prepare('INSERT INTO user_agencies (user_id, agency_id) VALUES (?, ?)').bind(id, agency)] : []),
   ]);
+
+  if (!primera) {
+    // A su gerente; si la agencia no tiene, o no eligió, a Dirección
+    let quienes = await personalDe(c.env.DB, agency, 'usuarios.agencia');
+    if (!quienes.length) {
+      const { results } = await c.env.DB.prepare("SELECT id FROM users WHERE status = 'activo' AND role IN ('director', 'gerente_general')").all<{ id: string }>();
+      quienes = results.map((r) => r.id);
+    }
+    await avisar(c, quienes, { kind: 'cuentas', title: `${name} pide que aprueben su cuenta`, body: 'Revisa que trabaje contigo antes de aprobarla.', link: '/personal' });
+  }
 
   return c.json({ status: primera ? 'activo' : 'pendiente' }, 201);
 });

@@ -4,20 +4,25 @@ import { colorHex } from '../util';
 
 export type Carroceria = 'suv' | 'sedan' | 'pickup' | 'hatchback';
 
-export const CARROCERIAS: { valor: Carroceria; nombre: string; plural: string }[] = [
-  { valor: 'suv', nombre: 'SUV', plural: 'SUVs' },
-  { valor: 'sedan', nombre: 'Sedán', plural: 'Sedanes' },
-  { valor: 'pickup', nombre: 'Pickup', plural: 'Pickups' },
-  { valor: 'hatchback', nombre: 'Hatchback', plural: 'Hatchbacks' },
+export const CARROCERIAS: { valor: Carroceria; nombre: string }[] = [
+  { valor: 'suv', nombre: 'SUV' },
+  { valor: 'sedan', nombre: 'Sedán' },
+  { valor: 'pickup', nombre: 'Pickup' },
+  { valor: 'hatchback', nombre: 'Hatchback' },
 ];
 
-// Modelos conocidos (Chevrolet y los que más llegan a cuenta). Lo que no esté aquí se trata como sedán.
+// Modelos conocidos. Lo que no esté aquí se trata como sedán.
 const MODELOS: Record<string, Carroceria> = {
   tracker: 'suv', groove: 'suv', captiva: 'suv', equinox: 'suv', blazer: 'suv', tahoe: 'suv', suburban: 'suv', trax: 'suv', traverse: 'suv',
   trailblazer: 'suv', 'cr-v': 'suv', 'hr-v': 'suv', rav4: 'suv', tiguan: 'suv', taos: 'suv', 'x-trail': 'suv', kicks: 'suv', tucson: 'suv',
   sportage: 'suv', seltos: 'suv', 'cx-5': 'suv', 'cx-30': 'suv', 'cx-3': 'suv',
   silverado: 'pickup', 's10': 'pickup', 's10 max': 'pickup', montana: 'pickup', colorado: 'pickup', cheyenne: 'pickup', tornado: 'pickup',
   hilux: 'pickup', frontier: 'pickup', np300: 'pickup', ranger: 'pickup', 'l200': 'pickup',
+  'corolla cross': 'suv', raize: 'suv', 'br-v': 'suv', 'zr-v': 'suv', pilot: 'suv', highlander: 'suv', sequoia: 'suv', 'bz4x': 'suv',
+  creta: 'suv', 'santa fe': 'suv', kona: 'suv', venue: 'suv', palisade: 'suv', sonet: 'suv', sorento: 'suv', telluride: 'suv',
+  avanza: 'suv', sienna: 'suv', odyssey: 'suv', carnival: 'suv', tiggo: 'suv', song: 'suv', yuan: 'suv', tang: 'suv',
+  tacoma: 'pickup', tundra: 'pickup', shark: 'pickup', 'yaris sedán': 'sedan', 'yaris sedan': 'sedan',
+  'grand i10': 'hatchback', fit: 'hatchback', soul: 'hatchback', dolphin: 'hatchback',
   beat: 'hatchback', spark: 'hatchback', march: 'hatchback', polo: 'hatchback', 'gol': 'hatchback', yaris: 'hatchback', swift: 'hatchback',
 };
 
@@ -203,25 +208,6 @@ export function AutoIlustrado({
       </g>
       <Rueda x={r1} r={f.radio} rin={`rin${id}`} />
       <Rueda x={r2} r={f.radio} rin={`rin${id}`} />
-    </svg>
-  );
-}
-
-/** Silueta pequeña de una carrocería (para los botones de «Explora por tipo»). */
-export function SiluetaCarroceria({ tipo, className = '' }: { tipo: Carroceria; className?: string }) {
-  const f = FORMAS[tipo];
-  return (
-    <svg viewBox="10 24 380 140" className={className} aria-hidden>
-      <path d={f.cuerpo} fill="currentColor" />
-      {f.vidrios.map((v) => (
-        <path key={v} d={v} fill="#ffffff" opacity=".35" />
-      ))}
-      {f.ruedas.map((x) => (
-        <g key={x}>
-          <circle cx={x} cy={128} r={f.radio} fill="currentColor" />
-          <circle cx={x} cy={128} r={f.radio * 0.55} fill="#ffffff" opacity=".5" />
-        </g>
-      ))}
     </svg>
   );
 }

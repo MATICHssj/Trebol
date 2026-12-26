@@ -4,13 +4,14 @@ import { Link } from 'react-router';
 import { HORAS_DEMORA, motivoNoConfirmar } from '../../shared/reglas';
 import type { Carro, Condicion, Conteo, Evento } from '../../shared/tipos';
 import { api } from '../api';
-import { HojasTrebol } from '../componentes/Marca';
+import { Emblema } from '../componentes/Marca';
 import { FotoCarro, InsigniaCondicion, InsigniaEstado, Cargando, MensajeError, Vacio } from '../componentes/ui';
 import { useAgencias } from '../datos';
 import { useApartado } from '../espacio';
 import { useSesion } from '../sesion';
 import { diasDesde, esMia, hace, horasDesde, precio, tituloCarro, useDatos } from '../util';
 import { TarjetaCarro } from './Buscar';
+import { DeGuardiaHoy } from './Guardias';
 import { Resumen } from './Resumen';
 import { BotonesLlegar } from './Ubicaciones';
 
@@ -57,11 +58,11 @@ function Selector() {
             >
               {a.id === 'general' ? (
                 <svg viewBox="-40 -40 80 80" className="size-4" aria-hidden>
-                  <HojasTrebol />
+                  <Emblema />
                 </svg>
               ) : null}
               {a.name}
-              {mia(a.id) && <span className={`text-[10px] font-bold uppercase ${activa ? 'text-trebol-300' : 'text-trebol-600'}`}>· mía</span>}
+              {mia(a.id) && <span className={`text-[10px] font-bold uppercase ${activa ? 'text-exito-300' : 'text-exito-600'}`}>· mía</span>}
             </button>
           );
         })}
@@ -158,7 +159,7 @@ function ApartadoAgencia({ id, tipo }: { id: string; tipo: '' | Condicion }) {
 
   const cifras = [
     { n: k.aqui, t: `En piso`, c: 'text-white', a: `/buscar?agencia=${a.id}${qt}` },
-    { n: k.disponibles, t: 'Disponibles', c: 'text-trebol-300', a: `/buscar?agencia=${a.id}&estado=disponible${qt}` },
+    { n: k.disponibles, t: 'Disponibles', c: 'text-exito-300', a: `/buscar?agencia=${a.id}&estado=disponible${qt}` },
     { n: k.apartados, t: 'Apartados', c: 'text-amber-300', a: `/buscar?agencia=${a.id}&estado=apartado${qt}` },
     { n: k.fuera, t: 'Nuestros fuera', c: 'text-orange-300', a: `/buscar?de=${a.id}&ubicacion=fuera&estado=todos${qt}` },
     { n: k.llegando, t: 'Llegando', c: 'text-violet-300', a: `#llegando` },
@@ -173,7 +174,7 @@ function ApartadoAgencia({ id, tipo }: { id: string; tipo: '' | Condicion }) {
       {/* Encabezado de la agencia */}
       <section className="relative overflow-hidden rounded-3xl bg-marca-800 p-5 text-white">
         <svg viewBox="-50 -50 100 100" className="pointer-events-none absolute -top-10 -right-10 size-52 opacity-10" aria-hidden>
-          <HojasTrebol color="#fff" />
+          <Emblema color="#fff" />
         </svg>
         <div className="relative">
           <p className="text-xs font-semibold tracking-wide text-white/70 uppercase">{a.kind === 'bodega' ? 'Bodega' : 'Agencia'}</p>
@@ -206,6 +207,7 @@ function ApartadoAgencia({ id, tipo }: { id: string; tipo: '' | Condicion }) {
         </div>
       </section>
 
+      <DeGuardiaHoy agencia={a.id} nombre={a.name} enlace />
       {/* Conteo de patio y registro de la agencia */}
       <div className="grid gap-2 sm:grid-cols-2">
         <Link

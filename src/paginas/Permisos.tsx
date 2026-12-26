@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Check, Handshake, Layers, MapPinned, Minus, ShieldCheck, Trash2, Truck, Users } from 'lucide-react';
+import { ArrowRightLeft, Check, Handshake, Layers, MapPinned, Minus, ShieldCheck, Trash2, Truck, Users, Contact, Gauge, MoonStar, Wallet } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { PERMISOS, type Permiso } from '../../shared/permisos';
@@ -69,6 +69,26 @@ const REGLAS: { icono: ReactNode; titulo: string; texto: string }[] = [
     titulo: 'Agencias y lugares',
     texto: 'Una agencia no se desactiva mientras tenga carros, carros en camino hacia ahí, carros suyos en otro lado o personal asignado. Solo se elimina si nunca se usó; si no, se desactiva y su historial se conserva.',
   },
+  {
+    icono: <Wallet className="size-5" />,
+    titulo: 'Los costos y la ganancia no los ve todo el personal',
+    texto: 'Cuánto costó un auto, sus gastos y cuánto se gana solo lo ven gerentes y Dirección. A un asesor o a patio la app ni siquiera se los manda.',
+  },
+  {
+    icono: <Contact className="size-5" />,
+    titulo: 'Los datos de los clientes se cuidan',
+    texto: 'Citas, cotizaciones y teléfonos de clientes los ven quienes venden y los gerentes. Nunca salen en la página del QR.',
+  },
+  {
+    icono: <Gauge className="size-5" />,
+    titulo: 'Pruebas de manejo con licencia',
+    texto: 'Para salir a prueba hay que confirmar que se revisó la licencia. Mientras el auto anda afuera no se puede mover, vender ni quitar, y si tarda más de una hora se avisa.',
+  },
+  {
+    icono: <MoonStar className="size-5" />,
+    titulo: 'Las guardias las pone el gerente',
+    texto: 'Si alguien no puede, le pide a un compañero de su agencia que la cubra; la guardia sigue siendo suya hasta que el otro acepte. Nadie puede tener dos el mismo día.',
+  },
 ];
 
 interface PersonaLista {
@@ -135,7 +155,7 @@ export function Permisos() {
                   {ROLES.map((r) => (
                     <td key={r.clave} className={`px-2 text-center ${r.clave === mio ? 'bg-marca-50' : ''}`}>
                       {r.permisos.includes(p.clave) ? (
-                        <Check className="mx-auto size-5 text-trebol-600" aria-label="Sí" />
+                        <Check className="mx-auto size-5 text-exito-600" aria-label="Sí" />
                       ) : (
                         <Minus className="mx-auto size-4 text-slate-300" aria-label="No" />
                       )}
@@ -202,7 +222,7 @@ export function Permisos() {
                     </span>
                     <span className="mt-1 flex flex-wrap gap-1 text-xs">
                       {mas.map((x) => (
-                        <span key={x} className="rounded-full bg-trebol-100 px-2 py-0.5 font-semibold text-trebol-800">
+                        <span key={x} className="rounded-full bg-exito-100 px-2 py-0.5 font-semibold text-exito-800">
                           + {nombre(x)}
                         </span>
                       ))}
@@ -217,7 +237,7 @@ export function Permisos() {
               ))}
             </ul>
           ) : (
-            <p className="rounded-2xl bg-trebol-50 p-3 text-sm text-trebol-800 ring-1 ring-trebol-200">Todos tienen exactamente los permisos de su puesto.</p>
+            <p className="rounded-2xl bg-exito-50 p-3 text-sm text-exito-800 ring-1 ring-exito-200">Todos tienen exactamente los permisos de su puesto.</p>
           )}
         </section>
       )}

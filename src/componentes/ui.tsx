@@ -90,7 +90,7 @@ export function Modal({ titulo, abierto, cerrar, children }: { titulo: string; a
 }
 
 const ESTILO_ESTADO: Record<EstadoCarro, string> = {
-  disponible: 'bg-trebol-50 text-trebol-700 ring-trebol-200',
+  disponible: 'bg-exito-50 text-exito-700 ring-exito-200',
   apartado: 'bg-amber-50 text-amber-800 ring-amber-200',
   vendido: 'bg-slate-100 text-slate-600 ring-slate-200',
   taller: 'bg-orange-50 text-orange-800 ring-orange-200',

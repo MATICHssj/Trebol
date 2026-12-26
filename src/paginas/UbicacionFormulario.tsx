@@ -23,7 +23,7 @@ export function UbicacionFormulario() {
   const navegar = useNavigate();
   const { puede } = useSesion();
   const todas = useAgencias(false);
-  const [f, setF] = useState({ name: '', kind: 'agencia' as TipoUbicacion, address: '', phone: '', notes: '', maps_url: '', active: 1 });
+  const [f, setF] = useState({ name: '', kind: 'agencia' as TipoUbicacion, brand: '', address: '', phone: '', notes: '', maps_url: '', active: 1 });
   const [punto, setPunto] = useState<Punto | null>(null);
   const [cargando, setCargando] = useState(editando);
   const [enlace, setEnlace] = useState('');
@@ -41,7 +41,7 @@ export function UbicacionFormulario() {
       .then((lista) => {
         const a = lista.find((x) => x.id === id);
         if (!a) throw new Error('No existe ese lugar');
-        setF({ name: a.name, kind: a.kind, address: a.address ?? '', phone: a.phone ?? '', notes: a.notes ?? '', maps_url: a.maps_url ?? '', active: a.active });
+        setF({ name: a.name, kind: a.kind, brand: a.brand ?? '', address: a.address ?? '', phone: a.phone ?? '', notes: a.notes ?? '', maps_url: a.maps_url ?? '', active: a.active });
         if (a.lat !== null && a.lng !== null) setPunto({ lat: a.lat, lng: a.lng });
       })
       .catch((e) => setError(e.message))
@@ -123,7 +123,7 @@ export function UbicacionFormulario() {
     setError(null);
     try {
       const { active: _activo, ...datos } = f;
-      const cuerpo = { ...datos, lat: punto?.lat ?? null, lng: punto?.lng ?? null };
+      const cuerpo = { ...datos, brand: datos.brand.trim() || null, lat: punto?.lat ?? null, lng: punto?.lng ?? null };
       if (editando) await api(`/agencias/${id}`, { method: 'PUT', body: cuerpo });
       else await api('/agencias', { body: cuerpo });
       await refrescarAgencias();
@@ -168,6 +168,16 @@ export function UbicacionFormulario() {
             placeholder={f.kind === 'taller' ? 'Ej. Taller de hojalatería' : 'Ej. Agencia Universidad'}
           />
         </Campo>
+        {f.kind === 'agencia' && (
+          <Campo etiqueta="Marca que vende" ayuda="Si la agencia vende una sola marca de nuevos (Toyota, Honda…), los autos nuevos de otra marca no se le pueden traspasar. Déjalo vacío si vende de todas, como un lote de seminuevos.">
+            <input className="entrada" list="marcas-agencia" value={f.brand} onChange={(e) => setF({ ...f, brand: e.target.value })} placeholder="Ej. Toyota" />
+            <datalist id="marcas-agencia">
+              {['Toyota', 'Honda', 'Hyundai', 'Kia', 'BYD', 'Chirey', 'Mazda', 'Nissan', 'Chevrolet', 'Volkswagen', 'Seminuevos'].map((m) => (
+                <option key={m} value={m} />
+              ))}
+            </datalist>
+          </Campo>
+        )}
       </section>
 
       <section className="tarjeta space-y-4 p-4 sm:p-5">
@@ -235,7 +245,7 @@ export function UbicacionFormulario() {
           </ul>
         )}
         {aviso && (
-          <p className={`rounded-xl p-3 text-sm ${aviso.tipo === 'ok' ? 'bg-trebol-50 text-trebol-800' : 'bg-amber-50 text-amber-900'}`} role="status">
+          <p className={`rounded-xl p-3 text-sm ${aviso.tipo === 'ok' ? 'bg-exito-50 text-exito-800' : 'bg-amber-50 text-amber-900'}`} role="status">
             {aviso.texto}
           </p>
         )}

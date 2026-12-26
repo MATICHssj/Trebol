@@ -1,6 +1,7 @@
 import jsQR from 'jsqr';
 import { Camera, CameraOff, Flashlight, ImageUp } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { GRUPO } from '../grupo';
 
 /** Extrae el id del carro de un QR de Trébol (…/c/ID o …/carros/ID). */
 export function idDesdeQR(texto: string): string | null {
@@ -95,7 +96,7 @@ export function LectorQR({ alLeer, continuo = false, className = 'aspect-square'
               if (!continuo) return;
             }
           } else {
-            setAviso('Ese código QR no es de un carro de Trébol.');
+            setAviso(`Ese código QR no es de un carro de ${GRUPO.corto}.`);
           }
         }
       }
@@ -125,7 +126,7 @@ export function LectorQR({ alLeer, continuo = false, className = 'aspect-square'
       const datos = await leerQRdeFoto(archivo);
       const id = datos ? idDesdeQR(datos) : null;
       if (id) fnLeer.current(id);
-      else setAviso(datos ? 'Ese código QR no es de un carro de Trébol.' : 'No se encontró un código QR en la foto. Intenta con una foto más cercana y nítida.');
+      else setAviso(datos ? `Ese código QR no es de un carro de ${GRUPO.corto}.` : 'No se encontró un código QR en la foto. Intenta con una foto más cercana y nítida.');
     } catch {
       setAviso('No se pudo leer la foto.');
     }

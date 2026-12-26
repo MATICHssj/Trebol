@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { Logo } from '../componentes/Marca';
 import { Encabezado } from '../componentes/ui';
 import { comoApp, DEMO, VERSION, WEB } from '../modo';
+import { CLAVE, GRUPO } from '../grupo';
 
 interface EventoInstalar extends Event {
   prompt: () => Promise<void>;
@@ -86,7 +87,7 @@ function Ventajas() {
       ].map(([icono, t, d]) => (
         <li key={t as string} className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
           <b className="flex items-center gap-1.5 text-slate-900">
-            <span className="text-trebol-600">{icono}</span> {t}
+            <span className="text-exito-600">{icono}</span> {t}
           </b>
           <span className="text-slate-600">{d}</span>
         </li>
@@ -109,7 +110,7 @@ function OtroTelefono() {
         <h2 className="font-semibold text-slate-900">¿La quieres en otro teléfono?</h2>
         <p className="text-sm text-slate-600">Escanea este código con la cámara del otro teléfono, o mándale el enlace.</p>
         <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
-          <a className="btn-secundario px-3" href={`https://wa.me/?text=${encodeURIComponent(`Instala la app de Trébol: ${enlaceInstalar()}`)}`} target="_blank" rel="noopener noreferrer">
+          <a className="btn-secundario px-3" href={`https://wa.me/?text=${encodeURIComponent(`Instala la app de ${GRUPO.corto}: ${enlaceInstalar()}`)}`} target="_blank" rel="noopener noreferrer">
             Mandar por WhatsApp
           </a>
           <button
@@ -138,7 +139,7 @@ function GuiaInstalar() {
   if (comoApp()) {
     return (
       <div className="space-y-4">
-        <div className="flex items-start gap-3 rounded-2xl border border-trebol-200 bg-trebol-50 p-4 text-sm text-trebol-900">
+        <div className="flex items-start gap-3 rounded-2xl border border-exito-200 bg-exito-50 p-4 text-sm text-exito-900">
           <CircleCheck className="mt-0.5 size-5 shrink-0" />
           <span>
             <b className="block">Ya estás usando la app instalada.</b>
@@ -153,7 +154,7 @@ function GuiaInstalar() {
 
   const botonInstalar = evento && (
     <button onClick={async () => setRechazada(!(await instalar()))} className="btn-primario w-full py-4 text-base shadow-lg shadow-marca-900/20">
-      <Download className="size-5" /> Instalar Trébol {equipo === 'compu' ? 'en esta computadora' : 'en este teléfono'}
+      <Download className="size-5" /> Instalar {GRUPO.corto} {equipo === 'compu' ? 'en esta computadora' : 'en este teléfono'}
     </button>
   );
 
@@ -187,11 +188,11 @@ function GuiaInstalar() {
       )}
 
       {lista && (
-        <div className="flex items-start gap-3 rounded-2xl border border-trebol-200 bg-trebol-50 p-4 text-sm text-trebol-900">
+        <div className="flex items-start gap-3 rounded-2xl border border-exito-200 bg-exito-50 p-4 text-sm text-exito-900">
           <CircleCheck className="mt-0.5 size-5 shrink-0" />
           <span>
-            <b className="block">¡Listo! Trébol quedó instalada.</b>
-            Búscala en tu pantalla de inicio (o en tus apps) con el ícono del trébol: se abre sola, sin el navegador. Ya puedes cerrar esta página.
+            <b className="block">¡Listo! {GRUPO.corto} quedó instalada.</b>
+            Búscala en tu pantalla de inicio (o en tus apps) con el ícono de {GRUPO.nombre}: se abre sola, sin el navegador. Ya puedes cerrar esta página.
           </span>
         </div>
       )}
@@ -209,7 +210,7 @@ function GuiaInstalar() {
       {equipo === 'android' && (
         <section className="tarjeta space-y-4 p-5">
           <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-            <Smartphone className="size-5 text-trebol-600" /> Instalar en Android
+            <Smartphone className="size-5 text-exito-600" /> Instalar en Android
           </h2>
           {!lista && botonInstalar}
           {rechazada && <p className="text-sm text-slate-600">No se instaló. Puedes volver a intentarlo o seguir los pasos de abajo.</p>}
@@ -217,7 +218,7 @@ function GuiaInstalar() {
             {evento ? (
               <>
                 <Paso n={1}>
-                  Toca <b>Instalar Trébol</b> (el botón de arriba).
+                  Toca <b>Instalar {GRUPO.corto}</b> (el botón de arriba).
                 </Paso>
                 <Paso n={2}>
                   Confirma con <Boton>Instalar</Boton>.
@@ -252,7 +253,7 @@ function GuiaInstalar() {
       {equipo === 'iphone' && (
         <section className="tarjeta space-y-4 p-5">
           <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-            <Smartphone className="size-5 text-trebol-600" /> Instalar en iPhone o iPad
+            <Smartphone className="size-5 text-exito-600" /> Instalar en iPhone o iPad
           </h2>
           {esIOS && !safariIOS && (
             <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
@@ -288,7 +289,7 @@ function GuiaInstalar() {
       {equipo === 'compu' && (
         <section className="tarjeta space-y-4 p-5">
           <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-            <Monitor className="size-5 text-trebol-600" /> Instalar en la computadora
+            <Monitor className="size-5 text-exito-600" /> Instalar en la computadora
           </h2>
           {!lista && botonInstalar}
           <ol className="space-y-3">
@@ -300,7 +301,7 @@ function GuiaInstalar() {
               <Boton>
                 <Download className="size-3.5" />
               </Boton>{' '}
-              a la derecha de la barra de direcciones (o en el menú, «Instalar Trébol»).
+              a la derecha de la barra de direcciones (o en el menú, «Instalar {GRUPO.corto}»).
             </Paso>
             <Paso n={3}>Se abre en su propia ventana y queda en el menú Inicio, el escritorio o el Dock.</Paso>
           </ol>
@@ -320,7 +321,7 @@ export function Version({ className = '' }: { className?: string }) {
   if (!WEB) return null;
   return (
     <p className={`text-center text-xs text-slate-500 ${className}`}>
-      Trébol <b>beta {VERSION.numero}</b>
+      {GRUPO.corto} <b>beta {VERSION.numero}</b>
       {VERSION.fecha && ` · actualizada el ${FECHA.format(new Date(VERSION.fecha))}`}
       {VERSION.commit && ` · ${VERSION.commit}`}
       <span className="block">Se actualiza sola: cuando haya una versión nueva te aparecerá un aviso.</span>
@@ -359,7 +360,7 @@ export function PantallaInstalar() {
           <ArrowLeft className="size-4" /> Entrar a la app
         </Link>
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Instala Trébol</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Instala {GRUPO.corto}</h1>
           <p className="text-slate-600">Elige dónde la vas a usar y sigue los pasos. Queda como una app propia, con su ícono.</p>
         </div>
         <GuiaInstalar />
@@ -368,7 +369,7 @@ export function PantallaInstalar() {
   );
 }
 
-const CLAVE_OCULTO = 'trebol.instalar.oculto';
+const CLAVE_OCULTO = `${CLAVE}.instalar.oculto`;
 
 /** Aviso arriba de la pantalla en el celular mientras la app no esté instalada. */
 export function BannerInstalar() {
@@ -382,10 +383,10 @@ export function BannerInstalar() {
   const { instaladaAhora: lista } = useInstalacion();
   if (!WEB || oculto || comoApp() || lista || (!esAndroid && !esIOS)) return null;
   return (
-    <div className="no-imprimir flex items-center gap-3 bg-trebol-600 px-4 py-2 text-sm text-white">
+    <div className="no-imprimir flex items-center gap-3 bg-exito-600 px-4 py-2 text-sm text-white">
       <Download className="size-4 shrink-0" />
       <Link to="/instalar" className="flex-1 font-semibold underline-offset-2 hover:underline">
-        Instala Trébol en tu teléfono: se abre como app propia, sin el navegador.
+        Instala {GRUPO.corto} en tu teléfono: se abre como app propia, sin el navegador.
       </Link>
       <button
         className="grid size-7 shrink-0 place-items-center rounded-full hover:bg-white/15"

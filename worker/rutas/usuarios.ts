@@ -66,7 +66,8 @@ async function cargarPersona(db: D1Database, id: string): Promise<Persona> {
 // Directorio de personas activas (para elegir quién se lleva un carro).
 usuarios.get('/directorio', async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT u.id, u.name, u.role, u.area, a.name AS agency_name
+    `SELECT u.id, u.name, u.role, u.area, a.name AS agency_name, u.agency_id,
+            (SELECT GROUP_CONCAT(agency_id) FROM user_agencies ua WHERE ua.user_id = u.id) AS agencias
        FROM users u LEFT JOIN agencies a ON a.id = u.agency_id
       WHERE u.status = 'activo' ORDER BY u.name`,
   ).all();

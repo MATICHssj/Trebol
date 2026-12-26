@@ -15,6 +15,7 @@ const FILTROS_ESTADO = [
   { valor: 'apartado', nombre: 'Apartados' },
   { valor: 'taller', nombre: 'En taller' },
   { valor: 'vendido', nombre: 'Vendidos' },
+  { valor: 'por_entregar', nombre: 'Por entregar' },
   { valor: 'todos', nombre: 'Todos' },
 ];
 
@@ -25,7 +26,7 @@ export function PrecioCarro({ carro, grande }: { carro: Pick<Carro, 'price' | 's
   return (
     <span className="flex shrink-0 flex-col items-end leading-tight">
       {oferta && <span className="text-xs text-slate-400 line-through">{precio(carro.price)}</span>}
-      <span className={`font-bold tabular-nums ${oferta ? 'text-trebol-700' : 'text-slate-900'} ${grande ? 'text-lg' : 'text-sm'}`}>
+      <span className={`font-bold tabular-nums ${oferta ? 'text-exito-700' : 'text-slate-900'} ${grande ? 'text-lg' : 'text-sm'}`}>
         {precio(oferta ? carro.sale_price : carro.price)}
       </span>
     </span>

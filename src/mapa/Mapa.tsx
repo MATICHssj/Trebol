@@ -4,20 +4,16 @@ import { useEffect, useRef } from 'react';
 import type { Punto, TipoUbicacion } from '../../shared/mapas';
 import type { Agencia } from '../../shared/tipos';
 import { DEMO } from '../modo';
-import base from './base.json';
+import base from '#mapa-base';
+import { CLIENTE } from '../grupo';
+import { emblemaSvg } from '../componentes/Marca';
 
-const CENTRO: L.LatLngTuple = [19.4, -99.03];
+const CENTRO: L.LatLngTuple = CLIENTE.mapa.centro;
 
 // Íconos en texto SVG para los pines (Leaflet los pinta como HTML).
-const CORAZON = 'M0 0 C -14 -11 -22 -21 -15 -30 C -9 -37 -2 -34 0 -28 C 2 -34 9 -37 15 -30 C 22 -21 14 -11 0 0 Z';
-const svgTrebol = (color: string) =>
-  `<svg viewBox="-40 -40 80 80" aria-hidden="true"><g fill="${color}">${[45, 135, 225, 315]
-    .map((a) => `<path d="${CORAZON}" transform="rotate(${a}) translate(0 -3)"/>`)
-    .join('')}</g></svg>`;
 const svgLinea = (d: string) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const ICONOS: Record<TipoUbicacion, string> = {
-  agencia: svgTrebol('#ffffff'),
+const ICONOS: Record<Exclude<TipoUbicacion, 'agencia'>, string> = {
   taller: svgLinea('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>'),
   bodega: svgLinea('<path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35Z"/><path d="M6 18h12"/><path d="M6 14h12"/><rect width="12" height="12" x="6" y="10"/>'),
   otro: svgLinea('<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>'),
@@ -25,15 +21,25 @@ const ICONOS: Record<TipoUbicacion, string> = {
 
 const escapar = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/** Siglas de la marca que vende una agencia (T de Toyota, Hy de Hyundai…), para distinguir los pines. */
+function siglasMarca(marca: string | null): string | null {
+  const m = marca?.trim();
+  if (!m) return null;
+  if (/^seminuevo/i.test(m)) return 'S';
+  if (m.length <= 3) return m.toUpperCase();
+  return /^hyundai$/i.test(m) ? 'Hy' : m[0].toUpperCase();
+}
+
 function iconoPin(a: Agencia, seleccionado: boolean, conteos: boolean) {
   const n = a.carros ?? 0;
   const llegando = a.llegando ?? 0;
+  const siglas = a.kind === 'agencia' ? siglasMarca(a.brand) : null;
   return L.divIcon({
     className: '',
     iconSize: [40, 48],
     iconAnchor: [20, 46],
     html: `<div class="pin pin-${a.kind}${seleccionado ? ' pin-sel' : ''}">
-      <div class="pin-cabeza">${ICONOS[a.kind]}</div>
+      <div class="pin-cabeza">${siglas ? `<b class="pin-siglas">${escapar(siglas)}</b>` : a.kind === 'agencia' ? emblemaSvg('#ffffff') : ICONOS[a.kind]}</div>
       ${conteos && n ? `<b class="pin-n">${n}</b>` : ''}
       ${conteos && llegando ? `<i class="pin-llegando">+${llegando}</i>` : ''}
       <span class="pin-nombre">${escapar(a.name)}</span>
@@ -52,8 +58,7 @@ const iconoNuevo = L.divIcon({
 function dibujarBase(mapa: L.Map) {
   const capa = L.layerGroup().addTo(mapa);
   const etiquetas = L.layerGroup();
-  type Municipio = { n: string; e: string; c: [number, number]; p: [number, number][][] };
-  for (const m of (base as unknown as { municipios: Municipio[] }).municipios) {
+  for (const m of base.municipios) {
     L.polygon(
       m.p.map((anillo) => anillo.map(([lng, lat]) => [lat, lng] as L.LatLngTuple)),
       { color: '#b9c8de', weight: 1, fillColor: m.e === 'cdmx' ? '#ffffff' : '#f6f8fc', fillOpacity: 1, interactive: false },

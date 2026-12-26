@@ -1,7 +1,8 @@
-import { BadgePercent, ChevronRight, ShieldCheck, ClipboardList, Download, FileSpreadsheet, History, House, LayoutDashboard, ListChecks, QrCode, Store, LoaderCircle, LogOut, Map as IconoMapa, Plus, ScanLine, User, Users } from 'lucide-react';
+import { Bell, ChevronRight, Download, FileSpreadsheet, LoaderCircle, LogOut, User } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Encabezado, MensajeError } from '../componentes/ui';
+import { GRUPOS, seccionesDe } from '../secciones';
 import { useSesion } from '../sesion';
 import { Version } from './Instalar';
 
@@ -48,77 +49,39 @@ export function Mas() {
   return (
     <div className="space-y-4">
       <Encabezado titulo={yo?.name ?? 'Más'} subtitulo={yo?.agency_name ?? 'Sin agencia asignada'} />
-      {(puede('usuarios.gestionar') || puede('usuarios.agencia') || puede('agencias.gestionar')) && (
-        <div className="tarjeta overflow-hidden">
-          <Fila a="/panel" icono={<ShieldCheck className="size-[18px]" />} extra={pendientes > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{pendientes}</span>}>
-            Panel de administración
-          </Fila>
-        </div>
-      )}
-      <div className="tarjeta divide-y divide-slate-100 overflow-hidden">
-        <Fila a="/agencia/mia" icono={<House className="size-[18px]" />}>
-          Mi agencia
-        </Fila>
-        {puede('carros.mover') && (
-          <Fila a="/conteo/mia" icono={<ListChecks className="size-[18px]" />}>
-            Conteo de patio
-          </Fila>
-        )}
-        <Fila a="/actividad" icono={<History className="size-[18px]" />}>
-          Registro de actividad
-        </Fila>
-        {puede('carros.agregar') && (
-          <Fila a="/carros/nuevo" icono={<Plus className="size-[18px]" />}>
-            Agregar carro
-          </Fila>
-        )}
-        {puede('exportar') && (
-          <Fila onClick={exportar} icono={exportando ? <LoaderCircle className="size-[18px] animate-spin" /> : <FileSpreadsheet className="size-[18px]" />}>
-            Exportar inventario a Excel
-          </Fila>
-        )}
-        {(puede('usuarios.gestionar') || puede('usuarios.agencia')) && (
-          <Fila
-            a="/personal"
-            icono={<Users className="size-[18px]" />}
-            extra={pendientes > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{pendientes}</span>}
-          >
-            Personal
-          </Fila>
-        )}
-        {(puede('usuarios.gestionar') || puede('usuarios.agencia') || puede('carros.eliminar')) && (
-          <Fila a="/altas-bajas" icono={<ClipboardList className="size-[18px]" />}>
-            Altas y bajas
-          </Fila>
-        )}
-        <Fila a="/catalogo" icono={<Store className="size-[18px]" />}>
-          Catálogo para clientes
-        </Fila>
-        {puede('catalogo.gestionar') && (
-          <Fila a="/promociones" icono={<BadgePercent className="size-[18px]" />}>
-            Promociones
-          </Fila>
-        )}
-        <Fila a="/permisos" icono={<ShieldCheck className="size-[18px]" />}>
-          ¿Quién puede hacer qué?
-        </Fila>
-        <Fila a="/cartel-catalogo" icono={<QrCode className="size-[18px]" />}>
-          Cartel con QR del catálogo
-        </Fila>
-        <Fila a="/resumen" icono={<LayoutDashboard className="size-[18px]" />}>
-          Resumen general
-        </Fila>
-        <Fila a="/ubicaciones" icono={<IconoMapa className="size-[18px]" />}>
-          Agencias y talleres
-        </Fila>
-        <Fila a="/escanear" icono={<ScanLine className="size-[18px]" />}>
-          Escanear código QR
-        </Fila>
-      </div>
+      {GRUPOS.filter((g) => g.clave !== 'cuenta').map((g) => {
+        const lista = seccionesDe(yo).filter((x) => x.grupo === g.clave);
+        if (!lista.length) return null;
+        return (
+          <section key={g.clave}>
+            <h2 className="mb-1.5 px-1 text-sm font-semibold text-slate-600">{g.nombre}</h2>
+            <div className="tarjeta divide-y divide-slate-100 overflow-hidden">
+              {lista.map((x) => (
+                <Fila
+                  key={x.a}
+                  a={x.a}
+                  icono={<x.icono className="size-[18px]" />}
+                  extra={x.a === '/personal' && pendientes > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{pendientes}</span>}
+                >
+                  {x.nombre}
+                </Fila>
+              ))}
+              {g.clave === 'control' && puede('exportar') && (
+                <Fila onClick={exportar} icono={exportando ? <LoaderCircle className="size-[18px] animate-spin" /> : <FileSpreadsheet className="size-[18px]" />}>
+                  Exportar inventario a Excel
+                </Fila>
+              )}
+            </div>
+          </section>
+        );
+      })}
       {error && <MensajeError texto={error} />}
       <div className="tarjeta divide-y divide-slate-100 overflow-hidden">
         <Fila a={yo ? `/personas/${yo.id}` : '/cuenta'} icono={<User className="size-[18px]" />}>
           Mi ficha y lo que he hecho
+        </Fila>
+        <Fila a="/avisos" icono={<Bell className="size-[18px]" />}>
+          Avisos
         </Fila>
         <Fila a="/cuenta" icono={<User className="size-[18px]" />}>
           Mi cuenta y contraseña

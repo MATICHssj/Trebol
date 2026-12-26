@@ -17,3 +17,16 @@ declare interface D1Database {
   batch<T = unknown>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]>;
   exec(query: string): Promise<unknown>;
 }
+// Fotos en R2: la demo no lo usa (las fotos van en la base), solo se declara lo que el servidor llama.
+declare interface R2Bucket {
+  put(key: string, value: ArrayBuffer, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
+  get(key: string): Promise<{ body: ReadableStream } | null>;
+  delete(key: string): Promise<void>;
+}
+declare interface ExecutionContext {
+  waitUntil(p: Promise<unknown>): void;
+}
+declare interface ScheduledController {
+  scheduledTime: number;
+  cron: string;
+}

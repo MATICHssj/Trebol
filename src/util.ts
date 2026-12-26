@@ -28,7 +28,7 @@ export function rangoAntiguedad(dias: number): { clave: string; nombre: string; 
   if (dias > 90) return { clave: 'mas90', nombre: 'Más de 90 días', color: 'bg-red-100 text-red-800' };
   if (dias > 60) return { clave: 'de61a90', nombre: '61 a 90 días', color: 'bg-amber-100 text-amber-800' };
   if (dias > 30) return { clave: 'de31a60', nombre: '31 a 60 días', color: 'bg-sky-100 text-sky-800' };
-  return { clave: 'hasta30', nombre: 'Hasta 30 días', color: 'bg-trebol-100 text-trebol-800' };
+  return { clave: 'hasta30', nombre: 'Hasta 30 días', color: 'bg-exito-100 text-exito-800' };
 }
 
 /** Horas transcurridas desde una fecha. */
@@ -79,7 +79,8 @@ export function colorHex(nombre: string | null): string {
 }
 
 /** Reduce una foto del celular a JPEG de tamaño razonable antes de subirla. */
-export async function reducirImagen(archivo: File, maximo = 1600): Promise<Blob> {
+// 1280 px y ~300 KB por foto bastan para verla bien en el celular y caben unas 1,700 en la base gratis (500 MB)
+export async function reducirImagen(archivo: File, maximo = 1280): Promise<Blob> {
   let fuente: ImageBitmap | HTMLImageElement;
   try {
     fuente = await createImageBitmap(archivo, { imageOrientation: 'from-image' });
@@ -98,10 +99,13 @@ export async function reducirImagen(archivo: File, maximo = 1600): Promise<Blob>
   lienzo.width = w;
   lienzo.height = h;
   lienzo.getContext('2d')!.drawImage(fuente, 0, 0, w, h);
-  for (const calidad of [0.82, 0.7, 0.55, 0.4]) {
+  let mejor: Blob | null = null;
+  for (const calidad of [0.8, 0.7, 0.6, 0.45]) {
     const blob = await new Promise<Blob | null>((ok) => lienzo.toBlob(ok, 'image/jpeg', calidad));
-    if (blob && blob.size < 1_700_000) return blob;
+    if (blob && blob.size < 300_000) return blob;
+    if (blob && blob.size < 1_700_000) mejor = blob;
   }
+  if (mejor) return mejor;
   throw new Error('La foto es demasiado grande');
 }
 
@@ -134,6 +138,13 @@ export function useDatos<T>(cargar: () => Promise<T>, deps: unknown[], refrescoM
     recargar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
+
+  // Al enviarse lo que se guardó sin señal, se vuelve a leer lo que haya en pantalla
+  useEffect(() => {
+    const alSincronizar = () => void recargar(true);
+    window.addEventListener('datos:sincronizados', alSincronizar);
+    return () => window.removeEventListener('datos:sincronizados', alSincronizar);
+  }, [recargar]);
 
   useEffect(() => {
     if (!refrescoMs) return;

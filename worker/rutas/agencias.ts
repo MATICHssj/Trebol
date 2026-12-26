@@ -10,7 +10,7 @@ agencias.use('*', requiereSesion);
 
 agencias.get('/', async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT a.id, a.name, a.kind, a.address, a.phone, a.notes, a.lat, a.lng, a.maps_url, a.active,
+    `SELECT a.id, a.name, a.kind, a.brand, a.address, a.phone, a.notes, a.lat, a.lng, a.maps_url, a.active,
             (SELECT COUNT(*) FROM cars x WHERE x.agency_id = a.id AND x.deleted_at IS NULL AND x.transit_id IS NULL AND x.status != 'vendido') AS carros,
             (SELECT COUNT(*) FROM cars x WHERE x.agency_id = a.id AND x.deleted_at IS NULL AND x.transit_id IS NULL AND x.status = 'disponible') AS disponibles,
             (SELECT COUNT(*) FROM cars x WHERE x.agency_id = a.id AND x.deleted_at IS NULL AND x.transit_id IS NULL AND x.status = 'taller') AS en_taller,
@@ -36,7 +36,9 @@ function camposUbicacion(b: Record<string, unknown>) {
   }
   const maps = texto(b.maps_url, 1000);
   if (maps && !/^https:\/\//i.test(maps)) error(400, 'El enlace del mapa debe empezar con https://');
-  return { name, kind, lat, lng, maps_url: maps, address: texto(b.address, 300), phone: texto(b.phone, 40), notes: texto(b.notes, 1000) };
+  // La marca solo aplica a agencias (los talleres y las bodegas reciben de todas)
+  const brand = kind === 'agencia' ? texto(b.brand, 40) : null;
+  return { name, kind, brand, lat, lng, maps_url: maps, address: texto(b.address, 300), phone: texto(b.phone, 40), notes: texto(b.notes, 1000) };
 }
 
 /** Deja constancia en el registro de lo que se le hizo a un lugar. */
@@ -54,7 +56,7 @@ async function usoDe(db: D1Database, id: string) {
   const u = await db
     .prepare(
       `SELECT
-         (SELECT COUNT(*) FROM cars WHERE agency_id = ?1 AND deleted_at IS NULL AND transit_id IS NULL) AS aqui,
+         (SELECT COUNT(*) FROM cars WHERE agency_id = ?1 AND deleted_at IS NULL AND transit_id IS NULL AND delivered_at IS NULL) AS aqui,
          (SELECT COUNT(*) FROM cars WHERE home_agency_id = ?1 AND deleted_at IS NULL AND status != 'vendido' AND (agency_id IS NOT ?1 OR transit_id IS NOT NULL)) AS suyos_fuera,
          (SELECT COUNT(*) FROM movements WHERE to_agency_id = ?1 AND status = 'transito') AS llegando,
          (SELECT COUNT(*) FROM user_agencies ua JOIN users us ON us.id = ua.user_id WHERE ua.agency_id = ?1 AND us.status IN ('activo', 'pendiente')) AS personas,
@@ -62,7 +64,11 @@ async function usoDe(db: D1Database, id: string) {
          (SELECT COUNT(*) FROM cars WHERE agency_id = ?1 OR home_agency_id = ?1 OR seen_agency_id = ?1) AS carros_historial,
          (SELECT COUNT(*) FROM reports WHERE agency_id = ?1) AS avisos,
          (SELECT COUNT(*) FROM counts WHERE agency_id = ?1) AS conteos,
-         (SELECT COUNT(*) FROM users WHERE agency_id = ?1) AS principal_de`,
+         (SELECT COUNT(*) FROM users WHERE agency_id = ?1) AS principal_de,
+         (SELECT COUNT(*) FROM work_orders WHERE agency_id = ?1) AS ordenes,
+         (SELECT COUNT(*) FROM work_orders WHERE agency_id = ?1 AND status = 'abierta') AS ordenes_abiertas,
+         (SELECT COUNT(*) FROM appointments WHERE agency_id = ?1) + (SELECT COUNT(*) FROM appraisals WHERE agency_id = ?1)
+           + (SELECT COUNT(*) FROM guards WHERE agency_id = ?1) AS agenda`,
     )
     .bind(id)
     .first<Record<string, number>>();
@@ -72,7 +78,8 @@ async function usoDe(db: D1Database, id: string) {
     suyos_fuera: n('suyos_fuera'),
     llegando: n('llegando'),
     personas: n('personas'),
-    historial: n('traslados') + n('carros_historial') + n('avisos') + n('conteos') + n('principal_de') + n('personas') > 0,
+    ordenes_abiertas: n('ordenes_abiertas'),
+    historial: n('traslados') + n('carros_historial') + n('avisos') + n('conteos') + n('principal_de') + n('personas') + n('ordenes') + n('agenda') > 0,
   };
 }
 
@@ -82,6 +89,7 @@ function motivoNoDesactivar(nombre: string, u: Awaited<ReturnType<typeof usoDe>>
   if (u.aqui) falta.push(`${u.aqui} ${u.aqui === 1 ? 'carro está' : 'carros están'} ahí (muévelos a otro lugar)`);
   if (u.llegando) falta.push(`${u.llegando} ${u.llegando === 1 ? 'carro va' : 'carros van'} en camino hacia ahí (confirma o cancela esos traslados)`);
   if (u.suyos_fuera) falta.push(`${u.suyos_fuera} ${u.suyos_fuera === 1 ? 'carro es' : 'carros son'} de ${nombre} aunque estén en otro lado (cámbiales la agencia responsable)`);
+  if (u.ordenes_abiertas) falta.push(`${u.ordenes_abiertas} ${u.ordenes_abiertas === 1 ? 'orden de taller sigue abierta' : 'órdenes de taller siguen abiertas'} (ciérralas en Taller)`);
   if (u.personas) falta.push(`${u.personas} ${u.personas === 1 ? 'persona está asignada' : 'personas están asignadas'} (pásalas a otra agencia en Personal)`);
   return falta.length ? `Antes de quitar ${nombre}: ${falta.join('; ')}.` : null;
 }
@@ -100,9 +108,9 @@ agencias.post('/', async (c) => {
   const id = nuevoId(8);
   await c.env.DB.batch([
     c.env.DB.prepare(
-      `INSERT INTO agencies (id, name, kind, address, phone, notes, lat, lng, maps_url, active, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
-    ).bind(id, f.name, f.kind, f.address, f.phone, f.notes, f.lat, f.lng, f.maps_url, ahora()),
+      `INSERT INTO agencies (id, name, kind, brand, address, phone, notes, lat, lng, maps_url, active, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+    ).bind(id, f.name, f.kind, f.brand, f.address, f.phone, f.notes, f.lat, f.lng, f.maps_url, ahora()),
     eventoLugar(c.env.DB, id, f.name, c.var.user.id, `Dio de alta ${CON_ARTICULO[f.kind]} ${f.name}${f.lat !== null ? ' y lo puso en el mapa' : ' (todavía sin ubicación en el mapa)'}.`),
   ]);
   return c.json({ id }, 201);
@@ -113,9 +121,9 @@ agencias.put('/:id', async (c) => {
   const id = c.req.param('id');
   const db = c.env.DB;
   const antes = await db
-    .prepare('SELECT id, name, kind, address, phone, notes, lat, lng, maps_url, active FROM agencies WHERE id = ?')
+    .prepare('SELECT id, name, kind, brand, address, phone, notes, lat, lng, maps_url, active FROM agencies WHERE id = ?')
     .bind(id)
-    .first<{ name: string; kind: string; address: string | null; phone: string | null; notes: string | null; lat: number | null; lng: number | null; maps_url: string | null; active: number }>();
+    .first<{ name: string; kind: string; brand: string | null; address: string | null; phone: string | null; notes: string | null; lat: number | null; lng: number | null; maps_url: string | null; active: number }>();
   if (!antes) error(404, 'No existe ese lugar');
   const b = await c.req.json<Record<string, unknown>>();
   const f = camposUbicacion(b);
@@ -127,6 +135,7 @@ agencias.put('/:id', async (c) => {
   const cambios: string[] = [];
   if (f.name !== antes.name) cambios.push(`nombre «${antes.name}» → «${f.name}»`);
   if (f.kind !== antes.kind) cambios.push(`tipo ${NOMBRE_TIPO[antes.kind]} → ${NOMBRE_TIPO[f.kind]}`);
+  if ((f.brand ?? null) !== (antes.brand ?? null)) cambios.push(`marca ${antes.brand ?? 'sin marca'} → ${f.brand ?? 'sin marca'}`);
   if ((f.address ?? null) !== antes.address) cambios.push('dirección');
   if ((f.phone ?? null) !== antes.phone) cambios.push('teléfono');
   if ((f.notes ?? null) !== antes.notes) cambios.push('notas');
@@ -137,8 +146,8 @@ agencias.put('/:id', async (c) => {
   if (!mensajes.length) return c.json({ ok: true, sinCambios: true });
   await db.batch([
     db
-      .prepare(`UPDATE agencies SET name = ?, kind = ?, address = ?, phone = ?, notes = ?, lat = ?, lng = ?, maps_url = ?, active = ? WHERE id = ?`)
-      .bind(f.name, f.kind, f.address, f.phone, f.notes, f.lat, f.lng, f.maps_url, activa, id),
+      .prepare(`UPDATE agencies SET name = ?, kind = ?, brand = ?, address = ?, phone = ?, notes = ?, lat = ?, lng = ?, maps_url = ?, active = ? WHERE id = ?`)
+      .bind(f.name, f.kind, f.brand, f.address, f.phone, f.notes, f.lat, f.lng, f.maps_url, activa, id),
     ...mensajes.map((m) => eventoLugar(db, id, f.name, c.var.user.id, m)),
   ]);
   return c.json({ ok: true });
@@ -190,7 +199,7 @@ agencias.post('/leer-enlace', async (c) => {
     for (let i = 0; i < 4 && !punto; i++) {
       let r: Response;
       try {
-        r = await fetch(final, { redirect: 'manual', headers: { 'User-Agent': 'Mozilla/5.0 (TrebolInventario)' } });
+        r = await fetch(final, { redirect: 'manual', headers: { 'User-Agent': 'Mozilla/5.0 (InventarioAgencias)' } });
       } catch {
         error(400, 'No se pudo abrir ese enlace. Copia la dirección completa desde el navegador o marca el punto en el mapa.');
       }
@@ -214,7 +223,7 @@ agencias.get('/buscar-direccion', async (c) => {
   const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=mx&limit=6&accept-language=es&q=${encodeURIComponent(q)}`;
   let r: Response;
   try {
-    r = await fetch(url, { headers: { 'User-Agent': 'TrebolInventario/0.1' } });
+    r = await fetch(url, { headers: { 'User-Agent': 'InventarioAgencias/0.1' } });
   } catch {
     error(400, 'No se pudo buscar la dirección. Intenta pegando un enlace de Google Maps.');
   }
