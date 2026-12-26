@@ -1,0 +1,1 @@
+import{D as e,T as t,i as n,n as r,y as i}from"./index-MR9hauzQ.js";import{t as a}from"./FichaQR-CY02mlMd.js";var o=e(t(),1),s=r();function c(e,t){let r=n(window.location.hash,t);r&&i(r.marca),e.render((0,s.jsx)(o.StrictMode,{children:(0,s.jsx)(a,{id:t,carro:r?.carro})}))}export{c as montarFicha};

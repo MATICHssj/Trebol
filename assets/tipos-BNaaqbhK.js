@@ -1,0 +1,1 @@
+var e=[{valor:`disponible`,nombre:`Disponible`},{valor:`apartado`,nombre:`Apartado`},{valor:`vendido`,nombre:`Vendido`},{valor:`taller`,nombre:`En taller`}],t=[{valor:`nuevo`,nombre:`Nuevo`},{valor:`seminuevo`,nombre:`Seminuevo`}],n=[`Automática`,`Manual`,`CVT`];export{e as n,n as r,t};
