@@ -9,6 +9,7 @@ export const PERMISOS = [
     detalle: 'Marcar carros como apartados (para qué cliente y hasta cuándo), vendidos o de nuevo disponibles. Vale para nuevos y seminuevos, sea cual sea su línea',
   },
   { clave: 'carros.mover', nombre: 'Mover carros', detalle: 'Registrar salidas y confirmar llegadas a su propia agencia' },
+  { clave: 'caseta.revisar', nombre: 'Revisar salidas en caseta', detalle: 'Escanear cada auto que sale y dejar anotado si tenía registro o se detuvo' },
   {
     clave: 'carros.confirmar_todas',
     nombre: 'Confirmar llegadas en cualquier agencia',
@@ -29,7 +30,7 @@ export type Permiso = (typeof PERMISOS)[number]['clave'];
 export const TODOS_LOS_PERMISOS: Permiso[] = PERMISOS.map((p) => p.clave);
 
 /** Permisos sugeridos al aprobar una cuenta nueva. */
-export const PERMISOS_BASICOS: Permiso[] = ['carros.mover'];
+export const PERMISOS_BASICOS: Permiso[] = ['carros.mover', 'caseta.revisar'];
 
 export function esPermiso(x: unknown): x is Permiso {
   return typeof x === 'string' && (TODOS_LOS_PERMISOS as string[]).includes(x);

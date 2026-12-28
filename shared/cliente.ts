@@ -35,6 +35,8 @@ export interface Cliente extends Marca {
   aviso?: string;
   /** Marca que se propone al dar de alta un auto, si la agencia vende una sola */
   marcaInicial?: string;
+  /** Módulos apagados al estrenar la copia (claves de MODULOS en shared/control.ts). Dirección los prende o apaga después en la app. */
+  ocultos?: string[];
   mapa: {
     /** Mapa dibujado que usa la demo (sin internet): src/mapa/base-<zona>.json */
     base: 'cdmx' | 'gdl';

@@ -33,6 +33,8 @@ import {
   Gauge,
   Calculator,
   Key,
+  Sparkles,
+  DoorOpen,
 } from 'lucide-react';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -40,7 +42,7 @@ import { HORAS_DEMORA, motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, moti
 import { ESTADOS_CARRO, type CarroDetalle as TCarro, type EstadoCarro, type Reporte } from '../../shared/tipos';
 import type { Expediente } from '../../shared/tipos';
 import { api, ErrorApi, urlFoto } from '../api';
-import { AccionesVenta, CostosAuto, EntregaAuto, LugarYLlaves, OrdenesAuto, PapelesAuto, PruebaEnCurso } from '../carro/Secciones';
+import { AccionesVenta, CostosAuto, EntregaAuto, LugarYLlaves, OrdenesAuto, PapelesAuto, PreparacionAuto, PruebaEnCurso } from '../carro/Secciones';
 import { Campo, Cargando, EnlaceLugar, EnlacePersona, Encabezado, FotoCarro, InsigniaCondicion, InsigniaDias, InsigniaEstado, MensajeError, Modal, useConfirmar } from '../componentes/ui';
 import { IconoUbicacion, nombreTipo, OpcionesUbicacion } from '../componentes/Ubicaciones';
 import { useAgencias, useDirectorio } from '../datos';
@@ -69,6 +71,8 @@ const ICONO_EVENTO: Record<string, ReactNode> = {
   cita: <Gauge className="size-3.5" />,
   cotizacion: <Calculator className="size-3.5" />,
   llaves: <Key className="size-3.5" />,
+  preparacion: <Sparkles className="size-3.5" />,
+  caseta: <DoorOpen className="size-3.5" />,
 };
 
 const COLOR_EVENTO: Record<string, string> = {
@@ -85,6 +89,8 @@ const COLOR_EVENTO: Record<string, string> = {
   cita: 'bg-sky-100 text-sky-700',
   cotizacion: 'bg-marca-100 text-marca-700',
   llaves: 'bg-oro-100 text-oro-700',
+  preparacion: 'bg-violet-100 text-violet-700',
+  caseta: 'bg-red-100 text-red-700',
 };
 
 type ModalAbierto = 'salida' | 'llegada' | 'cancelar' | 'eliminar' | 'aviso' | null;
@@ -99,7 +105,7 @@ function datosTraslado(c: TCarro): DatosTraslado | null {
 export function CarroDetalle() {
   const { id } = useParams();
   const navegar = useNavigate();
-  const { puede, puedeCarro } = useSesion();
+  const { puede, puedeCarro, usa } = useSesion();
   const { datos: c, error, cargando, recargar } = useDatos(() => api<TCarro>(`/carros/${id}`), [id], 20_000);
   const { datos: exp, recargar: recargarExp } = useDatos(() => api<Expediente>(`/carros/${id}/expediente`), [id], 20_000);
   const [modal, setModal] = useState<ModalAbierto>(null);
@@ -179,6 +185,7 @@ export function CarroDetalle() {
           {c.prueba ? <PruebaEnCurso {...seccion} /> : <TarjetaUbicacion carro={c} abrir={setModal} />}
           <LugarYLlaves carro={c} alCambiar={refrescar} />
           <AvisoVenta carro={c} />
+          {usa('preparacion') && <PreparacionAuto {...seccion} />}
           <EntregaAuto {...seccion} />
           <AccionesVenta {...seccion} />
           <Avisos carro={c} avisos={avisosAbiertos} alCambiar={refrescar} avisar={() => setModal('aviso')} />
@@ -215,8 +222,8 @@ export function CarroDetalle() {
             )}
           </section>
           {(puedeCarro('carros.editar', c.condition) || puede('carros.vender')) && !c.delivered_at && <CambioEstado carro={c} alCambiar={refrescar} />}
-          <PapelesAuto {...seccion} />
-          <OrdenesAuto {...seccion} />
+          {usa('papeles') && <PapelesAuto {...seccion} />}
+          {usa('taller') && <OrdenesAuto {...seccion} />}
           <CostosAuto {...seccion} />
           <AlEscanear carro={c} alCambiar={refrescar} />
         </div>

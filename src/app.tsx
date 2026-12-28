@@ -30,6 +30,11 @@ import { Cotizar } from './paginas/Cotizar';
 import { Guardias } from './paginas/Guardias';
 import { Importar } from './paginas/Importar';
 import { Llaves } from './paginas/Llaves';
+import { Caseta } from './paginas/Caseta';
+import { Configuracion } from './paginas/Configuracion';
+import { Preparacion } from './paginas/Preparacion';
+import { Resultados } from './paginas/Resultados';
+import { Rotacion } from './paginas/Rotacion';
 import { Papeles } from './paginas/Papeles';
 import { Taller } from './paginas/Taller';
 import { Ventas } from './paginas/Ventas';
@@ -144,6 +149,11 @@ function Aplicacion() {
         <Route path="papeles" element={<Papeles />} />
         <Route path="llaves" element={<Llaves />} />
         <Route path="guardias" element={<Guardias />} />
+        <Route path="caseta" element={<Caseta />} />
+        <Route path="preparacion" element={<Preparacion />} />
+        <Route path="rotacion" element={<Rotacion />} />
+        <Route path="resultados" element={<Resultados />} />
+        <Route path="configuracion" element={<Configuracion />} />
         <Route path="ventas" element={<Ventas />} />
         <Route path="avisos" element={<Avisos />} />
         <Route path="escanear" element={<Suspense fallback={<Cargando />}><Escanear /></Suspense>} />

@@ -19,6 +19,9 @@ import { montarImportar } from './rutas/importar';
 import { montarOperacion, papeles } from './rutas/operacion';
 import { taller } from './rutas/taller';
 import { ventas } from './rutas/ventas';
+import { ajustes, busquedas, caseta, preparacion, resultados, rotacion } from './rutas/control';
+import { modulosApagados } from './ajustes';
+import { MODULO_DE_RUTA, MODULOS } from '../shared/control';
 import type { App, Env } from './tipos';
 
 const app = new Hono<App>().basePath('/api');
@@ -28,6 +31,16 @@ montarImportar(carros);
 app.use('*', async (c, next) => {
   await next();
   if (!c.res.headers.has('Cache-Control')) c.res.headers.set('Cache-Control', 'no-store');
+});
+
+// Un módulo apagado no responde aunque alguien conozca su dirección. Una prueba de manejo en curso siempre se puede cerrar.
+app.use('*', async (c, next) => {
+  const ruta = c.req.path.split('/')[2] ?? '';
+  const modulo = Object.hasOwn(MODULO_DE_RUTA, ruta) ? MODULO_DE_RUTA[ruta] : null;
+  if (modulo && !c.req.path.endsWith('/regreso') && (await modulosApagados(c.env.DB)).includes(modulo)) {
+    throw new HTTPException(403, { message: `«${MODULOS.find((m) => m.clave === modulo)?.nombre}» está apagado en esta app. Lo prende Dirección en Configuración.` });
+  }
+  await next();
 });
 
 app.route('/', cuentas);
@@ -45,6 +58,12 @@ app.route('/avaluos', avaluos);
 app.route('/cotizaciones', cotizaciones);
 app.route('/ventas', ventas);
 app.route('/guardias', guardias);
+app.route('/caseta', caseta);
+app.route('/preparacion', preparacion);
+app.route('/rotacion', rotacion);
+app.route('/resultados', resultados);
+app.route('/busquedas', busquedas);
+app.route('/ajustes', ajustes);
 app.route('/avisos', avisos);
 app.route('/espacio', espacio);
 app.route('/publico', publico);

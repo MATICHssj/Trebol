@@ -141,7 +141,7 @@ function dondeEsta(c: Carro): ReactNode {
 }
 
 function ApartadoAgencia({ id, tipo }: { id: string; tipo: '' | Condicion }) {
-  const { yo, puede } = useSesion();
+  const { yo, puede, usa } = useSesion();
   const { datos: d, error, cargando, recargar } = useDatos(
     () => api<DatosApartado>(`/espacio?agencia=${id}${tipo ? `&tipo=${tipo}` : ''}`),
     [id, tipo],
@@ -207,7 +207,7 @@ function ApartadoAgencia({ id, tipo }: { id: string; tipo: '' | Condicion }) {
         </div>
       </section>
 
-      <DeGuardiaHoy agencia={a.id} nombre={a.name} enlace />
+      {usa('guardias') && <DeGuardiaHoy agencia={a.id} nombre={a.name} enlace />}
       {/* Conteo de patio y registro de la agencia */}
       <div className="grid gap-2 sm:grid-cols-2">
         <Link

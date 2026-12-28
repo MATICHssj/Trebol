@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { TODOS_LOS_PERMISOS } from '../../shared/permisos';
+import { modulosApagados } from '../ajustes';
 import { crearSesion, hashPassword, leerPermisos, requiereSesion, validarPassword, verificarPassword } from '../auth';
 import { avisar, personalDe } from '../avisos';
 import type { App } from '../tipos';
@@ -118,7 +119,7 @@ cuentas.get('/yo', async (c) => {
           .first<{ n: number }>()
       )?.n ?? 0;
   }
-  return c.json({ ...c.var.user, usuarios_pendientes: pendientes });
+  return c.json({ ...c.var.user, usuarios_pendientes: pendientes, apagados: await modulosApagados(c.env.DB) });
 });
 
 cuentas.put('/yo', async (c) => {

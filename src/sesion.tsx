@@ -19,6 +19,8 @@ export interface Yo {
   /** Agencias a las que pertenece */
   agencias: string[];
   usuarios_pendientes: number;
+  /** Módulos que este grupo no usa (Configuración) */
+  apagados: string[];
 }
 
 interface Sesion {
@@ -28,6 +30,8 @@ interface Sesion {
   salir: () => Promise<void>;
   recargar: () => Promise<void>;
   puede: (p: Permiso) => boolean;
+  /** El grupo usa ese módulo */
+  usa: (modulo: string) => boolean;
   /** Tiene el permiso y el carro es de su línea (nuevos o seminuevos) */
   puedeCarro: (p: Permiso, condicion: string) => boolean;
 }
@@ -78,9 +82,10 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   }, []);
 
   const puede = useCallback((p: Permiso) => !!yo?.permissions.includes(p), [yo]);
+  const usa = useCallback((m: string) => !yo?.apagados.includes(m), [yo]);
   const puedeCarro = useCallback((p: Permiso, condicion: string) => !!yo?.permissions.includes(p) && !motivoNoLinea(yo, condicion), [yo]);
 
-  return <Ctx.Provider value={{ yo, cargando, entrar, salir, recargar, puede, puedeCarro }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ yo, cargando, entrar, salir, recargar, puede, usa, puedeCarro }}>{children}</Ctx.Provider>;
 }
 
 export function useSesion(): Sesion {

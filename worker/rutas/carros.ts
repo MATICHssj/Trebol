@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, motivoNoLinea, motivoNoMarca } from '../../shared/reglas';
 import { normalizar } from '../../shared/texto';
 import { CONDICIONES, ESTADOS_CARRO, type Carro, type Condicion, type EstadoCarro } from '../../shared/tipos';
+import { modulosApagados } from '../ajustes';
 import { exigir, requiereSesion } from '../auth';
 import { avisar, personalDe } from '../avisos';
 import type { App } from '../tipos';
@@ -170,6 +171,10 @@ export function evento(db: D1Database, carId: string, userId: string, type: stri
     .prepare('INSERT INTO car_events (id, car_id, user_id, type, message, created_at) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(nuevoId(), carId, userId, type, message, ahora());
 }
+
+/** Entra a la primera etapa de preparación. */
+export const empezarPreparacion = (db: D1Database, carId: string, userId: string, t: string, etapa = 'recepcion') =>
+  db.prepare('INSERT INTO prep_steps (id, car_id, stage, entered_at, entered_by) VALUES (?, ?, ?, ?, ?)').bind(nuevoId(), carId, etapa, t, userId);
 
 /** Ejecuta un lote atómico y convierte los choques con las reglas de la base en mensajes claros. */
 export async function lote(db: D1Database, sentencias: D1PreparedStatement[], explicar: (tipo: 'carro' | 'chofer' | 'cerrado' | 'reporte') => Promise<never>) {
@@ -466,6 +471,10 @@ carros.post('/', async (c) => {
       t,
     ),
     evento(c.env.DB, id, c.var.user.id, 'creado', `Dio de alta el carro (${NOMBRE_CONDICION[campos.condition].toLowerCase()}) en ${agencia}.`),
+    // Un seminuevo recién llegado empieza su preparación (si la agencia la usa)
+    ...(campos.condition === 'seminuevo' && b.listo !== true && (campos.status === 'disponible' || campos.status === 'taller') && !(await modulosApagados(c.env.DB)).includes('preparacion')
+      ? [empezarPreparacion(c.env.DB, id, c.var.user.id, t)]
+      : []),
   ]);
   return c.json({ id }, 201);
 });

@@ -443,6 +443,9 @@ export interface AvaluoDetalle extends Avaluo {
 
 /** Todo lo que se lleva de un auto además de su ficha. */
 export interface Expediente {
+  /** Etapa de preparación en la que va, y desde cuándo está listo si ya la terminó */
+  etapa: { stage: string; entered_at: string } | null;
+  listo_desde: string | null;
   papeles: Papel[];
   ordenes: OrdenTaller[];
   entrega: Entrega | null;

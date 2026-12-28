@@ -3,12 +3,12 @@
 // Cada quien administra solo a quien tiene un puesto más bajo que el suyo (Dirección, a todos).
 import { TODOS_LOS_PERMISOS, type Permiso } from './permisos';
 
-export type Rol = 'director' | 'gerente_general' | 'gerente' | 'gerente_nuevos' | 'gerente_seminuevos' | 'valuador' | 'vendedor' | 'patio';
+export type Rol = 'director' | 'gerente_general' | 'gerente' | 'gerente_nuevos' | 'gerente_seminuevos' | 'valuador' | 'vendedor' | 'patio' | 'caseta';
 
 /** Línea de carros: nuevos o seminuevos. null = las dos. */
 export type Linea = 'nuevo' | 'seminuevo';
 
-const GERENCIA: Permiso[] = ['carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.vender', 'carros.mover', 'reportes.resolver', 'catalogo.gestionar', 'costos.ver', 'ventas.reporte', 'exportar', 'usuarios.agencia'];
+const GERENCIA: Permiso[] = ['carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.vender', 'carros.mover', 'caseta.revisar', 'reportes.resolver', 'catalogo.gestionar', 'costos.ver', 'ventas.reporte', 'exportar', 'usuarios.agencia'];
 
 export interface DatosRol {
   clave: Rol;
@@ -100,7 +100,17 @@ export const ROLES: DatosRol[] = [
     plural: 'Patio',
     detalle: 'Mueve carros entre agencias y talleres y confirma llegadas.',
     nivel: 1,
-    permisos: ['carros.mover'],
+    permisos: ['carros.mover', 'caseta.revisar'],
+  },
+  {
+    clave: 'caseta',
+    corto: 'Caseta',
+    nombre: 'Caseta y vigilancia',
+    plural: 'Caseta',
+    detalle: 'Revisa en la salida que cada auto tenga registro. No mueve ni cambia nada más.',
+    nivel: 1,
+    permisos: ['caseta.revisar'],
+    linea: null,
   },
 ];
 

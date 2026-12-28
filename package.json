@@ -1,7 +1,7 @@
 {
   "name": "patio-al-dia",
   "private": true,
-  "version": "0.11.0",
+  "version": "0.12.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,6 +12,7 @@
     "db:seed:local": "node scripts/seed.ts && wrangler d1 execute DB --local --file=seed/demo.sql",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
     "deploy": "vite build && wrangler deploy",
+    "publicar": "node scripts/publicar.mjs",
     "demo": "node scripts/demo.mjs",
     "build:demo": "vite build --mode demo",
     "build:web": "VITE_WEB=1 vite build --mode demo",

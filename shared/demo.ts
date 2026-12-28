@@ -47,11 +47,12 @@ function porClave<T extends { clave: string }>(lista: readonly T[]): Record<stri
 // Permisos por puesto (iguales a shared/roles.ts)
 const TODOS = [
   'carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.vender', 'carros.mover', 'carros.confirmar_todas',
-  'reportes.resolver', 'catalogo.gestionar', 'exportar', 'agencias.gestionar', 'usuarios.agencia', 'usuarios.gestionar', 'costos.ver', 'ventas.reporte',
+  'reportes.resolver', 'catalogo.gestionar', 'exportar', 'agencias.gestionar', 'usuarios.agencia', 'usuarios.gestionar', 'costos.ver', 'ventas.reporte', 'caseta.revisar',
 ];
-const GERENTE = ['carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.vender', 'carros.mover', 'reportes.resolver', 'catalogo.gestionar', 'exportar', 'usuarios.agencia', 'costos.ver', 'ventas.reporte'];
+const GERENTE = ['carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.vender', 'carros.mover', 'reportes.resolver', 'catalogo.gestionar', 'exportar', 'usuarios.agencia', 'costos.ver', 'ventas.reporte', 'caseta.revisar'];
 const VALUADOR = ['carros.agregar', 'carros.editar', 'carros.mover'];
-const MOVER = ['carros.mover'];
+const MOVER = ['carros.mover', 'caseta.revisar'];
+const CASETA = ['caseta.revisar'];
 const VENDEDOR = ['carros.vender', 'carros.mover'];
 
 // Personas inventadas (el puesto lleva el nombre del lugar con ponerNombres). ag = agencia principal; mas = otras agencias a su cargo; area = línea (nuevo / seminuevo / null = las dos)
@@ -73,6 +74,7 @@ const PERSONAS = [
   { clave: 'paola', id: 'uspaola0', name: 'Paola Rivas', email: 'paola@demo.mx', role: 'vendedor', puesto: 'Asesora, {honda}', perms: VENDEDOR, ag: 'honda', mas: [], area: null, status: 'activo' },
   { clave: 'sofia', id: 'ussofia0', name: 'Sofía Méndez', email: 'sofia@demo.mx', role: 'vendedor', puesto: 'Asesora, {semi1}', perms: VENDEDOR, ag: 'semi1', mas: [], area: 'seminuevo', status: 'activo' },
   { clave: 'hugo', id: 'ushugo00', name: 'Hugo Salcedo', email: 'hugo@demo.mx', role: 'patio', puesto: 'Patio y traslados, {kia}', perms: MOVER, ag: 'kia', mas: [], area: null, status: 'activo' },
+  { clave: 'tomas', id: 'ustomas0', name: 'Tomás Rangel', email: 'tomas@demo.mx', role: 'caseta', puesto: 'Caseta, {toyota1}', perms: CASETA, ag: 'toyota1', mas: [], area: null, status: 'activo' },
   { clave: 'brenda', id: 'usbrenda', name: 'Brenda Castillo', email: 'brenda@demo.mx', role: 'vendedor', puesto: 'Se registró y espera aprobación', perms: [], ag: 'kia', mas: [], area: null, status: 'pendiente' },
 ] as const;
 
@@ -135,6 +137,9 @@ const CARROS: FilaCarro[] = [
   ['seminuevo', 'Honda', 'Civic', 'Turbo', 2021, 'Gris', 40100, 'CVT', 399900, 'disponible', 'honda', 'JHV-228-S', null],
 ];
 
+/** Seminuevos de ejemplo que siguen en preparación: días desde que llegaron */
+const LLEGARON_HACE: Record<string, number> = { Tiguan: 7, 'CX-5': 8, RAV4: 6, Civic: 3 };
+
 const PREFIJO_VIN: Record<string, string> = {
   Toyota: 'JTM', Honda: '3HG', Hyundai: 'KMH', Kia: '3KP', Nissan: '3N1', Volkswagen: '3VW', Mazda: '3MZ', Ford: '3FT', Chevrolet: '3G1',
 };
@@ -153,7 +158,7 @@ export async function sentenciasDemo({ ahora, password, hash, lugares }: Opcione
 
   const sql: string[] = [];
   for (const t of [
-    'settings', 'push_subs', 'notices', 'guards', 'appraisal_photos', 'appraisals', 'quotes', 'appointments', 'deliveries', 'expenses', 'work_orders', 'car_papers',
+    'searches', 'gate_checks', 'prep_steps', 'settings', 'push_subs', 'notices', 'guards', 'appraisal_photos', 'appraisals', 'quotes', 'appointments', 'deliveries', 'expenses', 'work_orders', 'car_papers',
     'count_items', 'counts', 'photos', 'reports', 'car_events', 'movements', 'promos', 'cars', 'sessions', 'user_events', 'user_agencies', 'users', 'agency_events', 'agencies',
   ]) sql.push(`DELETE FROM ${t};`);
 
@@ -166,7 +171,7 @@ export async function sentenciasDemo({ ahora, password, hash, lugares }: Opcione
   }
   const NOMBRE_ROL: Record<string, string> = {
     director: 'Dirección', gerente_general: 'Gerente general', gerente: 'Gerente de agencia', gerente_nuevos: 'Gerente de nuevos',
-    gerente_seminuevos: 'Gerente de seminuevos', valuador: 'Valuador', vendedor: 'Asesor de ventas', patio: 'Patio y traslados',
+    gerente_seminuevos: 'Gerente de seminuevos', valuador: 'Valuador', vendedor: 'Asesor de ventas', patio: 'Patio y traslados', caseta: 'Caseta y vigilancia',
   };
   for (const u of PERSONAS) {
     const aprobado = u.status === 'activo' && u.clave !== 'admin';
@@ -176,7 +181,7 @@ export async function sentenciasDemo({ ahora, password, hash, lugares }: Opcione
       u.role === 'gerente' || u.role === 'gerente_general' ? US.admin
       : u.clave === 'ivan' || u.clave === 'oscar' || u.clave === 'sofia' ? US.ale
       : u.clave === 'paola' ? US.monica
-      : u.clave === 'hector' || u.clave === 'luis' || u.clave === 'juan' || u.clave === 'daniel' ? US.ricardo
+      : u.clave === 'hector' || u.clave === 'luis' || u.clave === 'juan' || u.clave === 'daniel' || u.clave === 'tomas' ? US.ricardo
       : US.fer;
     const linea = u.area && !u.role.startsWith('gerente') ? ` de ${u.area === 'nuevo' ? 'nuevos' : 'seminuevos'}` : '';
     sql.push(
@@ -208,7 +213,8 @@ export async function sentenciasDemo({ ahora, password, hash, lugares }: Opcione
       id: id('c'), condition, brand, model, version, year, color, mileage, transmission, price, status, ag, plates, notes, stock, vin,
       agency_id: AG[ag].id as string, transit_id: null as string | null,
       search_text: `${texto} ${texto.replace(/[-.]/g, '')}`,
-      created_at: hace(condition === 'nuevo' ? 24 * (24 - (i % 15)) : 24 * (160 - (i - nuevos) * 7)),
+      // Los que están en preparación llegaron hace poco
+      created_at: hace(24 * (condition === 'nuevo' ? 24 - (i % 15) : (LLEGARON_HACE[model] ?? 160 - (i - nuevos) * 7))),
       updated_at: '',
     };
   });

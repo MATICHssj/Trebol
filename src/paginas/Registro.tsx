@@ -68,6 +68,8 @@ const COLOR: Record<string, string> = {
   cita: 'bg-sky-100 text-sky-700',
   cotizacion: 'bg-marca-100 text-marca-700',
   llaves: 'bg-oro-100 text-oro-700',
+  preparacion: 'bg-violet-100 text-violet-700',
+  caseta: 'bg-red-100 text-red-700',
   lugar: 'bg-sky-100 text-sky-800',
   personal: 'bg-marca-100 text-marca-800',
 };

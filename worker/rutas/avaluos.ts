@@ -4,11 +4,12 @@ import { PUNTOS_AVALUO, type PuntosAvaluo } from '../../shared/operacion';
 import { motivoNoLinea } from '../../shared/reglas';
 import type { Avaluo, AvaluoDetalle, EstadoAvaluo, Foto } from '../../shared/tipos';
 import { misAgencias, veClientes } from '../alcance';
+import { modulosApagados } from '../ajustes';
 import { requiereSesion } from '../auth';
 import { avisar, personalDe } from '../avisos';
 import type { App, UsuarioSesion } from '../tipos';
 import { ahora, entero, error, fmtPrecio, nuevoId, texto } from '../util';
-import { agenciaResponsable, claveR2, etiqueta, evento, MAX_FOTO, textoBusqueda, TIPOS_FOTO } from './carros';
+import { agenciaResponsable, claveR2, etiqueta, evento, MAX_FOTO, textoBusqueda, TIPOS_FOTO, empezarPreparacion } from './carros';
 
 const SELECT = `
   SELECT v.id, v.agency_id, a.name AS agency_name, v.client_name, v.client_phone, v.brand, v.model, v.version, v.year, v.color, v.mileage, v.transmission,
@@ -234,6 +235,7 @@ avaluos.post('/:id/respuesta', async (c) => {
       .prepare('UPDATE appraisals SET status = ?, closed_by = ?, closed_at = ?, close_notes = ?, car_id = ?, updated_at = ? WHERE id = ?')
       .bind(estado, u.id, t, notas, carId, t, v.id),
     evento(db, carId, u.id, 'creado', `Entró al inventario: un cliente lo dejó a cuenta en ${v.agency_name} (lo valuó ${v.offered_by_name ?? 'el valuador'}).`),
+    ...((await modulosApagados(db)).includes('preparacion') ? [] : [empezarPreparacion(db, carId, u.id, t)]),
   ];
   try {
     await db.batch(pasar);

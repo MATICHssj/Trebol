@@ -54,6 +54,7 @@ const COLOR_ROL: Record<Rol, string> = {
   valuador: 'bg-exito-500 text-white',
   vendedor: 'bg-sky-100 text-sky-800',
   patio: 'bg-slate-200 text-slate-700',
+  caseta: 'bg-orange-100 text-orange-800',
 };
 
 /** Puesto de la persona; si es de una sola línea (y el puesto no la trae), se agrega: «Valuador · Seminuevos». */

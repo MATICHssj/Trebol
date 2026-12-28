@@ -11,3 +11,6 @@ android/.gradle
 dist-demo
 dist-web
 entregables
+copias.json
+wrangler.copia-*.json
+respaldos

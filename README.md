@@ -7,11 +7,11 @@ App para el **personal** de una agencia o de un grupo de agencias: dice **dónde
 - **Solo para el personal**: todo pide cuenta. La única página abierta es la que abre el QR de un carro (`/c/<id>`).
 - **QR para visitantes**: quien está en la agencia escanea la etiqueta del parabrisas y ve la información de **ese** carro y nada más: fotos, precio, oferta, características y en qué agencia está. No muestra placas, VIN, notas, historial ni otros carros, y no hay catálogo. Si el carro ya no está disponible, lo dice.
 - **La marca la ponemos nosotros**: nombre, colores y logo se fijan al preparar la copia. En la app no hay opción para cambiarlos.
-- **Lo demás lo maneja el cliente**: agregar y quitar agencias, talleres y patios, personal y puestos, autos, precios, ofertas, condiciones de crédito y guardias.
+- **Lo demás lo maneja el cliente**: qué partes de la app usa, agregar y quitar agencias, talleres y patios, personal y puestos, autos, precios, ofertas, condiciones de crédito y guardias.
 
 ## Un cliente nuevo
 
-1. Copia `clientes/tu-agencia.json` como `clientes/<id>.json` y pon su nombre, colores (`color` y `acento`) y emblema (`iniciales`, `auto`, `estrella`, `escudo` o `trebol`). Los demás tonos se calculan solos. Opcionales: `marcaInicial` (marca que se propone al dar de alta), `aviso` (texto en la entrada de la demo), `mapa` y `lugares` (nombres y ubicaciones de los datos de ejemplo).
+1. Copia `clientes/tu-agencia.json` como `clientes/<id>.json` y pon su nombre, colores (`color` y `acento`) y emblema (`iniciales`, `auto`, `estrella`, `escudo` o `trebol`). Los demás tonos se calculan solos. Opcionales: `ocultos` (partes de la app que empiezan apagadas; las claves están en `MODULOS`, en `shared/control.ts`), `marcaInicial` (marca que se propone al dar de alta), `aviso` (texto en la entrada de la demo), `mapa` y `lugares` (nombres y ubicaciones de los datos de ejemplo).
 2. **Logo**: guárdalo junto, como `clientes/<id>.png` (o `.jpg`, `.webp`, `.svg`). Sale en la app, en las etiquetas y en la página del QR. Sin logo se usa el emblema, que también es el ícono de la app y del mapa.
 3. **Demo para enseñársela**: `npm run demo -- <id>` genera `entregables/demo-<id>.html`, un solo archivo que se abre con doble clic, sin internet.
 4. **Copia real**: ver [Entregar a un cliente](#entregar-a-un-cliente-cloudflare).
@@ -38,7 +38,7 @@ Para cambiar la marca de una copia ya entregada, se edita su archivo y se vuelve
 - **Avisos de ubicación**: si alguien ve un carro en otro lugar, avisa sin cambiar nada; el carro queda como «ubicación en duda» hasta que un encargado confirma o descarta el aviso.
 - **Códigos QR**: cada carro tiene una etiqueta imprimible. Al escanearla (desde la app o con la cámara del celular) se abre su ficha.
 - **Historial por carro**: alta, salidas, llegadas, cambios de estado, precio y datos, con quién y cuándo.
-- **Puestos y personal por agencia**, de mayor a menor: Dirección › Gerente general (todas las agencias) › Gerente de agencia › Gerente de nuevos / Gerente de seminuevos › Valuador, Asesor de ventas, Patio y traslados. Cada puesto trae permisos base ajustables. Cada quien administra solo a quien tiene un puesto **más bajo** que el suyo: el gerente general, a todo el grupo salvo Dirección; el gerente de agencia, a su personal y a sus gerentes de nuevos y seminuevos; estos, al personal de su línea. Dirección administra a todos. Los gerentes ven a todo el personal, aprueban solicitudes de sus agencias y agregan o quitan gente de ellas. Cada cambio queda en el historial de la persona.
+- **Puestos y personal por agencia**, de mayor a menor: Dirección › Gerente general (todas las agencias) › Gerente de agencia › Gerente de nuevos / Gerente de seminuevos › Valuador, Asesor de ventas, Patio y traslados, Caseta. Cada puesto trae permisos base ajustables. Cada quien administra solo a quien tiene un puesto **más bajo** que el suyo: el gerente general, a todo el grupo salvo Dirección; el gerente de agencia, a su personal y a sus gerentes de nuevos y seminuevos; estos, al personal de su línea. Dirección administra a todos. Los gerentes ven a todo el personal, aprueban solicitudes de sus agencias y agregan o quitan gente de ellas. Cada cambio queda en el historial de la persona.
 - **Línea (nuevos / seminuevos)**: cada persona puede ser de nuevos, de seminuevos o de las dos. Quien es de una sola línea (como el gerente de nuevos o una valuadora de seminuevos) solo da de alta, edita, quita y publica carros de esa línea; todos pueden buscar y mover cualquier carro.
 - **Cada agencia abre su inventario**: en Inicio › Nuestras agencias, tocar una agencia abre su panel con todos sus carros (nuevos, seminuevos, llegando, fuera); tocar «Nuevos» o «Seminuevos» abre solo esa parte. Lo mismo desde el mapa y el resumen general.
 - **Lo que te toca hoy**: al entrar, cada persona ve sus pendientes según su puesto: llegadas por confirmar, el carro que lleva, traslados demorados, avisos de ubicación, cuentas por aprobar, carros sin foto o sin precio, carros de lento movimiento y agencias donde toca pasar lista. Cada uno lleva directo a donde se resuelve.
@@ -80,7 +80,14 @@ Para cambiar la marca de una copia ya entregada, se edita su archivo y se vuelve
 - **Avalúos** (`/avaluos`): el asesor lo pide, el valuador revisa ocho puntos, toma fotos y pone la oferta; si el cliente acepta, pasa al inventario.
 - **Llaves y lugares** (`/llaves`): quién trae las llaves, desde cuándo, y en qué fila y cajón está cada auto.
 
+- **Caseta** (`/caseta`): sin registro, no sale. Quien cuida la salida escanea el auto y ve si tiene un traslado, una prueba o una entrega registrada. Si no, lo detiene, o anota quién autorizó la excepción y se avisa al gerente. Trae su propio puesto, que solo puede revisar.
+- **Preparación** (`/preparacion`): las etapas de cada seminuevo hasta estar listo para venderse (recepción, mecánica, hojalatería, detallado, fotos), cuánto lleva en cada una contra su meta y dónde se atoran más.
+
 ### Equipo y Dirección
+
+- **Rotación y costo** (`/rotacion`): cuánto cuesta cada día tener parado cada auto, cuánto se ganaría hoy y qué hacer según los días que lleva. **La tasa (14 %) y el gasto fijo ($50 al día) son de ejemplo**: hay que poner los del cliente. Requiere el permiso «Costos y ganancia».
+- **Resultados** (`/resultados`): para saber si el piloto funcionó. Personal que la usa, salidas con registro, conteos que cuadran y tiempo para encontrar un auto, contra una meta. Un cronómetro mide las búsquedas sin la app y con ella, y de ahí sale el ahorro.
+- **Configuración** (`/configuracion`, Dirección y gerencia general): prender y apagar partes de la app, días de cada etapa y números de Rotación. «Solo lo básico» deja lo necesario para un piloto. Lo apagado no se borra.
 
 - **Guardias** (`/guardias`): quién abre, quién cierra y quién se queda el fin de semana en cada agencia, con reparto parejo por horas. Si alguien no puede, le pide a un compañero que lo cubra; la guardia sigue siendo suya hasta que el otro acepta.
 - **Reporte de ventas** (`/ventas`): por mes, agencia y asesor, ganancia, días para venderse y Excel. Cada gerente ve solo lo de sus agencias.
@@ -137,7 +144,7 @@ La primera cuenta que se registra en una base vacía queda como administrador.
 
 ## Demostración
 
-La demo no necesita servidor: la misma API (`worker/`) corre dentro del navegador sobre SQLite (sql.js), con los datos de ejemplo de `shared/demo.ts`. Los cambios se guardan solo en ese navegador. «Reiniciar datos» los deja como al principio. Trae un **recorrido guiado** de 25 pasos para presentarla (tocando «1 de 25» se salta al que se quiera), acceso rápido por persona y el botón «Simular sin señal».
+La demo no necesita servidor: la misma API (`worker/`) corre dentro del navegador sobre SQLite (sql.js), con los datos de ejemplo de `shared/demo.ts`. Los cambios se guardan solo en ese navegador. «Reiniciar datos» los deja como al principio. Trae un **recorrido guiado** de 30 pasos para presentarla (tocando «1 de 30» se salta al que se quiera), acceso rápido por persona y el botón «Simular sin señal».
 
 - `npm run demo -- <cliente>`: un solo archivo en `entregables/`.
 - `npm run build:demo`: carpeta `dist-demo/` (la usa el APK de demostración).
@@ -173,6 +180,18 @@ CLIENTE=<id> npm run deploy
 
 4. Abre la dirección y regístrate: **la primera cuenta queda como administrador**. Hazlo antes de compartir el enlace.
 5. Se dan de alta los lugares y el personal, se cargan los carros y se imprimen las etiquetas. Los códigos guardan la dirección del sitio: si después se cambia de dirección o se pone un dominio, hay que reimprimirlos o dejar la anterior redirigiendo.
+
+### Actualizar todas las copias
+
+Con varios clientes no se publica una por una. Copia `copias.ejemplo.json` como `copias.json` (no se sube a git) y pon el nombre, la base y el `database_id` de cada copia; lo que sea solo de una (R2, clave pública de avisos) va en `wrangler`.
+
+```bash
+npm run publicar              # ensayo: compila todas y no publica nada
+npm run publicar -- <id>      # ensayo de una sola
+npm run publicar -- --si      # respalda la base, aplica los cambios y publica, copia por copia
+```
+
+Si una falla, se detiene ahí y dice cuáles quedaron pendientes. Los respaldos quedan en `respaldos/` y tienen datos de clientes: guárdalos en un lugar seguro. Prueba primero con una copia.
 
 ### Avisos al celular
 

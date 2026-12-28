@@ -16,6 +16,7 @@ export interface CarroDemo {
   ag: string;
   transit_id: string | null;
   agency_id: string;
+  created_at: string;
 }
 interface Contexto {
   ahora: number;
@@ -69,12 +70,14 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
   const cajones = new Map<string, number>();
   for (const c of carros) {
     const nuevo = c.condition === 'nuevo';
+    // Nada de este auto es de antes de que llegara
+    const desdeQueLlego = (dias: number) => Math.min(dias, Math.floor((ahora - Date.parse(c.created_at)) / 86_400_000));
     const costo = cien(c.price * (nuevo ? 0.91 + azar() * 0.03 : 0.8 + azar() * 0.06));
     cambiar(c.id, { cost: costo });
     for (const p of papelesDe(c.condition)) {
       const e = !nuevo ? especiales[c.model]?.[p.clave] : undefined;
       const vence = e ? e[1] : p.vence ? entre(70, 330) : null;
-      poner('car_papers', { car_id: c.id, kind: p.clave, status: e?.[0] ?? 'si', expires_on: vence === null ? null : dia(vence), note: e?.[2] ?? null, updated_by: u(EDITA[c.ag]), updated_at: hace(24 * entre(3, 20)) });
+      poner('car_papers', { car_id: c.id, kind: p.clave, status: e?.[0] ?? 'si', expires_on: vence === null ? null : dia(vence), note: e?.[2] ?? null, updated_by: u(EDITA[c.ag]), updated_at: hace(24 * desdeQueLlego(entre(3, 20))) });
     }
     if (!nuevo) {
       const gastos: [string, string, number][] = [
@@ -83,7 +86,7 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
         ...(azar() > 0.45 ? ([['llantas', 'Dos llantas y balatas', entre(42, 78) * 100]] as [string, string, number][]) : []),
       ];
       for (const [kind, description, amount] of gastos) {
-        const d = entre(4, 25);
+        const d = desdeQueLlego(entre(4, 25));
         poner('expenses', { id: id('g'), car_id: c.id, kind, description, amount, spent_on: dia(-d), order_id: null, created_by: u(c.ag === 'toyota1' ? 'ricardo' : c.ag === 'honda' ? 'monica' : 'ale'), created_at: hace(24 * d) });
       }
     }
@@ -97,7 +100,7 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
       cambiar(c.id, {
         spot: taller ? null : nuevo && n <= 2 ? `Piso de ventas ${n}` : `Fila ${String.fromCharCode(65 + Math.floor(n / 5))}, cajón ${(n % 5) + 1}`,
         key_place: taller ? 'Recepción del taller' : `Tablero de llaves, gancho ${n}`,
-        key_at: hace(24 * entre(1, 9)),
+        key_at: hace(24 * desdeQueLlego(entre(1, 9))),
       });
     }
   }
@@ -266,6 +269,16 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
       evento(cid, quien, 'entrega', `Entregó el carro a ${para}, con su firma de recibido.`, entrega);
       const listo = { by: persona[quien].name, at: entrega };
       poner('deliveries', { car_id: cid, scheduled_on: fDia.format(new Date(entrega)), items: JSON.stringify({ pago: listo, factura: listo, placas: listo, lavado: listo, llaves: listo }), signature: null, signed_name: para, signed_at: entrega, delivered_at: entrega, delivered_by: u(quien), updated_at: entrega });
+      // Cuánto tardó cada etapa de su preparación
+      if (!nuevo && i >= 8) {
+        let t = Date.parse(alta);
+        for (const [stage, horas] of [['recepcion', entre(8, 30)], ['mecanica', entre(26, 80)], ['estetica', entre(30, 110)], ['detallado', entre(8, 28)], ['fotos', entre(6, 40)]] as [string, number][]) {
+          const sale = Math.min(t + horas * 3_600_000, Date.parse(venta) - 3_600_000);
+          poner('prep_steps', { id: id('p'), car_id: cid, stage, entered_at: new Date(t).toISOString(), entered_by: u('ale'), left_at: new Date(sale).toISOString(), left_by: u('ale'), notes: null });
+          t = sale;
+        }
+        cambiar(cid, { ready_at: new Date(t).toISOString() });
+      }
       if (!nuevo) poner('expenses', { id: id('g'), car_id: cid, kind: 'taller', description: 'Puesta a punto', amount: entre(28, 145) * 100, spent_on: fDia.format(new Date(Date.parse(alta) + 5 * 86_400_000)), order_id: null, created_by: u('ale'), created_at: new Date(Date.parse(alta) + 5 * 86_400_000).toISOString() });
     }
   });
@@ -319,6 +332,41 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
   aviso('daniel', 'avaluo', 'Ya hay oferta por el Mazda CX-30 2021 de Óscar Benavides', '$318,000. Pregúntale al cliente y registra su respuesta.', '/avaluos', 7);
   aviso('ale', 'venta', `Se vendió el ${nombre(creta)}`, `Lo vendió ${persona.oscar.name}. Falta prepararlo para entregarlo.`, `/carros/${creta.id}`, 72, true);
   const rio = porModelo('Rio');
+  // ------------------------------------------------------------------ Preparación de los que llegaron hace poco
+  const prepara = (c: CarroDemo, pasos: [string, number, string?][], quien: string) =>
+    pasos.forEach(([stage, dias, notes], k) => {
+      const sale = pasos[k + 1]?.[1];
+      poner('prep_steps', {
+        id: id('p'), car_id: c.id, stage, entered_at: hace(24 * dias), entered_by: u(quien), left_at: sale === undefined ? null : hace(24 * sale), left_by: sale === undefined ? null : u(quien), notes: notes ?? null,
+      });
+    });
+  prepara(porModelo('CX-5'), [['recepcion', 8], ['mecanica', 6.5], ['estetica', 0.9]], 'ale');
+  prepara(porModelo('RAV4', 'seminuevo'), [['recepcion', 6], ['mecanica', 3]], 'ivan');
+  prepara(porModelo('Tiguan'), [['recepcion', 6], ['mecanica', 5], ['detallado', 2]], 'ale');
+  prepara(porModelo('Civic', 'seminuevo'), [['recepcion', 3], ['fotos', 0.4]], 'monica');
+
+  // ------------------------------------------------------------------ Caseta: ocho semanas, cada vez con menos salidas sin registro
+  const CASETAS: [string, string][] = [['toyota1', 'tomas'], ['honda', 'monica'], ['kia', 'hugo']];
+  const SIN_REGISTRO = [5, 4, 4, 3, 2, 2, 1, 1]; // de la semana más vieja a la actual
+  for (let s = 0; s < 8; s++) {
+    for (let k = 0; k < 11; k++) {
+      const [ag, quien] = CASETAS[k % 3];
+      const aqui = carros.filter((c) => c.ag === ag && !c.transit_id);
+      const mal = k < SIN_REGISTRO[s];
+      const detuvo = mal && k % 2 === 0;
+      poner('gate_checks', {
+        id: id('b'), car_id: aqui[entre(0, aqui.length - 1)].id, agency_id: lugar[ag].id, user_id: u(quien), authorized: mal ? 0 : 1, reason: mal ? 'sin_registro' : k % 4 === 3 ? 'prueba' : 'traslado',
+        outcome: mal && detuvo ? 'detenido' : 'salio', movement_id: null, notes: mal && !detuvo ? 'El gerente de turno, por teléfono' : null, created_at: hace(24 * ((7 - s) * 7 + 0.4 + (k * 6) / 11)),
+      });
+    }
+  }
+  // Lo que se tardaban en encontrar un auto antes de la app, y ahora (cifras de ejemplo)
+  [14, 9, 22, 7, 18, 11, 26, 8, 13, 16].forEach((min, k) =>
+    poner('searches', { id: id('z'), agency_id: lugar.toyota1.id, user_id: u(k % 2 ? 'luis' : 'juan'), with_app: 0, seconds: min * 60 + k * 3, found: min > 25 ? 0 : 1, notes: null, created_at: hace(24 * (62 + k)) }));
+  [95, 60, 140, 45, 80, 110, 70, 55, 90, 65, 120, 50].forEach((seconds, k) =>
+    poner('searches', { id: id('z'), agency_id: lugar.toyota1.id, user_id: u(k % 2 ? 'juan' : 'luis'), with_app: 1, seconds, found: 1, notes: null, created_at: hace(24 * (k + 1)) }));
+  poner('settings', { key: 'valor', value: JSON.stringify({ busquedas_dia: 20, costo_hora: 80 }), updated_by: u('fer'), updated_at: hace(24 * 5) });
+
   aviso('ale', 'aviso', `Ubicación en duda: ${nombre(rio)}`, `${persona.juan.name} avisó que lo vio en ${lugar.toyota1.name}.`, `/carros/${rio.id}`, 3);
   return sql;
 }

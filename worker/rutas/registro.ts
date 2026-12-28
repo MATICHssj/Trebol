@@ -4,6 +4,7 @@ import { HORAS_DEMORA, motivoNoConfirmar } from '../../shared/reglas';
 import { administraPersonal, alcanceTotal, esLinea, nombreLinea, nombreRol } from '../../shared/roles';
 import type { Pendiente } from '../../shared/tipos';
 import { misAgencias, veClientes } from '../alcance';
+import { modulosApagados } from '../ajustes';
 import { requiereSesion, exigir } from '../auth';
 import type { App, UsuarioSesion } from '../tipos';
 import { ahora, error, hoyMexico, nuevoId, texto } from '../util';
@@ -31,7 +32,7 @@ const GRUPOS: Record<string, string[]> = {
   ventas: ['venta', 'entrega'],
   catalogo: ['catalogo'],
   avisos: ['reporte', 'conteo'],
-  operacion: ['papeles', 'gasto', 'taller', 'cita', 'cotizacion', 'llaves'],
+  operacion: ['papeles', 'gasto', 'taller', 'cita', 'cotizacion', 'llaves', 'preparacion', 'caseta'],
 };
 
 /** Desde las 00:00 de la Ciudad de México (UTC−6) de una fecha AAAA-MM-DD. */
@@ -493,8 +494,12 @@ registro.get('/pendientes', async (c) => {
   }
 
   const peso = { urgente: 0, atencion: 1, info: 2 };
-  items.sort((a, b) => peso[a.nivel] - peso[b.nivel]);
-  return c.json(items);
+  // Lo de los módulos apagados no se pide
+  const apagados = await modulosApagados(db);
+  const MODULO: Record<string, string> = { taller: 'taller', papeles: 'papeles', cita: 'citas', avaluo: 'avaluos', guardia: 'guardias' };
+  const visibles = items.filter((x) => !apagados.includes(MODULO[x.icono] ?? ''));
+  visibles.sort((a, b) => peso[a.nivel] - peso[b.nivel]);
+  return c.json(visibles);
 });
 
 // ---------------------------------------------------------------------------

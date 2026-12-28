@@ -220,7 +220,7 @@ const real: UserConfig = {
     react(),
     tailwindcss(),
     cliente({ base: '/', iconos: true, avisos: true }),
-    cloudflare(),
+    cloudflare(process.env.WRANGLER_CONFIG ? { configPath: process.env.WRANGLER_CONFIG } : {}),
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,

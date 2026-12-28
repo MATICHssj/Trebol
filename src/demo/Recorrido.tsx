@@ -103,6 +103,22 @@ const PASOS: Paso[] = [
     haz: 'Escribe «Corolla Cross» en el buscador para ver quién trae sus llaves.',
   },
   {
+    titulo: 'Sin registro, no sale',
+    persona: 'tomas@demo.mx',
+    ruta: '/caseta',
+    texto:
+      'Tomás cuida la salida de {toyota1}. Escanea el auto y ve en verde si tiene registro, o en rojo si no. Así nadie se salta la app: si no registró la salida, no pasa. Si un gerente autoriza la excepción, queda escrito quién fue y se le avisa.',
+    haz: 'Escribe «Prius» en el buscador y tócalo: sale en rojo porque nadie registró su salida.',
+  },
+  {
+    titulo: 'Seminuevos listos más rápido',
+    persona: 'alejandra@demo.mx',
+    ruta: '/preparacion',
+    texto:
+      'Un auto que no está listo no se vende. Aquí se ve en qué etapa va cada seminuevo, cuántos días lleva ahí y dónde se atoran más. Lo que se pasa de tiempo sale en rojo.',
+    haz: 'En la Tiguan toca «Pasar a otra etapa» y mándala a «Fotos y precio».',
+  },
+  {
     titulo: 'El taller, con fecha prometida',
     persona: 'alejandra@demo.mx',
     ruta: '/taller',
@@ -172,7 +188,7 @@ const PASOS: Paso[] = [
     persona: 'fernanda@demo.mx',
     ruta: '/permisos',
     texto:
-      'Hay puestos con jerarquía: dirección, gerentes, valuadores, asesores y patio. Un gerente de nuevos no edita seminuevos, y un asesor de nuevos sí puede apartar y vender un seminuevo. Cada quien administra solo a quien está debajo de su puesto.',
+      'Hay puestos con jerarquía: dirección, gerentes, valuadores, asesores, patio y caseta. Un gerente de nuevos no edita seminuevos, y un asesor de nuevos sí puede apartar y vender un seminuevo. Cada quien administra solo a quien está debajo de su puesto.',
   },
   {
     titulo: 'Todo queda registrado',
@@ -187,6 +203,30 @@ const PASOS: Paso[] = [
     texto:
       'Ventas por mes, por agencia y por asesor, la ganancia y cuántos días tarda en venderse cada auto, comparado con el periodo anterior. Un gerente solo ve lo de sus agencias. Se descarga en Excel.',
     haz: 'Cambia entre «3 meses» y «6 meses», y elige una agencia.',
+  },
+  {
+    titulo: 'Lo que cuesta un auto parado',
+    persona: 'fernanda@demo.mx',
+    ruta: '/rotacion',
+    texto:
+      'Cada día que un auto no se vende cuesta intereses y gastos. La app lo calcula auto por auto, dice cuánto se ganaría hoy y qué conviene hacer según los días que lleva. La tasa y los gastos son de ejemplo: cada grupo pone los suyos.',
+    haz: 'Toca «Más de 90 días» para ver esos autos y la recomendación.',
+  },
+  {
+    titulo: '¿De verdad sirve?',
+    persona: 'fernanda@demo.mx',
+    ruta: '/resultados',
+    texto:
+      'Al terminar la prueba no hay que adivinar: aquí se ve cuánta gente la usa, qué parte de las salidas tuvo registro, si los conteos cuadran y cuánto tiempo se ahorra buscando autos. Estas cifras son de ejemplo; las reales las mide tu propia gente.',
+    haz: 'Toca «Medir» para enseñar el cronómetro.',
+  },
+  {
+    titulo: 'A la medida de cada grupo',
+    persona: 'fernanda@demo.mx',
+    ruta: '/configuracion',
+    texto:
+      'Se puede empezar solo con ubicación, traslados, llaves, conteos y caseta, y prender lo demás cuando la gente ya le agarró el modo. Lo apagado desaparece para todos y no se borra nada.',
+    haz: 'Toca «Solo lo básico, para empezar», mira cómo se acorta el menú y luego «Prender todo».',
   },
   {
     titulo: 'Subir todo el inventario de una vez',
@@ -218,7 +258,7 @@ const PASOS: Paso[] = [
     persona: 'fernanda@demo.mx',
     ruta: '/personal',
     texto:
-      '1) Recibes la app lista, con tu nombre, tu logo, tus colores y tus datos aparte. 2) Das de alta tus agencias, talleres y personal. 3) Se cargan los autos y se imprimen las etiquetas. 4) Prueba de dos semanas en una agencia antes de abrirla a todas.',
+      '1) Recibes la app lista, con tu nombre, tu logo, tus colores y tus datos aparte. 2) Das de alta tus agencias, talleres y personal. 3) Se cargan los autos y se imprimen las etiquetas. 4) Una semana antes se mide cuánto tardan hoy en encontrar un auto. 5) Se prueba en una sola agencia, con lo básico y metas por escrito, antes de abrirla a todas.',
   },
 ];
 

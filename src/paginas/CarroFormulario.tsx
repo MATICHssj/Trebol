@@ -49,7 +49,7 @@ export function CarroFormulario() {
   const { id } = useParams();
   const editando = !!id;
   const navegar = useNavigate();
-  const { yo, puede } = useSesion();
+  const { yo, puede, usa } = useSesion();
   const agencias = useAgencias();
   const [params] = useSearchParams();
   const [f, setF] = useState<Form>(() => {
@@ -65,6 +65,7 @@ export function CarroFormulario() {
     setF((x) => (x.condition === 'nuevo' && (!x.brand || x.brand === MARCA_INICIAL) ? { ...x, brand: marcaAgencia } : x));
   }, [editando, marcaAgencia, f.condition]);
   const [enTransito, setEnTransito] = useState(false);
+  const [listo, setListo] = useState(false);
   const [cargando, setCargando] = useState(editando);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState<string | null>(null);
@@ -131,7 +132,7 @@ export function CarroFormulario() {
     setError(null);
     setGuardando('Guardando…');
     try {
-      const cuerpo = { ...f, agency_id: enTransito ? undefined : f.agency_id };
+      const cuerpo = { ...f, agency_id: enTransito ? undefined : f.agency_id, ...(editando ? {} : { listo }) };
       let carroId = id;
       if (editando) {
         await api(`/carros/${id}`, { method: 'PUT', body: cuerpo });
@@ -342,6 +343,16 @@ export function CarroFormulario() {
             </Campo>
           </div>
         </Seccion>
+      )}
+
+      {!editando && f.condition === 'seminuevo' && usa('preparacion') && (
+        <label className="tarjeta flex items-center gap-3 p-4 text-sm">
+          <input type="checkbox" className="size-5 accent-marca-700" checked={listo} onChange={(e) => setListo(e.target.checked)} />
+          <span>
+            <b className="block text-slate-900">Ya está listo para venderse</b>
+            Si no lo marcas, entra a Preparación para revisarlo, lavarlo y tomarle fotos.
+          </span>
+        </label>
       )}
 
       {error && <MensajeError texto={error} />}
