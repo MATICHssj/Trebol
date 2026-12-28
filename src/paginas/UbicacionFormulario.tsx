@@ -1,3 +1,4 @@
+import { CLIENTE } from '../grupo';
 import { Crosshair, ExternalLink, Link2, LoaderCircle, Power, Search, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -170,7 +171,7 @@ export function UbicacionFormulario() {
         </Campo>
         {f.kind === 'agencia' && (
           <Campo etiqueta="Marca que vende" ayuda="Si la agencia vende una sola marca de nuevos (Toyota, Honda…), los autos nuevos de otra marca no se le pueden traspasar. Déjalo vacío si vende de todas, como un lote de seminuevos.">
-            <input className="entrada" list="marcas-agencia" value={f.brand} onChange={(e) => setF({ ...f, brand: e.target.value })} placeholder="Ej. Toyota" />
+            <input className="entrada" list="marcas-agencia" value={f.brand} onChange={(e) => setF({ ...f, brand: e.target.value })} placeholder={`Ej. ${CLIENTE.marcaInicial ?? 'Toyota'}`} />
             <datalist id="marcas-agencia">
               {['Toyota', 'Honda', 'Hyundai', 'Kia', 'BYD', 'Chirey', 'Mazda', 'Nissan', 'Chevrolet', 'Volkswagen', 'Seminuevos'].map((m) => (
                 <option key={m} value={m} />

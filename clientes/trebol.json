@@ -7,5 +7,106 @@
   "acento": "#e0b04a",
   "emblema": "trebol",
   "marcaInicial": "Chevrolet",
-  "mapa": { "base": "cdmx", "centro": [19.4, -99.03], "zona": "Ciudad de México y Estado de México" }
+  "mapa": {
+    "base": "cdmx",
+    "centro": [19.36, -99.03],
+    "zona": "Ciudad de México y Estado de México"
+  },
+  "aviso": "Propuesta de demostración con datos de ejemplo. No es un sitio oficial de Grupo Trébol ni de Chevrolet.",
+  "lugares": {
+    "toyota1": { "name": "Trébol Zaragoza", "brand": "Chevrolet", "lat": 19.4005, "lng": -99.0545, "address": "Calz. Ignacio Zaragoza 1198, Agrícola Pantitlán, Iztacalco", "notes": "Nuevos y tomas a cuenta. Punto aproximado en el mapa." },
+    "toyota2": { "name": "Trébol Ermita", "brand": "Chevrolet", "lat": 19.3445, "lng": -99.064, "address": "Calz. Ermita Iztapalapa 1739, Los Ángeles, Iztapalapa", "notes": "Nuevos y tomas a cuenta. Punto aproximado en el mapa." },
+    "honda": { "name": "Trébol Universidad", "brand": "Chevrolet", "lat": 19.3634, "lng": -99.1694, "address": "Av. Universidad 1144, Xoco, Benito Juárez", "notes": "Nuevos y tomas a cuenta. Punto aproximado en el mapa." },
+    "kia": { "name": "Trébol Texcoco", "brand": "Chevrolet", "lat": 19.4299, "lng": -98.899, "address": "Carr. México-Texcoco km 31.5, Santiago Cuautlalpan, Texcoco", "notes": "Nuevos y tomas a cuenta. Punto aproximado en el mapa." },
+    "semi1": { "name": "Seminuevos Universidad", "brand": "Seminuevos", "lat": 19.3705, "lng": -99.156, "address": "Zona Av. Universidad (punto de ejemplo)", "notes": "Seminuevos de todas las marcas" },
+    "semi2": { "name": "Seminuevos Ixtapaluca", "brand": "Seminuevos", "lat": 19.319, "lng": -98.908, "address": "Zona Blvd. Cuauhtémoc, Ixtapaluca (punto de ejemplo)", "notes": "Seminuevos de todas las marcas" },
+    "patio": { "lat": 19.356, "lng": -98.98, "address": "Zona oriente (lugar de ejemplo)" },
+    "hojalateria": { "lat": 19.372, "lng": -99.09, "address": "Taller de ejemplo" },
+    "suspension": { "lat": 19.435, "lng": -99.01, "address": "Taller de ejemplo" }
+  },
+  "autos": {
+    "Corolla Cross": { "brand": "Chevrolet", "model": "Captiva", "version": "Premier", "price": 589900, "transmission": "Automática", "texto": "SUV familiar, espaciosa y bien equipada." },
+    "RAV4": { "brand": "Chevrolet", "model": "Trax", "version": "RS", "price": 649900, "transmission": "Automática" },
+    "Hilux": { "brand": "Chevrolet", "model": "S10 MAX", "version": "Doble cabina", "price": 509900, "transmission": "Manual" },
+    "Yaris Sedán": { "brand": "Chevrolet", "model": "Onix", "version": "LT", "price": 379900, "transmission": "Automática" },
+    "Corolla": { "brand": "Chevrolet", "model": "Aveo", "version": "LT", "price": 349900, "transmission": "Automática" },
+    "Raize": { "brand": "Chevrolet", "model": "Groove", "version": "LT", "price": 424900, "transmission": "Automática" },
+    "Tacoma": { "brand": "Chevrolet", "model": "Colorado", "version": "Z71", "price": 1159900, "transmission": "Automática" },
+    "Sienna": { "brand": "Chevrolet", "model": "Traverse", "version": "RS", "price": 1179900, "transmission": "Automática" },
+    "Avanza": { "brand": "Chevrolet", "model": "Tornado Van", "version": "LS", "price": 369900, "transmission": "Manual" },
+    "Prius": { "brand": "Chevrolet", "model": "Spark EUV", "version": "Eléctrico", "price": 479900, "transmission": "Automática" },
+    "CR-V": { "brand": "Chevrolet", "model": "Blazer", "version": "RS", "price": 1189900, "transmission": "Automática", "texto": "SUV mediana con gran espacio de carga." },
+    "HR-V": { "brand": "Chevrolet", "model": "Tracker", "version": "RS", "price": 569900, "transmission": "Automática" },
+    "Civic": { "brand": "Chevrolet", "model": "Aveo HB", "version": "LT", "price": 339900, "transmission": "Automática" },
+    "City": { "brand": "Chevrolet", "model": "Aveo", "version": "RS", "price": 374900, "transmission": "Automática" },
+    "BR-V": { "brand": "Chevrolet", "model": "Montana", "version": "Premier", "price": 599900, "transmission": "Automática" },
+    "Sportage": { "brand": "Chevrolet", "model": "Equinox EV", "version": "RS", "price": 949900, "transmission": "Automática", "texto": "SUV eléctrica: se carga en casa o en la agencia." },
+    "K4": { "brand": "Chevrolet", "model": "Tracker", "version": "LT", "price": 549900, "transmission": "Automática" },
+    "Seltos": { "brand": "Chevrolet", "model": "Groove", "version": "Premier", "price": 454900, "transmission": "Automática" },
+    "Sonet": { "brand": "Chevrolet", "model": "S10 MAX", "version": "Cabina regular", "price": 489900, "transmission": "Manual" },
+    "Sorento": { "brand": "Chevrolet", "model": "Silverado", "version": "LT", "price": 1049900, "transmission": "Automática" }
+  },
+  "agencias": [
+    {
+      "clave": "sanangel",
+      "name": "Trébol San Ángel",
+      "brand": "Chevrolet",
+      "address": "Av. Insurgentes Sur 1764, Florida, Álvaro Obregón",
+      "notes": "Nuevos y tomas a cuenta. Punto aproximado en el mapa.",
+      "lat": 19.351,
+      "lng": -99.188,
+      "asesor": "Renata Ugalde",
+      "autos": [
+        { "model": "Suburban", "version": "High Country", "color": "Negro", "price": 2149900, "transmission": "Automática" },
+        { "model": "Tahoe", "version": "RST", "color": "Blanco", "price": 2119900, "transmission": "Automática" },
+        { "model": "Blazer EV", "version": "RS", "color": "Rojo", "price": 1249900, "transmission": "Automática" },
+        { "model": "Aveo", "version": "LS", "color": "Gris", "price": 339900, "transmission": "Manual" }
+      ]
+    },
+    {
+      "clave": "taxquena",
+      "name": "Trébol Taxqueña",
+      "brand": "Chevrolet",
+      "address": "Prol. Taxqueña 46, Culhuacán, Iztapalapa",
+      "notes": "Nuevos y tomas a cuenta. Punto aproximado en el mapa.",
+      "lat": 19.337,
+      "lng": -99.112,
+      "asesor": "Emilio Cervantes",
+      "autos": [
+        { "model": "Tracker", "version": "LS", "color": "Plata", "price": 549900, "transmission": "Automática" },
+        { "model": "Aveo HB", "version": "LS", "color": "Azul", "price": 329900, "transmission": "Manual" },
+        { "model": "Groove", "version": "LT", "color": "Blanco", "price": 424900, "transmission": "Automática" }
+      ]
+    },
+    {
+      "clave": "ixtapaluca",
+      "name": "Trébol Ixtapaluca",
+      "brand": "Chevrolet",
+      "address": "Blvd. Cuauhtémoc 1805, Magdalena Tlipac, Ixtapaluca",
+      "notes": "Nuevos y tomas a cuenta. Punto aproximado en el mapa.",
+      "lat": 19.306,
+      "lng": -98.885,
+      "asesor": "Norma Escobedo",
+      "autos": [
+        { "model": "Cheyenne", "version": "High Country", "color": "Negro", "price": 1299900, "transmission": "Automática" },
+        { "model": "S10 MAX", "version": "Doble cabina", "color": "Blanco", "price": 509900, "transmission": "Manual" },
+        { "model": "Aveo", "version": "LT", "color": "Rojo", "price": 349900, "transmission": "Automática" }
+      ]
+    },
+    {
+      "clave": "chalco",
+      "name": "Trébol Chalco",
+      "brand": "Chevrolet",
+      "address": "Av. Cuauhtémoc esq. Puerto Mazatlán, La Bomba, Chalco",
+      "notes": "Nuevos y tomas a cuenta. Punto aproximado en el mapa.",
+      "lat": 19.266,
+      "lng": -98.896,
+      "asesor": "Gerardo Pineda",
+      "autos": [
+        { "model": "Groove", "version": "LT", "color": "Gris", "price": 424900, "transmission": "Automática" },
+        { "model": "Montana", "version": "LT", "color": "Azul", "price": 584900, "transmission": "Automática" },
+        { "model": "Express MAX", "version": "Carga", "color": "Blanco", "price": 809900, "transmission": "Manual" }
+      ]
+    }
+  ]
 }

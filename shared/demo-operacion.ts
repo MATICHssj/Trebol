@@ -4,6 +4,7 @@ import { calcularCredito, CREDITO_INICIAL, GUARDIAS, papelesDe } from './operaci
 
 export interface CarroDemo {
   id: string;
+  factor: number;
   condition: string;
   brand: string;
   model: string;
@@ -28,6 +29,12 @@ interface Contexto {
   chofer: Map<string, { id: string | null; nombre: string | null }>;
   id: (prefijo: string) => string;
   porModelo: (modelo: string, condicion?: string) => CarroDemo;
+  /** Precio de ejemplo en proporción al auto que tomó su lugar */
+  escalar: (precio: number, c: CarroDemo) => number;
+  /** Pone en un texto el nombre de lugares y autos: ver ponerNombres */
+  poner: (texto: string) => string;
+  /** Agencias que sumó el cliente, con quién vende en cada una */
+  extras: { ag: string; asesor: string }[];
   buscable: (partes: (string | number | null)[]) => string;
 }
 
@@ -35,7 +42,7 @@ const q = (v: unknown) => (v === null || v === undefined ? 'NULL' : typeof v ===
 const insertar = (tabla: string, fila: Record<string, unknown>) => `INSERT INTO ${tabla} (${Object.keys(fila).join(', ')}) VALUES (${Object.values(fila).map(q).join(', ')});`;
 const cien = (n: number) => Math.round(n / 100) * 100;
 
-export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id, porModelo, buscable }: Contexto): string[] {
+export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id, porModelo, escalar, poner: nombrar, extras, buscable }: Contexto): string[] {
   const sql: string[] = [];
   const poner = (tabla: string, fila: Record<string, unknown>) => sql.push(insertar(tabla, fila));
   const hace = (horas: number) => new Date(ahora - horas * 3_600_000).toISOString();
@@ -55,7 +62,7 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
   const evento = (car: string, quien: string, type: string, message: string, at: string) => poner('car_events', { id: id('e'), car_id: car, user_id: u(quien), type, message, created_at: at });
   const nombre = (c: { brand: string; model: string; year: number }) => `${c.brand} ${c.model} ${c.year}`;
   const cambiar = (c: string, x: Record<string, unknown>) => sql.push(`UPDATE cars SET ${Object.entries(x).map(([k, v]) => `${k} = ${q(v)}`).join(', ')} WHERE id = ${q(c)};`);
-  const EDITA: Record<string, string> = { toyota1: 'ricardo', toyota2: 'karla', honda: 'monica', kia: 'fer', semi1: 'ivan', semi2: 'ale', patio: 'ale', hojalateria: 'ale', suspension: 'ivan' };
+  const EDITA: Record<string, string> = { toyota1: 'ricardo', toyota2: 'karla', honda: 'monica', kia: 'fer', semi1: 'ivan', semi2: 'ale', patio: 'ale', hojalateria: 'ale', suspension: 'ivan', ...Object.fromEntries(extras.map((x) => [x.ag, 'fer'])) };
 
   // ------------------------------------------------------------------ Costos, papeles, lugar y llaves del inventario
   const especiales: Record<string, Record<string, [string, number | null, string | null]>> = {
@@ -166,7 +173,7 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
   cita('visita', porModelo('Sportage'), 'kia', 'diana', 'Jorge Cárdenas', a(dia(1), '11:30'), null);
   cita('visita', porModelo('Corolla', 'seminuevo'), 'semi1', 'sofia', 'Teresa Molina', a(dia(1), '12:00'), 'Quiere ver facturas y servicios.');
   cita('prueba', porModelo('CR-V', 'nuevo'), 'honda', 'paola', 'Familia Aceves', a(dia(1), '17:00'), null);
-  cita('visita', null, 'toyota1', 'luis', 'Transportes del Valle (flotilla)', a(dia(2), '10:00'), 'Revisar las 2 Hilux que faltan.');
+  cita('visita', null, 'toyota1', 'luis', 'Transportes del Valle (flotilla)', a(dia(2), '10:00'), nombrar('Revisar las 2 {Hilux} que faltan.'));
   cita('prueba', porModelo('Raize'), 'toyota2', 'daniel', 'Ernesto Villa', a(dia(2), '16:30'), null);
   cita('visita', porModelo('Ranger'), 'semi1', 'sofia', 'Constructora Robles', a(dia(3), '13:00'), null);
   // Las que ya pasaron
@@ -174,7 +181,7 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
     ['K4', undefined, 'kia', 'diana', 'Gabriela Nuño', 1, '12:30', 'hecha', 'Le gustó; pidió cotización a 48 meses.'],
     ['Civic', 'seminuevo', 'honda', 'paola', 'Raúl Espinoza', 1, '17:30', 'no_vino', null],
     ['Yaris Sedán', undefined, 'toyota1', 'luis', 'Mariela Cano', 2, '11:00', 'hecha', 'Va a consultarlo con su familia.'],
-    ['Corolla', 'nuevo', 'toyota2', 'daniel', 'Óscar Benavides', 3, '13:00', 'hecha', 'Prefiere el Corolla Cross.'],
+    ['Corolla', 'nuevo', 'toyota2', 'daniel', 'Óscar Benavides', 3, '13:00', 'hecha', nombrar('Prefiere la {Corolla Cross}.')],
     ['CR-V', 'seminuevo', 'semi2', 'oscar', 'Silvia Ponce', 4, '16:00', 'hecha', null],
     ['Seltos', undefined, 'kia', 'diana', 'Martín Quiroz', 6, '10:30', 'cancelada', null],
   ];
@@ -194,8 +201,9 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
     ['Aveo', undefined, 'oscar', 'Silvia Ponce', 219900, 100, 0, 90],
     ['Sorento', undefined, 'diana', 'Notaría Paredes', 899900, 40, 24, 24 * 12],
   ];
-  for (const [modelo, cond, quien, cliente, precio, pct, plazo, horas] of cotizaciones) {
+  for (const [modelo, cond, quien, cliente, lista, pct, plazo, horas] of cotizaciones) {
     const c = porModelo(modelo, cond);
+    const precio = escalar(lista, c);
     const { tasa, comision, vigencia } = CREDITO_INICIAL;
     const enganche = cien((precio * pct) / 100);
     const r = calcularCredito({ precio, enganche, plazo, tasa, comision });
@@ -230,9 +238,9 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
   });
 
   // ------------------------------------------------------------------ Un año de ventas ya entregadas
-  const VENDE: Record<string, string[]> = { toyota1: ['luis', 'luis', 'hector'], toyota2: ['daniel', 'daniel', 'ricardo'], honda: ['paola', 'paola', 'monica'], kia: ['diana'], semi1: ['sofia', 'sofia', 'luis'], semi2: ['oscar'] };
+  const VENDE: Record<string, string[]> = { toyota1: ['luis', 'luis', 'hector'], toyota2: ['daniel', 'daniel', 'ricardo'], honda: ['paola', 'paola', 'monica'], kia: ['diana'], semi1: ['sofia', 'sofia', 'luis'], semi2: ['oscar'], ...Object.fromEntries(extras.map((x) => [x.ag, [x.asesor]])) };
   const CLIENTES = ['Adriana Solís', 'Benjamín Rosas', 'Carmen Aguirre', 'David Palacios', 'Elena Figueroa', 'Fabián Cortés', 'Graciela Nava', 'Hernán Bravo', 'Irene Zamora', 'Joaquín Tello', 'Leticia Vera', 'Manuel Arriaga', 'Nora Celis', 'Pablo Miranda', 'Rebeca Luna', 'Saúl Ibáñez', 'Tania Orozco', 'Víctor Manzo', 'Ximena Rubio', 'Yolanda Prieto'];
-  const PATIOS = ['toyota1', 'toyota2', 'honda', 'kia', 'semi1', 'semi2'];
+  const PATIOS = ['toyota1', 'toyota2', 'honda', 'kia', 'semi1', 'semi2', ...extras.map((x) => x.ag)];
   const plantillas = carros.filter((c) => PATIOS.includes(c.ag) && c.version);
   const POR_MES = [6, 7, 7, 6, 8, 9, 8, 10, 9, 11, 10, 12]; // del más viejo al actual
   const [anio, mes] = hoy.split('-').map(Number);
@@ -392,10 +400,10 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
     ['Empezó el seguimiento.', 9],
   ]);
   seguir(['luis', 'toyota1', 'Mariana Cota', '55 0000 2103', 'telefono', 'nuevo', 1, 0.2], { want: 'Suzuki Swift', want_kind: 'seminuevo', year_min: 2019, budget: 260000, sinAviso: true }, [['Empezó el seguimiento.', 0.2]]);
-  seguir(['daniel', 'toyota2', 'Rubén Aldana', '55 0000 2104', 'portal', 'contactado', -4, 8], { want: 'Toyota Hilux' }, [['Pasó a «Contactado». Pidió que le llamen el lunes.', 6], ['Empezó el seguimiento.', 8]]);
+  seguir(['daniel', 'toyota2', 'Rubén Aldana', '55 0000 2104', 'portal', 'contactado', -4, 8], { want: `${porModelo('Hilux', 'nuevo').brand} ${porModelo('Hilux', 'nuevo').model}` }, [['Pasó a «Contactado». Pidió que le llamen el lunes.', 6], ['Empezó el seguimiento.', 8]]);
   seguir(['oscar', 'semi2', 'Claudia Nieto', '55 0000 2105', 'whatsapp', 'contactado', 2, 5], { want: 'Nissan Versa', budget: 260000 }, [['Pasó a «Contactado». Manda sus papeles para el crédito.', 1], ['Empezó el seguimiento.', 5]]);
   seguir(['luis', 'toyota1', 'Jorge Ibáñez', '55 0000 2106', 'recomendado', 'ganado', 0, 20], { want: 'Toyota Corolla' }, [['Compró. Quedó muy contento.', 6], ['Empezó el seguimiento.', 20]]);
-  seguir(['daniel', 'toyota2', 'Silvia Prado', '55 0000 2107', 'redes', 'perdido', 0, 18], { want: 'Toyota RAV4', razon: 'No le dieron crédito' }, [['No compró: No le dieron crédito.', 8], ['Empezó el seguimiento.', 18]]);
+  seguir(['daniel', 'toyota2', 'Silvia Prado', '55 0000 2107', 'redes', 'perdido', 0, 18], { want: `${porModelo('RAV4', 'nuevo').brand} ${porModelo('RAV4', 'nuevo').model}`, razon: 'No le dieron crédito' }, [['No compró: No le dieron crédito.', 8], ['Empezó el seguimiento.', 18]]);
   poner('settings', { key: 'privacidad', value: JSON.stringify({ responsable: 'Grupo de ejemplo, S.A. de C.V.', domicilio: 'Domicilio de ejemplo, Ciudad de México', contacto: 'privacidad@example.com' }), updated_by: u('fer'), updated_at: hace(24 * 5) });
 
   // ------------------------------------------------------------------ Golpes, y autos que se piden entre agencias

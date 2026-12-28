@@ -11,7 +11,7 @@ App para el **personal** de una agencia o de un grupo de agencias: dice **dónde
 
 ## Un cliente nuevo
 
-1. Copia `clientes/tu-agencia.json` como `clientes/<id>.json` y pon su nombre, colores (`color` y `acento`) y emblema (`iniciales`, `auto`, `estrella`, `escudo` o `trebol`). Los demás tonos se calculan solos. Opcionales: `ocultos` (partes de la app que empiezan apagadas; las claves están en `MODULOS`, en `shared/control.ts`), `marcaInicial` (marca que se propone al dar de alta), `aviso` (texto en la entrada de la demo), `mapa` y `lugares` (nombres y ubicaciones de los datos de ejemplo).
+1. Copia `clientes/tu-agencia.json` como `clientes/<id>.json` y pon su nombre, colores (`color` y `acento`) y emblema (`iniciales`, `auto`, `estrella`, `escudo` o `trebol`). Los demás tonos se calculan solos. Opcionales: `ocultos` (partes de la app que empiezan apagadas; las claves están en `MODULOS`, en `shared/control.ts`), `marcaInicial` (marca que se propone al dar de alta), `aviso` (texto en la entrada de la demo), `mapa`, y para los datos de ejemplo `lugares` (nombres y ubicaciones), `autos` (qué modelo nuevo toma el lugar de cada uno) y `agencias` (más agencias, con su asesor y sus autos). `clientes/trebol.json` los usa todos.
 2. **Logo**: guárdalo junto, como `clientes/<id>.png` (o `.jpg`, `.webp`, `.svg`). Sale en la app, en las etiquetas y en la página del QR. Sin logo se usa el emblema, que también es el ícono de la app y del mapa.
 3. **Demo para enseñársela**: `npm run demo -- <id>` genera `entregables/demo-<id>.html`, un solo archivo que se abre con doble clic, sin internet.
 4. **Copia real**: ver [Entregar a un cliente](#entregar-a-un-cliente-cloudflare).

@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Cliente } from '../shared/cliente.ts';
 import { personasDemo, sentenciasDemo } from '../shared/demo.ts';
 
-const { lugares } = JSON.parse(readFileSync(`clientes/${process.env.CLIENTE || 'tu-agencia'}.json`, 'utf8')) as Cliente;
+const cliente = JSON.parse(readFileSync(`clientes/${process.env.CLIENTE || 'tu-agencia'}.json`, 'utf8')) as Cliente;
 
 mkdirSync('seed', { recursive: true });
 const ARCHIVO = 'seed/credenciales.txt';
@@ -23,12 +23,12 @@ const hash = (p: string) => {
   return `pbkdf2$100000$${salt.toString('base64')}$${pbkdf2Sync(p, salt, 100_000, 32, 'sha256').toString('base64')}`;
 };
 
-const sql = await sentenciasDemo({ ahora: Date.now(), password, hash, lugares });
+const sql = await sentenciasDemo({ ahora: Date.now(), password, hash, cliente });
 writeFileSync('seed/demo.sql', '-- Datos de ejemplo generados por scripts/seed.ts\n' + sql.join('\n') + '\n');
 writeFileSync(
   ARCHIVO,
   `Cuentas de demostración\nContraseña: ${password}\n\n` +
-    personasDemo(lugares).map((u) => `${u.email.padEnd(18)} ${u.name} — ${u.puesto}`).join('\n') +
+    personasDemo(cliente).map((u) => `${u.email.padEnd(18)} ${u.name} — ${u.puesto}`).join('\n') +
     '\n',
 );
 console.log(`✓ seed/demo.sql (${sql.length} sentencias)\n✓ ${ARCHIVO}`);
