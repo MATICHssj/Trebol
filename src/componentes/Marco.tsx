@@ -1,3 +1,4 @@
+import { CLIENTE } from '../grupo';
 import { CarFront, LogOut, Map as IconoMapa, Menu, Route, Sparkles, Wifi, WifiOff } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
@@ -86,7 +87,8 @@ function BarraDemo() {
       {dialogo}
       <span className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${WEB ? 'bg-oro-400 text-marca-950' : 'bg-exito-500'}`}>{WEB ? 'BETA' : 'DEMO'}</span>
       <span className="text-white/75">
-        {WEB && 'Datos de ejemplo · '}Entraste como <b className="text-white">{yo?.name}</b>
+        {WEB && 'Datos de ejemplo · '}
+        {CLIENTE.aviso && 'Propuesta, no es un sitio oficial · '}Entraste como <b className="text-white">{yo?.name}</b>
       </span>
       <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">
         <button
