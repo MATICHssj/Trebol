@@ -7,7 +7,8 @@ import { misAgencias, veClientes } from '../alcance';
 import { requiereSesion } from '../auth';
 import type { App } from '../tipos';
 import { ahora, entero, error, fmtPrecio, hoyMexico, nuevoId, texto } from '../util';
-import { buscarCarro, evento, precioVigente } from './carros';
+import { buscarCarro, evento, precioVigente, etiqueta } from './carros';
+import { seguirCliente } from './prospectos';
 
 export const cotizaciones = new Hono<App>();
 cotizaciones.use('*', requiereSesion);
@@ -117,6 +118,10 @@ cotizaciones.post('/', async (c) => {
       )
       .bind(id, carro.id, cliente, texto(b.client_phone, 30), precio, r.enganche, plazo, a.tasa, a.comision, r.mensualidad, hasta, u.id, ahora()),
     evento(db, carro.id, u.id, 'cotizacion', plazo ? `Hizo una cotización a ${plazo} meses.` : 'Hizo una cotización de contado.'),
+    ...(await seguirCliente(db, {
+      nombre: cliente, tel: texto(b.client_phone, 30), asesor: u.id, carro: carro.id, etapa: 'negociando', quien: u.id, sigue: hoyMexico(),
+      mensaje: `Se le cotizó el ${etiqueta(carro)}: ${plazo ? `${plazo} meses de ${fmtPrecio(r.mensualidad)}` : `de contado, ${fmtPrecio(precio)}`}.`,
+    })),
   ]);
   return c.json({ id }, 201);
 });

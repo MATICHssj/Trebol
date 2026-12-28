@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { TODOS_LOS_PERMISOS } from '../../shared/permisos';
 import { modulosApagados } from '../ajustes';
-import { crearSesion, hashPassword, leerPermisos, requiereSesion, validarPassword, verificarPassword } from '../auth';
+import { contarIntento, crearSesion, hashPassword, leerPermisos, requiereSesion, validarPassword, verificarPassword } from '../auth';
 import { avisar, personalDe } from '../avisos';
 import type { App } from '../tipos';
 import { ahora, error, nuevoId, texto } from '../util';
@@ -82,12 +82,15 @@ cuentas.post('/auth/entrar', async (c) => {
   const b = await c.req.json<Record<string, unknown>>();
   const email = texto(b.email, 200)?.toLowerCase() ?? '';
   const password = typeof b.password === 'string' ? b.password : '';
-  const u = await c.env.DB.prepare('SELECT id, status, password_hash FROM users WHERE email = ?')
+  const entro = await contarIntento(c.env.DB, email, c.req.header('CF-Connecting-IP') ?? '');
+  const u = await c.env.DB.prepare('SELECT id, status, password_hash, temp_until FROM users WHERE email = ?')
     .bind(email)
-    .first<{ id: string; status: string; password_hash: string }>();
+    .first<{ id: string; status: string; password_hash: string; temp_until: string | null }>();
   if (!u || !(await verificarPassword(password, u.password_hash))) error(401, 'Correo o contraseña incorrectos');
   if (u.status === 'pendiente') error(403, 'Tu cuenta está pendiente. Un administrador debe aprobarla antes de que puedas entrar.');
   if (u.status !== 'activo') error(403, 'Tu cuenta está desactivada. Habla con un administrador.');
+  if (u.temp_until && u.temp_until < ahora()) error(403, 'Esa contraseña temporal ya venció. Pídele otra a tu gerente.');
+  await entro();
   const token = await crearSesion(c.env.DB, u.id);
   return c.json({ token });
 });
@@ -142,12 +145,14 @@ cuentas.post('/yo/password', async (c) => {
   const fila = await c.env.DB.prepare('SELECT password_hash FROM users WHERE id = ?')
     .bind(c.var.user.id)
     .first<{ password_hash: string }>();
-  if (!fila || !(await verificarPassword(String(b.actual ?? ''), fila.password_hash))) {
+  // Con contraseña temporal acaba de escribirla para entrar: no se le pide otra vez
+  if (!fila || (!c.var.user.temp_until && !(await verificarPassword(String(b.actual ?? ''), fila.password_hash)))) {
     error(400, 'La contraseña actual no es correcta');
   }
   const nueva = validarPassword(b.nueva);
+  if (await verificarPassword(nueva, fila.password_hash)) error(400, 'Pon una contraseña distinta a la que tienes');
   await c.env.DB.batch([
-    c.env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(await hashPassword(nueva), c.var.user.id),
+    c.env.DB.prepare('UPDATE users SET password_hash = ?, temp_until = NULL WHERE id = ?').bind(await hashPassword(nueva), c.var.user.id),
     // Cierra las demás sesiones abiertas
     c.env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?').bind(c.var.user.id, c.var.tokenHash),
   ]);

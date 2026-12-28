@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Bell, CalendarDays, ClipboardCheck, DoorOpen, FileText, Gauge, Handshake, KeyRound, MoonStar, SprayCan, TriangleAlert, Truck, UserCheck, Wrench, X } from 'lucide-react';
+import { ArrowRightLeft, Bell, CalendarDays, CarFront, ClipboardCheck, Contact, DoorOpen, FileText, Gauge, Handshake, KeyRound, MoonStar, ShieldAlert, SprayCan, TriangleAlert, Truck, UserCheck, Wrench, X } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { cerrarNuevo, marcarLeidos, useAvisos } from '../avisos';
@@ -20,6 +20,10 @@ const ICONO: Record<string, ReactNode> = {
   caseta: <DoorOpen className="size-5" />,
   preparacion: <SprayCan className="size-5" />,
   llaves: <KeyRound className="size-5" />,
+  seguimiento: <Contact className="size-5" />,
+  busca: <CarFront className="size-5" />,
+  dano: <ShieldAlert className="size-5" />,
+  solicitud: <ArrowRightLeft className="size-5" />,
   cuentas: <UserCheck className="size-5" />,
 };
 export const iconoAviso = (k: string) => ICONO[k] ?? <Bell className="size-5" />;

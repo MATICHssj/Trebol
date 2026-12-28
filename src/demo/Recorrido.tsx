@@ -111,6 +111,14 @@ const PASOS: Paso[] = [
     haz: 'Escribe «Prius» en el buscador y tócalo: sale en rojo porque nadie registró su salida.',
   },
   {
+    titulo: 'Un golpe, y quién traía el auto',
+    persona: 'juan@demo.mx',
+    carro: 'rio',
+    texto:
+      'Si alguien ve un rayón o un golpe, lo anota con foto desde la ficha. La app guarda quién llevó el auto la última vez y le avisa al gerente. No señala culpables: da por dónde empezar a preguntar. Al salir y al llegar también se anotan el kilometraje y la gasolina.',
+    haz: 'Baja a «Golpes y daños» y toca «Anotar uno».',
+  },
+  {
     titulo: 'Seminuevos listos más rápido',
     persona: 'alejandra@demo.mx',
     ruta: '/preparacion',
@@ -141,6 +149,22 @@ const PASOS: Paso[] = [
     texto:
       'El asesor pide el avalúo desde su celular. Iván, el valuador, revisa el auto punto por punto, le toma fotos y anota cuánto se ofrece. Si el cliente acepta, el auto entra solo al inventario con todos sus datos.',
     haz: 'Abre el Vento 2018, marca los ocho puntos y pon la oferta.',
+  },
+  {
+    titulo: 'Ningún cliente se queda sin llamada',
+    persona: 'luis@demo.mx',
+    ruta: '/prospectos',
+    texto:
+      'Luis ve a quién le toca llamar hoy y a quién se le pasó. Las citas y cotizaciones entran solas. Si un cliente busca un auto que no hay, la app avisa en cuanto entra uno en cualquier agencia. Dos asesores no pueden llevar el mismo teléfono.',
+    haz: 'Abre a Gabriela Santos: ya hay un auto como el que busca. Toca «Anotar qué pasó».',
+  },
+  {
+    titulo: 'Pedirle un auto a otra agencia',
+    persona: 'alejandra@demo.mx',
+    ruta: '/solicitudes',
+    texto:
+      'Luis pidió un auto que está en la agencia de Alejandra. Ella responde aquí, sin llamadas ni mensajes perdidos, y Luis se entera al momento. Cuando el auto sale, el pedido se cierra solo.',
+    haz: 'Toca «Sí, lo mandamos».',
   },
   {
     titulo: 'Citas y pruebas de manejo',
@@ -227,6 +251,14 @@ const PASOS: Paso[] = [
     texto:
       'Se puede empezar solo con ubicación, traslados, llaves, conteos y caseta, y prender lo demás cuando la gente ya le agarró el modo. Lo apagado desaparece para todos y no se borra nada.',
     haz: 'Toca «Solo lo básico, para empezar», mira cómo se acorta el menú y luego «Prender todo».',
+  },
+  {
+    titulo: 'Tus datos son tuyos',
+    persona: 'admin@demo.mx',
+    ruta: '/datos',
+    texto:
+      'Dirección baja un respaldo de todo cuando quiera. Y si un cliente pide que borren sus datos, se buscan por nombre o teléfono y se borran desde aquí; lo de una venta se conserva. Las contraseñas olvidadas también se resuelven adentro, con una temporal que da el gerente.',
+    haz: 'Busca «Gabriela» para ver qué datos hay de ella.',
   },
   {
     titulo: 'Subir todo el inventario de una vez',

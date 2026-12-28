@@ -2,6 +2,7 @@ import { Check } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ETAPAS, MODULOS, OCULTOS_PILOTO, type AjustesPreparacion, type AjustesRotacion } from '../../shared/control';
+import type { AjustesPrivacidad } from '../../shared/clientes';
 import { api } from '../api';
 import { useEnviar } from '../apoyo';
 import { Campo, Cargando, Encabezado, MensajeError } from '../componentes/ui';
@@ -12,6 +13,7 @@ interface Ajustes {
   apagados: string[];
   preparacion: AjustesPreparacion;
   rotacion: AjustesRotacion;
+  privacidad: AjustesPrivacidad;
 }
 
 /** Lo que cada grupo ajusta a su manera: qué partes de la app usa y con qué números calcula. */
@@ -46,6 +48,24 @@ export function Configuracion() {
             ]}
             cuerpo={(v) => v}
           />
+          <Numeros
+            letras
+            titulo="Aviso de privacidad"
+            texto="Con esto se arma la página que tus asesores le mandan a los clientes. Pídele a tu abogado que la revise antes de usarla."
+            ruta="/ajustes/privacidad"
+            valores={datos.privacidad as unknown as Record<string, string>}
+            campos={[
+              ['responsable', 'Razón social de la empresa'],
+              ['domicilio', 'Domicilio completo'],
+              ['contacto', 'Correo o teléfono para solicitudes'],
+            ]}
+            cuerpo={(v) => v}
+          />
+          <p className="text-sm">
+            <Link className="font-semibold text-marca-700 underline" to="/privacidad">
+              Ver cómo queda el aviso
+            </Link>
+          </p>
           <p className="text-sm text-slate-600">
             La tasa y los plazos para los clientes se cambian en{' '}
             <Link className="font-semibold text-marca-700 underline" to="/cotizaciones">
@@ -116,7 +136,7 @@ function Modulos({ apagados, hecho }: { apagados: string[]; hecho: () => void })
   );
 }
 
-function Numeros({ titulo, texto, ruta, valores, campos, cuerpo }: { titulo: string; texto: string; ruta: string; valores: Record<string, number>; campos: [string, string][]; cuerpo: (v: Record<string, string>) => unknown }) {
+function Numeros({ titulo, texto, ruta, valores, campos, cuerpo, letras }: { titulo: string; texto: string; ruta: string; valores: Record<string, number | string>; campos: [string, string][]; cuerpo: (v: Record<string, string>) => unknown; letras?: boolean }) {
   const deInicio = () => Object.fromEntries(campos.map(([k]) => [k, String(valores[k] ?? '')]));
   const [f, setF] = useState<Record<string, string>>(deInicio);
   const [listo, setListo] = useState(false);
@@ -136,7 +156,7 @@ function Numeros({ titulo, texto, ruta, valores, campos, cuerpo }: { titulo: str
         <div className="grid gap-3 sm:grid-cols-2">
           {campos.map(([k, n]) => (
             <Campo key={k} etiqueta={n}>
-              <input className="entrada" inputMode="decimal" required value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+              <input className="entrada" inputMode={letras ? undefined : 'decimal'} maxLength={letras ? 200 : 12} required value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
             </Campo>
           ))}
         </div>

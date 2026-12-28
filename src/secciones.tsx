@@ -1,7 +1,7 @@
 // Todas las pantallas de la app, por grupo y con quién las ve. De aquí salen el menú de la computadora, «Más» en el celular y
 // los accesos rápidos del inicio.
 import {
-  BadgeDollarSign, Bell, Calculator, CalendarDays, CircleDollarSign, DoorOpen, Settings2, SprayCan, TrendingUp, CarFront, ClipboardCheck, ClipboardList, Download, FileSpreadsheet, FileText, History, House, KeyRound,
+  ArrowRightLeft, BadgeDollarSign, Bell, Contact, Database, LifeBuoy, ShieldAlert, Calculator, CalendarDays, CircleDollarSign, DoorOpen, Settings2, SprayCan, TrendingUp, CarFront, ClipboardCheck, ClipboardList, Download, FileSpreadsheet, FileText, History, House, KeyRound,
   LayoutDashboard, ListChecks, Map as IconoMapa, MoonStar, PackageCheck, Plus, QrCode, Route, ScanLine, ShieldCheck, User, Users, Wrench, type LucideIcon,
 } from 'lucide-react';
 import type { Permiso } from '../shared/permisos';
@@ -46,12 +46,15 @@ export const SECCIONES: Seccion[] = [
   { a: '/importar', nombre: 'Cargar desde Excel', icono: FileSpreadsheet, grupo: 'autos', color: 'bg-exito-100 text-exito-800', ve: tiene('carros.agregar') },
   { a: '/etiquetas', nombre: 'Imprimir etiquetas', icono: QrCode, grupo: 'autos', color: 'bg-slate-200 text-slate-800' },
 
+  { a: '/prospectos', nombre: 'Seguimiento de clientes', icono: Contact, grupo: 'ventas', color: 'bg-exito-600 text-white', ve: veClientes },
   { a: '/citas', nombre: 'Citas y pruebas', icono: CalendarDays, grupo: 'ventas', color: 'bg-marca-700 text-white', ve: veClientes },
   { a: '/cotizaciones', nombre: 'Cotizaciones', icono: Calculator, grupo: 'ventas', color: 'bg-marca-100 text-marca-800', ve: veClientes },
   { a: '/avaluos', nombre: 'Avalúos', icono: ClipboardCheck, grupo: 'ventas', color: 'bg-oro-100 text-slate-900', ve: (yo) => veClientes(yo) || valua(yo) },
   { a: '/buscar?estado=por_entregar', nombre: 'Por entregar', icono: PackageCheck, grupo: 'ventas', color: 'bg-exito-100 text-exito-800', ve: veClientes },
 
   { a: '/llaves', nombre: 'Llaves y lugares', icono: KeyRound, grupo: 'patio', color: 'bg-oro-100 text-slate-900' },
+  { a: '/solicitudes', nombre: 'Pedidos entre agencias', icono: ArrowRightLeft, grupo: 'autos', color: 'bg-violet-700 text-white', ve: tiene('carros.mover', 'carros.vender', 'reportes.resolver') },
+  { a: '/danos', nombre: 'Golpes y daños', icono: ShieldAlert, grupo: 'patio', color: 'bg-red-100 text-red-700' },
   { a: '/caseta', nombre: 'Caseta', icono: DoorOpen, grupo: 'patio', color: 'bg-red-700 text-white', ve: tiene('caseta.revisar') },
   { a: '/preparacion', nombre: 'Preparación', icono: SprayCan, grupo: 'patio', color: 'bg-violet-100 text-violet-800' },
   { a: '/taller', nombre: 'Taller', icono: Wrench, grupo: 'patio', color: 'bg-orange-100 text-orange-800' },
@@ -72,6 +75,9 @@ export const SECCIONES: Seccion[] = [
 
   { a: '/configuracion', nombre: 'Configuración', icono: Settings2, grupo: 'control', color: 'bg-slate-200 text-slate-800', ve: alcanceTotal },
 
+  { a: '/datos', nombre: 'Respaldo y privacidad', icono: Database, grupo: 'control', color: 'bg-slate-200 text-slate-800', ve: alcanceTotal },
+
+  { a: '/ayuda', nombre: 'Ayuda', icono: LifeBuoy, grupo: 'cuenta', color: 'bg-exito-100 text-exito-800' },
   { a: '/avisos', nombre: 'Avisos', icono: Bell, grupo: 'cuenta', color: 'bg-marca-100 text-marca-800' },
   { a: '/cuenta', nombre: 'Mi cuenta y contraseña', icono: User, grupo: 'cuenta', color: 'bg-slate-200 text-slate-700' },
   { a: '/instalar', nombre: 'Instalar la app', icono: Download, grupo: 'cuenta', color: 'bg-slate-200 text-slate-700' },
@@ -82,11 +88,11 @@ export const seccionesDe = (yo: Yo | null) =>
 
 /** Lo que más usa cada puesto, para el inicio. Se completa con lo que sigue hasta llenar los renglones. */
 const PRIMERO: Record<string, string[]> = {
-  vendedor: ['/buscar', '/citas', '/cotizaciones', '/buscar?estado=por_entregar', '/avaluos', '/escanear', '/guardias', '/llaves'],
+  vendedor: ['/buscar', '/prospectos', '/citas', '/cotizaciones', '/buscar?estado=por_entregar', '/avaluos', '/escanear', '/guardias', '/llaves'],
   valuador: ['/avaluos', '/preparacion', '/taller', '/papeles', '/carros/nuevo', '/buscar', '/escanear', '/llaves', '/guardias'],
   patio: ['/escanear', '/llaves', '/movimientos', '/conteo/mia', '/preparacion', '/caseta', '/buscar', '/taller'],
   caseta: ['/caseta', '/escanear', '/buscar', '/movimientos', '/llaves', '/guardias'],
-  gerente: ['/buscar', '/agencia/mia', '/resultados', '/rotacion', '/preparacion', '/ventas', '/taller', '/panel'],
+  gerente: ['/buscar', '/agencia/mia', '/prospectos', '/rotacion', '/preparacion', '/ventas', '/resultados', '/panel'],
 };
 export function accesosDe(yo: Yo | null, n = 8): Seccion[] {
   if (!yo) return [];

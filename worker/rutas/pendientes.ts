@@ -22,7 +22,7 @@ export async function pendientesOperacion(db: D1Database, u: UsuarioSesion, mias
   const edita = u.permissions.includes('carros.editar');
   const valua = puedeValuar(u);
 
-  const [guardias, pruebas, citas, entregas, avaluos, ordenes, papeles, llaves] = (
+  const [guardias, pruebas, citas, entregas, avaluos, ordenes, papeles, llaves, clientesHoy, pedidos] = (
     await db.batch<Fila>([
       db
         .prepare(
@@ -85,6 +85,15 @@ export async function pendientesOperacion(db: D1Database, u: UsuarioSesion, mias
             ORDER BY c.key_at LIMIT 100`,
         )
         .bind(u.id),
+      clientes ? db.prepare('SELECT l.id, l.client_name, l.next_on FROM leads l WHERE l.seller_id = ? AND l.closed_at IS NULL AND l.next_on <= ? ORDER BY l.next_on LIMIT 100').bind(u.id, hoy) : nada,
+      u.permissions.includes('reportes.resolver')
+        ? db
+            .prepare(
+              `SELECT s.id, s.car_id, a.name AS agencia, c.brand, c.model, c.year FROM car_requests s JOIN cars c ON c.id = s.car_id JOIN agencies a ON a.id = s.to_agency_id
+                WHERE s.status = 'pendiente' AND s.from_agency_id IN (SELECT value FROM json_each(?))${fl} ORDER BY s.created_at LIMIT 50`,
+            )
+            .bind(lugares, ...pl)
+        : nada,
     ])
   ).map((r) => r.results);
 
@@ -156,6 +165,21 @@ export async function pendientesOperacion(db: D1Database, u: UsuarioSesion, mias
     items.push({
       clave: `oferta-${v.id}`, nivel: 'atencion', icono: 'avaluo', n: 1, enlace: `/avaluos/${v.id}`,
       titulo: `Ya hay oferta por el ${etiqueta(v)}`, detalle: `Dile a ${v.client_name} cuánto se le ofrece y registra si acepta.`,
+    });
+  }
+  if (clientesHoy.length) {
+    const tarde = clientesHoy.filter((l) => l.next_on! < hoy).length;
+    items.push({
+      clave: 'prospectos', nivel: tarde ? 'urgente' : 'atencion', icono: 'cliente', n: clientesHoy.length, enlace: clientesHoy.length === 1 ? `/prospectos/${clientesHoy[0].id}` : '/prospectos',
+      titulo: clientesHoy.length === 1 ? `Toca buscar a ${clientesHoy[0].client_name}` : `Toca buscar a ${clientesHoy.length} clientes`,
+      detalle: tarde ? `${tarde === clientesHoy.length ? 'Ya' : `${tarde} ya`} se pasó la fecha. Llama y anota qué te dijeron.` : 'Llama y anota qué te dijeron.',
+    });
+  }
+  if (pedidos.length) {
+    items.push({
+      clave: 'solicitudes', nivel: 'urgente', icono: 'solicitud', n: pedidos.length, enlace: '/solicitudes',
+      titulo: pedidos.length === 1 ? `${pedidos[0].agencia} pide el ${etiqueta(pedidos[0])}` : `Otras agencias piden ${pedidos.length} autos`,
+      detalle: 'Di si los pueden mandar.',
     });
   }
   if (ordenes.length) {

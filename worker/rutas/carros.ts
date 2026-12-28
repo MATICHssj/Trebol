@@ -1,3 +1,5 @@
+import { TANQUE } from '../../shared/clientes';
+import { avisarBuscados } from './prospectos';
 import { Hono } from 'hono';
 import { motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, motivoNoLinea, motivoNoMarca } from '../../shared/reglas';
 import { normalizar } from '../../shared/texto';
@@ -280,7 +282,7 @@ const ETIQUETAS: Record<string, string> = {
 
 fotosPublicas.get('/:id', async (c) => {
   const id = c.req.param('id');
-  const f = await c.env.DB.prepare('SELECT mime, data, r2 FROM photos WHERE id = ?1 UNION ALL SELECT mime, data, r2 FROM appraisal_photos WHERE id = ?1')
+  const f = await c.env.DB.prepare('SELECT mime, data, r2 FROM photos WHERE id = ?1 UNION ALL SELECT mime, data, r2 FROM appraisal_photos WHERE id = ?1 UNION ALL SELECT mime, data, r2 FROM damage_photos WHERE id = ?1')
     .bind(id)
     .first<{ mime: string; data: ArrayBuffer | number[]; r2: number }>();
   if (!f) return c.text('No encontrada', 404);
@@ -476,6 +478,7 @@ carros.post('/', async (c) => {
       ? [empezarPreparacion(c.env.DB, id, c.var.user.id, t)]
       : []),
   ]);
+  await avisarBuscados(c, [id]);
   return c.json({ id }, 201);
 });
 
@@ -677,7 +680,9 @@ carros.post('/:id/estado', async (c) => {
     db.prepare('UPDATE cars SET status = ?, updated_at = ? WHERE id = ?').bind(nuevo, ahora(), id),
     ...datosVenta(db, antes, nuevo, c.var.user.id, { cliente, hasta, vendedor, precio: precioVenta }),
     evento(db, id, c.var.user.id, tipo, mensaje),
+    ...(nuevo === 'vendido' ? [db.prepare("UPDATE car_requests SET status = 'cancelada', answer = 'El auto se vendió' WHERE car_id = ? AND status IN ('pendiente', 'aceptada')").bind(id)] : []),
   ]);
+  if (nuevo === 'disponible') await avisarBuscados(c, [id]);
   if (nuevo === 'vendido') {
     const jefes = await personalDe(db, antes.home_agency_id, 'ventas.reporte', { linea: antes.condition, menos: c.var.user.id });
     await avisar(c, [...jefes, vendedor === c.var.user.id ? null : vendedor], {
@@ -838,6 +843,7 @@ carros.post('/:id/salida', async (c) => {
   }
 
   const notas = texto(b.notes, 500);
+  const medida = medidas(b);
   const lugarDestino = await c.env.DB.prepare('SELECT kind, brand FROM agencies WHERE id = ?').bind(destino).first<{ kind: string; brand: string | null }>();
   const destinoTipo = lugarDestino?.kind;
   const traspaso = b.traspaso === true && (destinoTipo === 'agencia' || destinoTipo === 'bodega') && destino !== carro.home_agency_id ? 1 : 0;
@@ -864,9 +870,11 @@ carros.post('/:id/salida', async (c) => {
     c.env.DB,
     [
       c.env.DB.prepare(
-        `INSERT INTO movements (id, car_id, from_agency_id, to_agency_id, driver_id, driver_name, status, notes, started_by, started_at, transfer)
-         VALUES (?, ?, ?, ?, ?, ?, 'transito', ?, ?, ?, ?)`,
-      ).bind(movId, id, carro.agency_id, destino, driverId, driverName, notas, c.var.user.id, inicio, traspaso),
+        `INSERT INTO movements (id, car_id, from_agency_id, to_agency_id, driver_id, driver_name, status, notes, started_by, started_at, transfer, out_km, out_fuel)
+         VALUES (?, ?, ?, ?, ?, ?, 'transito', ?, ?, ?, ?, ?, ?)`,
+      ).bind(movId, id, carro.agency_id, destino, driverId, driverName, notas, c.var.user.id, inicio, traspaso, medida.km, medida.gas),
+      // Si otra agencia lo había pedido, ya se le mandó
+      c.env.DB.prepare("UPDATE car_requests SET status = 'enviada' WHERE car_id = ? AND to_agency_id = ? AND status IN ('pendiente', 'aceptada')").bind(id, destino),
       // Las llaves se van con quien lo lleva
       c.env.DB.prepare('UPDATE cars SET transit_id = ?, updated_at = ?, key_holder_id = ?, key_place = ?, key_at = ? WHERE id = ?').bind(movId, t, driverId, driverName, inicio, id),
       evento(
@@ -874,7 +882,7 @@ carros.post('/:id/salida', async (c) => {
         id,
         c.var.user.id,
         'salida',
-        `Registró la salida ${desde}hacia ${nombreDestino}${traspaso ? ' como traspaso (al llegar será de esa agencia)' : ''}. Lo lleva ${nombreChofer}.${notas ? ` Nota: ${notas}` : ''}${notaSinSenal(cuando)}`,
+        `Registró la salida ${desde}hacia ${nombreDestino}${traspaso ? ' como traspaso (al llegar será de esa agencia)' : ''}. Lo lleva ${nombreChofer}.${medida.texto && ` Salió con ${medida.texto}.`}${notas ? ` Nota: ${notas}` : ''}${notaSinSenal(cuando)}`,
       ),
       ...cambioEstado,
     ],
@@ -896,6 +904,13 @@ carros.post('/:id/salida', async (c) => {
   });
   return c.json({ ok: true, movimiento: movId });
 });
+
+/** Kilometraje y gasolina que se anotan al salir o al llegar (los dos son opcionales). */
+function medidas(b: Record<string, unknown>) {
+  const km = entero(b.km, 'El kilometraje', 0, 3_000_000);
+  const gas = entero(b.fuel, 'La gasolina', 0, 4);
+  return { km, gas, texto: [km !== null && `${fmtNumero(km)} km`, gas !== null && (gas === 0 ? 'tanque vacío' : gas === 4 ? 'tanque lleno' : `${TANQUE[gas]} de tanque`)].filter(Boolean).join(' y ') };
+}
 
 /** Valida que el traslado que la persona vio sigue abierto. */
 async function trasladoVigente(c: { env: { DB: D1Database } }, carro: FilaCarro, vio: string | null) {
@@ -919,17 +934,23 @@ carros.post('/:id/llegada', async (c) => {
   if (motivo) error(403, motivo);
 
   const notas = texto(b.notes, 500);
+  const medida = medidas(b);
   const momento = ahora();
   // Confirmada sin señal: cuenta la hora en que se recibió (nunca antes de que saliera)
   const cuando = momentoRegistrado(b.cuando);
+  const salio = medida.km === null ? null : ((await c.env.DB.prepare('SELECT out_km FROM movements WHERE id = ?').bind(carro.t_id).first<{ out_km: number | null }>())?.out_km ?? null);
+  // Lo enviado sin señal no se rechaza por esto: la llegada importa más que el kilometraje
+  if (salio !== null && medida.km! < salio && !cuando) error(400, `Salió con ${fmtNumero(salio)} km: no pudo llegar con menos. Revisa el tablero.`);
+  const recorrido = salio !== null && medida.km! >= salio ? ` (recorrió ${fmtNumero(medida.km! - salio)} km)` : '';
   const recibido = cuando && carro.t_started_at && cuando > carro.t_started_at ? cuando : momento;
   const externo = carro.t_to_agency_kind === 'taller' || carro.t_to_agency_kind === 'otro';
   await lote(
     c.env.DB,
     [
       c.env.DB.prepare(
-        "UPDATE movements SET status = 'entregado', closed_by = ?, closed_at = ?, close_notes = ? WHERE id = ?",
-      ).bind(c.var.user.id, recibido, notas, carro.t_id),
+        "UPDATE movements SET status = 'entregado', closed_by = ?, closed_at = ?, close_notes = ?, in_km = ?, in_fuel = ? WHERE id = ?",
+      ).bind(c.var.user.id, recibido, notas, medida.km, medida.gas, carro.t_id),
+      ...(medida.km === null ? [] : [c.env.DB.prepare('UPDATE cars SET mileage = ?1 WHERE id = ?2 AND COALESCE(mileage, 0) < ?1').bind(medida.km, id)]),
       c.env.DB.prepare(
         // Las llaves quedan con quien lo recibió; en un taller externo, en el taller. El cajón era del patio anterior.
         `UPDATE cars SET agency_id = ?, transit_id = NULL, updated_at = ?, seen_at = ?, seen_by = ?, seen_agency_id = ?,
@@ -943,7 +964,7 @@ carros.post('/:id/llegada', async (c) => {
         id,
         c.var.user.id,
         'llegada',
-        `Confirmó que llegó a ${carro.t_to_agency_name}. Lo trajo ${carro.t_driver_name ?? 'alguien'}.${notas ? ` Nota: ${notas}` : ''}${notaSinSenal(cuando)}`,
+        `Confirmó que llegó a ${carro.t_to_agency_name}. Lo trajo ${carro.t_driver_name ?? 'alguien'}.${medida.texto && ` Llegó con ${medida.texto}${recorrido}.`}${notas ? ` Nota: ${notas}` : ''}${notaSinSenal(cuando)}`,
       ),
       ...(carro.t_transfer
         ? [

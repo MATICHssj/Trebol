@@ -367,6 +367,52 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
     poner('searches', { id: id('z'), agency_id: lugar.toyota1.id, user_id: u(k % 2 ? 'juan' : 'luis'), with_app: 1, seconds, found: 1, notes: null, created_at: hace(24 * (k + 1)) }));
   poner('settings', { key: 'valor', value: JSON.stringify({ busquedas_dia: 20, costo_hora: 80 }), updated_by: u('fer'), updated_at: hace(24 * 5) });
 
+  // ------------------------------------------------------------------ Seguimiento de clientes
+  const seguir = (
+    [asesor, ag, client_name, tel, source, stage, sigue, dias]: [string, string, string, string, string, string, number, number],
+    x: { want?: string; want_kind?: string; year_min?: number; budget?: number; car?: CarroDemo; razon?: string; sinAviso?: boolean },
+    notas: [string, number][],
+  ) => {
+    const lead = id('l');
+    const cerrado = stage === 'ganado' || stage === 'perdido';
+    poner('leads', {
+      id: lead, agency_id: lugar[ag].id, seller_id: u(asesor), client_name, client_phone: tel, phone_key: tel.replace(/\D/g, '').slice(-10), source, stage, car_id: x.car?.id ?? null, want: x.want ?? null,
+      want_key: x.want?.toLowerCase() ?? null, want_kind: x.want_kind ?? null, year_min: x.year_min ?? null, budget: x.budget ?? null, next_on: cerrado ? null : dia(sigue), lost_reason: x.razon ?? null,
+      privacy_at: x.sinAviso ? null : hace(24 * dias), created_by: u(asesor), created_at: hace(24 * dias), updated_at: hace(24 * notas[0][1]), closed_at: cerrado ? hace(24 * notas[0][1]) : null,
+    });
+    for (const [message, d] of notas) poner('lead_notes', { id: id('m'), lead_id: lead, user_id: u(asesor), message, created_at: hace(24 * d) });
+  };
+  seguir(['luis', 'toyota1', 'Gabriela Santos', '55 0000 2101', 'redes', 'contactado', 0, 4], { want: 'Toyota Corolla', want_kind: 'seminuevo', year_min: 2020, budget: 400000 }, [
+    ['Pasó a «Contactado». Le urge antes de fin de mes. Lo quiere para su hija.', 2],
+    ['Empezó el seguimiento.', 4],
+  ]);
+  seguir(['luis', 'toyota1', 'Ernesto Villa', '55 0000 2102', 'piso', 'negociando', -1, 9], { car: porModelo('Corolla Cross') }, [
+    ['Pasó a «Negociando». Pide que le mejoren el enganche.', 3],
+    ['Vino con su esposa y les gustó.', 6],
+    ['Empezó el seguimiento.', 9],
+  ]);
+  seguir(['luis', 'toyota1', 'Mariana Cota', '55 0000 2103', 'telefono', 'nuevo', 1, 0.2], { want: 'Suzuki Swift', want_kind: 'seminuevo', year_min: 2019, budget: 260000, sinAviso: true }, [['Empezó el seguimiento.', 0.2]]);
+  seguir(['daniel', 'toyota2', 'Rubén Aldana', '55 0000 2104', 'portal', 'contactado', -4, 8], { want: 'Toyota Hilux' }, [['Pasó a «Contactado». Pidió que le llamen el lunes.', 6], ['Empezó el seguimiento.', 8]]);
+  seguir(['oscar', 'semi2', 'Claudia Nieto', '55 0000 2105', 'whatsapp', 'contactado', 2, 5], { want: 'Nissan Versa', budget: 260000 }, [['Pasó a «Contactado». Manda sus papeles para el crédito.', 1], ['Empezó el seguimiento.', 5]]);
+  seguir(['luis', 'toyota1', 'Jorge Ibáñez', '55 0000 2106', 'recomendado', 'ganado', 0, 20], { want: 'Toyota Corolla' }, [['Compró. Quedó muy contento.', 6], ['Empezó el seguimiento.', 20]]);
+  seguir(['daniel', 'toyota2', 'Silvia Prado', '55 0000 2107', 'redes', 'perdido', 0, 18], { want: 'Toyota RAV4', razon: 'No le dieron crédito' }, [['No compró: No le dieron crédito.', 8], ['Empezó el seguimiento.', 18]]);
+  poner('settings', { key: 'privacidad', value: JSON.stringify({ responsable: 'Grupo de ejemplo, S.A. de C.V.', domicilio: 'Domicilio de ejemplo, Ciudad de México', contacto: 'privacidad@example.com' }), updated_by: u('fer'), updated_at: hace(24 * 5) });
+
+  // ------------------------------------------------------------------ Golpes, y autos que se piden entre agencias
+  const danar = (c: CarroDemo, quien: string, zone: string, kind: string, severity: string, notes: string | null, context: string | null, horas: number, texto: string) => {
+    poner('damages', { id: id('d'), car_id: c.id, agency_id: c.agency_id, zone, kind, severity, notes, context, found_by: u(quien), found_at: hace(horas) });
+    evento(c.id, quien, 'dano', `Anotó un daño: ${texto}.`, hace(horas));
+  };
+  danar(rio, 'ale', 'derecho', 'rayon', 'leve', 'Puerta de atrás, unos 15 cm.', `Último traslado: ${persona.oscar.name}, de ${lugar.semi1.name} a ${lugar.semi2.name} (llegó hace 2 días).`, 40, 'rayón, lado del copiloto (leve)');
+  danar(porModelo('RAV4', 'seminuevo'), 'ivan', 'rines', 'golpe', 'media', 'Rin delantero rozado con la banqueta.', null, 24 * 4, 'golpe, rines o llantas (se nota)');
+  danar(porModelo('Prius'), 'juan', 'frente', 'cristal', 'grave', 'Faro estrellado.', `Última prueba de manejo: con ${persona.luis.name} (regresó hace 5 h).`, 4, 'cristal o faro, frente (grave)');
+  const pedido = porModelo('Corolla', 'seminuevo');
+  if (pedido.ag !== 'toyota1' && !pedido.transit_id) {
+    poner('car_requests', { id: id('s'), car_id: pedido.id, from_agency_id: pedido.agency_id, to_agency_id: lugar.toyota1.id, needed_on: dia(2), notes: 'Lo viene a ver un cliente.', status: 'pendiente', created_by: u('luis'), created_at: hace(2) });
+    evento(pedido.id, 'luis', 'solicitud', `Lo pidió para ${lugar.toyota1.name}.`, hace(2));
+    aviso('ale', 'solicitud', `${lugar.toyota1.name} pide el ${nombre(pedido)}`, `Lo pide ${persona.luis.name}. Lo viene a ver un cliente. Di si lo pueden mandar.`, '/solicitudes', 2);
+  }
+
   aviso('ale', 'aviso', `Ubicación en duda: ${nombre(rio)}`, `${persona.juan.name} avisó que lo vio en ${lugar.toyota1.name}.`, `/carros/${rio.id}`, 3);
   return sql;
 }

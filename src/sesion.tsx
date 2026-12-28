@@ -21,6 +21,8 @@ export interface Yo {
   usuarios_pendientes: number;
   /** Módulos que este grupo no usa (Configuración) */
   apagados: string[];
+  /** Entró con una contraseña temporal: antes de seguir pone la suya */
+  temp_until: string | null;
 }
 
 interface Sesion {

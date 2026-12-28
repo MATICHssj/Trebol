@@ -16,7 +16,7 @@ function proxima(): { dia: string; hora: string } {
   return { dia: diaMx(t), hora: hora24(t) };
 }
 
-export function ModalCita({ abierto, cerrar, hecho, modo, carro, cita }: { abierto: boolean; cerrar: () => void; hecho: () => void; modo: Modo; carro?: Pick<Carro, 'id' | 'brand' | 'model' | 'year'>; cita?: Cita | null }) {
+export function ModalCita({ abierto, cerrar, hecho, modo, carro, cita, cliente }: { abierto: boolean; cerrar: () => void; hecho: () => void; modo: Modo; carro?: Pick<Carro, 'id' | 'brand' | 'model' | 'year'>; cita?: Cita | null; cliente?: { nombre: string; tel: string; asesor: string } }) {
   const { yo } = useSesion();
   const agencias = useAgencias().filter((a) => a.kind === 'agencia' || a.kind === 'bodega');
   const personas = useDirectorio();
@@ -33,7 +33,9 @@ export function ModalCita({ abierto, cerrar, hecho, modo, carro, cita }: { abier
       ...vacio,
       kind: modo === 'ahora' || carro ? 'prueba' : 'visita',
       agencia: yo?.agency_id ?? '',
-      asesor: yo?.id ?? '',
+      asesor: cliente?.asesor ?? yo?.id ?? '',
+      cliente: cliente?.nombre ?? '',
+      tel: cliente?.tel ?? '',
       carro: carro?.id ?? '',
       ...(cita ? { kind: cita.kind, cliente: cita.client_name, tel: cita.client_phone ?? '', dia: diaMx(cita.starts_at), hora: hora24(cita.starts_at), agencia: cita.agency_id, asesor: cita.seller_id, notas: cita.notes ?? '', carro: cita.car_id ?? '' } : {}),
     });

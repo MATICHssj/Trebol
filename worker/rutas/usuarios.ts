@@ -17,7 +17,7 @@ import {
   type Linea,
   type Rol,
 } from '../../shared/roles';
-import { leerPermisos, requiereSesion } from '../auth';
+import { hashPassword, leerPermisos, requiereSesion } from '../auth';
 import type { App } from '../tipos';
 import { ahora, error, nuevoId, texto } from '../util';
 
@@ -233,6 +233,25 @@ usuarios.put('/:id', async (c) => {
       : []),
   ]);
   return c.json({ ok: true });
+});
+
+/** Olvidó su contraseña: quien lo administra le da una temporal que solo sirve para poner otra. Se muestra una sola vez. */
+usuarios.post('/:id/contrasena', async (c) => {
+  const yo = c.var.user;
+  const db = c.env.DB;
+  const p = await cargarPersona(db, c.req.param('id'));
+  if (p.id === yo.id) error(400, 'La tuya se cambia en «Mi cuenta».');
+  const motivo = motivoNoAdministrar(yo, p);
+  if (motivo) error(403, motivo);
+  if (!alcanceTotal(yo) && !p.agencias.some((a) => yo.agencias.includes(a))) error(403, 'Esa persona no está en ninguna de tus agencias.');
+  if (p.status !== 'activo') error(409, 'Esa cuenta no está activa.');
+  const temporal = `${nuevoId(4)}-${nuevoId(4)}-${nuevoId(4)}`;
+  await db.batch([
+    db.prepare('UPDATE users SET password_hash = ?, temp_until = ? WHERE id = ?').bind(await hashPassword(temporal), new Date(Date.now() + 86_400_000).toISOString(), p.id),
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(p.id),
+    db.prepare('INSERT INTO user_events (id, user_id, actor_id, message, created_at) VALUES (?, ?, ?, ?, ?)').bind(nuevoId(), p.id, yo.id, 'Le dio una contraseña temporal.', ahora()),
+  ]);
+  return c.json({ temporal });
 });
 
 /** El puesto trae su línea fija (gerente de nuevos o de seminuevos): no hace falta anotarla aparte en el historial. */

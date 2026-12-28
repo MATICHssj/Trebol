@@ -171,6 +171,20 @@ export async function recordatorios(env: Env, o: { siempre?: boolean } = {}) {
   if (!o.siempre && (hora < 9 || hora >= 20)) return;
   const hoy = hoyMexico();
 
+  const { results: porBuscar } = await db
+    .prepare('SELECT l.seller_id, COUNT(*) AS n, MIN(l.client_name) AS client_name FROM leads l WHERE l.closed_at IS NULL AND l.next_on <= ? GROUP BY l.seller_id')
+    .bind(hoy)
+    .all<{ seller_id: string; n: number; client_name: string }>();
+  for (const x of porBuscar) {
+    await avisar(c, [x.seller_id], {
+      kind: 'seguimiento',
+      title: x.n === 1 ? `Hoy toca buscar a ${x.client_name}` : `Hoy toca buscar a ${x.n} clientes`,
+      body: 'Llámales y anota qué te dijeron.',
+      link: '/prospectos',
+      dedupe: `seguimiento-${hoy}`,
+    });
+  }
+
   const { results: apartados } = await db
     .prepare(
       `SELECT c.id, c.brand, c.model, c.year, c.reserved_by, c.reserved_for, c.reserved_until FROM cars c
@@ -248,5 +262,6 @@ export async function recordatorios(env: Env, o: { siempre?: boolean } = {}) {
   }
 
   // Los avisos viejos ya leídos se borran para no llenar la base
+  await db.prepare('DELETE FROM login_tries WHERE started_at < ?').bind(iso(-86_400_000)).run();
   await db.prepare('DELETE FROM notices WHERE created_at < ?').bind(iso(-60 * 86_400_000)).run();
 }

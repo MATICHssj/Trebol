@@ -1,4 +1,4 @@
-import { Check, History, LoaderCircle, Lock, Search, ShieldCheck, UserCheck, Users as IconoUsuarios, UserX } from 'lucide-react';
+import { Check, History, KeyRound, LoaderCircle, Lock, Search, ShieldCheck, UserCheck, Users as IconoUsuarios, UserX } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { PERMISOS, type Permiso } from '../../shared/permisos';
@@ -301,6 +301,17 @@ function ModalPersona({ persona: u, aprobando, cerrar, hecho }: { persona: Perso
   const historial = useDatos(() => (verHistorial ? api<{ id: string; message: string; created_at: string; actor_name: string | null }[]>(`/usuarios/${u.id}/historial`) : Promise.resolve([])), [verHistorial]);
 
   const editable = u.editable;
+  const { preguntar, dialogo } = useConfirmar();
+  const [temporal, setTemporal] = useState<string | null>(null);
+  async function darTemporal() {
+    if (!(await preguntar('Dar contraseña temporal', `Se cierra la sesión de ${u.name} y su contraseña anterior deja de servir.`, 'Dar contraseña'))) return;
+    setError(null);
+    try {
+      setTemporal((await api<{ temporal: string }>(`/usuarios/${u.id}/contrasena`, { method: 'POST' })).temporal);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
   const puedeDar = (p: Permiso) => !!yo && puedeDarPermiso(yo, p);
   const todasLasAgencias = !!yo && alcanceTotal(yo);
   const puedeTocarAgencia = (id: string) => todasLasAgencias || !!yo?.agencias.includes(id);
@@ -444,6 +455,23 @@ function ModalPersona({ persona: u, aprobando, cerrar, hecho }: { persona: Perso
           </div>
         </div>
       </fieldset>
+
+      {dialogo}
+      {temporal ? (
+        <div className="mt-4 rounded-xl bg-exito-50 p-3 text-sm text-slate-800 ring-1 ring-exito-200">
+          Contraseña temporal de {u.name}:
+          <b className="my-1 block font-mono text-xl select-all">{temporal}</b>
+          Anótala ahora: no se vuelve a mostrar. Sirve 24 horas y al entrar tendrá que poner una suya.
+        </div>
+      ) : (
+        editable &&
+        u.status === 'activo' &&
+        u.id !== yo?.id && (
+          <button type="button" className="btn-secundario mt-4 w-full" onClick={darTemporal}>
+            <KeyRound className="size-4" /> Dar contraseña temporal
+          </button>
+        )
+      )}
 
       <div className="mt-4">
         <button type="button" className="inline-flex items-center gap-1.5 text-sm font-semibold text-marca-700" onClick={() => setVerHistorial(!verHistorial)}>

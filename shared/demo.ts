@@ -158,8 +158,8 @@ export async function sentenciasDemo({ ahora, password, hash, lugares }: Opcione
 
   const sql: string[] = [];
   for (const t of [
-    'searches', 'gate_checks', 'prep_steps', 'settings', 'push_subs', 'notices', 'guards', 'appraisal_photos', 'appraisals', 'quotes', 'appointments', 'deliveries', 'expenses', 'work_orders', 'car_papers',
-    'count_items', 'counts', 'photos', 'reports', 'car_events', 'movements', 'promos', 'cars', 'sessions', 'user_events', 'user_agencies', 'users', 'agency_events', 'agencies',
+    'login_tries', 'car_requests', 'damage_photos', 'damages', 'lead_notes', 'leads', 'searches', 'gate_checks', 'prep_steps', 'settings', 'push_subs', 'notices', 'guards', 'appraisal_photos', 'appraisals', 'quotes', 'appointments', 'deliveries', 'expenses', 'work_orders', 'car_papers',
+    'count_items', 'counts', 'photos', 'reports', 'car_events', 'movements', 'promos', 'cars', 'sessions', 'user_events', 'user_agencies', 'agency_events', 'users', 'agencies',
   ]) sql.push(`DELETE FROM ${t};`);
 
   for (const a of AGENCIAS) {

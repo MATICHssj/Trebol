@@ -47,6 +47,34 @@ export function validarPassword(p: unknown): string {
   return p;
 }
 
+const VENTANA = 15 * 60_000;
+/** Cuántos intentos se aguantan en 15 minutos: del mismo correo desde la misma conexión, del correo y de la conexión. */
+const LIMITES = [8, 40, 80];
+
+/** Cuenta el intento antes de revisar la contraseña (así muchos a la vez no se cuelan) y frena a quien lleva demasiados. */
+export async function contarIntento(db: D1Database, email: string, ip: string): Promise<() => Promise<unknown>> {
+  const claves = await Promise.all([`${email}|${ip}`, `correo ${email}`, `ip ${ip}`].map(sha256Hex));
+  const desde = new Date(Date.now() - VENTANA).toISOString();
+  const filas = await db.batch<{ n: number }>(
+    claves.map((k) =>
+      db
+        .prepare(
+          `INSERT INTO login_tries (key, n, started_at) VALUES (?1, 1, ?2)
+           ON CONFLICT(key) DO UPDATE SET n = CASE WHEN started_at < ?3 THEN 1 ELSE n + 1 END, started_at = CASE WHEN started_at < ?3 THEN ?2 ELSE started_at END
+           RETURNING n`,
+        )
+        .bind(k, ahora(), desde),
+    ),
+  );
+  if (filas.some((f, i) => (f.results[0]?.n ?? 0) > LIMITES[i])) error(429, 'Demasiados intentos. Espera 15 minutos o pídele a tu gerente una contraseña temporal.');
+  // Entró bien: ese intento no cuenta
+  return () =>
+    db.batch([
+      db.prepare('DELETE FROM login_tries WHERE key = ? OR started_at < ?').bind(claves[0], desde),
+      db.prepare('UPDATE login_tries SET n = MAX(0, n - 1) WHERE key IN (?, ?)').bind(claves[1], claves[2]),
+    ]);
+}
+
 export async function crearSesion(db: D1Database, userId: string): Promise<string> {
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
   const vence = new Date(Date.now() + DIAS_SESION * 86_400_000).toISOString();
@@ -83,7 +111,7 @@ export async function requiereSesion(c: Context<App>, next: Next) {
   const token = tokenDe(c);
   if (!token) error(401, 'Inicia sesión para continuar');
   const fila = await c.env.DB.prepare(
-    `SELECT u.id, u.name, u.email, u.phone, u.status, u.permissions, u.agency_id, a.name AS agency_name, u.role, u.area,
+    `SELECT u.id, u.name, u.email, u.phone, u.status, u.permissions, u.agency_id, a.name AS agency_name, u.role, u.area, u.temp_until,
             (SELECT GROUP_CONCAT(agency_id) FROM user_agencies ua WHERE ua.user_id = u.id) AS agencias
        FROM sessions s
        JOIN users u ON u.id = s.user_id
@@ -94,6 +122,8 @@ export async function requiereSesion(c: Context<App>, next: Next) {
     .first<Omit<UsuarioSesion, 'permissions' | 'agencias'> & { permissions: string; agencias: string | null }>();
   if (!fila) error(401, 'Tu sesión expiró. Vuelve a iniciar sesión');
   if (fila.status !== 'activo') error(403, 'Tu cuenta no está activa');
+  // Con una contraseña temporal solo se puede poner la propia
+  if (fila.temp_until && !/\/api\/(yo|yo\/password|auth\/salir)$/.test(c.req.path)) error(403, 'Primero cambia tu contraseña temporal.');
   const agencias = new Set((fila.agencias ?? '').split(',').filter(Boolean));
   if (fila.agency_id) agencias.add(fila.agency_id);
   c.set('user', { ...fila, permissions: leerPermisos(fila.permissions), agencias: [...agencias] });

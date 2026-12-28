@@ -9,6 +9,7 @@ import { requiereSesion } from '../auth';
 import { avisar, personalDe } from '../avisos';
 import type { App, UsuarioSesion } from '../tipos';
 import { ahora, entero, error, fmtPrecio, nuevoId, texto } from '../util';
+import { avisarBuscados } from './prospectos';
 import { agenciaResponsable, claveR2, etiqueta, evento, MAX_FOTO, textoBusqueda, TIPOS_FOTO, empezarPreparacion } from './carros';
 
 const SELECT = `
@@ -249,6 +250,7 @@ avaluos.post('/:id/respuesta', async (c) => {
     body: 'El cliente aceptó la oferta. Falta ponerle precio y juntar sus papeles.',
     link: `/carros/${carId}`,
   });
+  await avisarBuscados(c, [carId]);
   return c.json({ ok: true, car_id: carId });
 });
 

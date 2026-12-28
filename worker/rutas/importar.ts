@@ -1,5 +1,6 @@
 // Alta de muchos autos a la vez desde una hoja de Excel. El archivo se lee en el teléfono o la computadora; aquí llegan las filas,
 // se revisan todas y se guardan juntas.
+import { avisarBuscados } from './prospectos';
 import type { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { motivoNoLinea, motivoNoMarca } from '../../shared/reglas';
@@ -105,6 +106,7 @@ export function montarImportar(carros: Hono<App>) {
         .prepare(`INSERT INTO car_events (id, car_id, user_id, type, message, created_at) SELECT ${j('ev')}, ${j('id')}, ?, 'creado', 'Dio de alta el carro en ' || ${j('donde')} || ' desde un archivo de Excel.', ? FROM json_each(?)`)
         .bind(u.id, t, datos),
     ]);
+    await avisarBuscados(c, buenas.map((x) => x.id as string));
     return c.json({ ok: true, ids: buenas.map((x) => x.id), filas: revision }, 201);
   });
 }

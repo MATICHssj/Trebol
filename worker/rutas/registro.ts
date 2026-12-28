@@ -32,7 +32,7 @@ const GRUPOS: Record<string, string[]> = {
   ventas: ['venta', 'entrega'],
   catalogo: ['catalogo'],
   avisos: ['reporte', 'conteo'],
-  operacion: ['papeles', 'gasto', 'taller', 'cita', 'cotizacion', 'llaves', 'preparacion', 'caseta'],
+  operacion: ['papeles', 'gasto', 'taller', 'cita', 'cotizacion', 'llaves', 'preparacion', 'caseta', 'dano', 'solicitud'],
 };
 
 /** Desde las 00:00 de la Ciudad de México (UTC−6) de una fecha AAAA-MM-DD. */
@@ -496,7 +496,7 @@ registro.get('/pendientes', async (c) => {
   const peso = { urgente: 0, atencion: 1, info: 2 };
   // Lo de los módulos apagados no se pide
   const apagados = await modulosApagados(db);
-  const MODULO: Record<string, string> = { taller: 'taller', papeles: 'papeles', cita: 'citas', avaluo: 'avaluos', guardia: 'guardias' };
+  const MODULO: Record<string, string> = { taller: 'taller', papeles: 'papeles', cita: 'citas', avaluo: 'avaluos', guardia: 'guardias', cliente: 'prospectos', solicitud: 'solicitudes' };
   const visibles = items.filter((x) => !apagados.includes(MODULO[x.icono] ?? ''));
   visibles.sort((a, b) => peso[a.nivel] - peso[b.nivel]);
   return c.json(visibles);

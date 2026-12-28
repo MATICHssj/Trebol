@@ -21,6 +21,8 @@ export interface UsuarioSesion {
   role: string;
   /** Línea: 'nuevo', 'seminuevo' o null (las dos) */
   area: string | null;
+  /** Tiene una contraseña temporal: hasta cuándo sirve */
+  temp_until: string | null;
   /** Todas las agencias a las que pertenece (la principal incluida) */
   agencias: string[];
 }

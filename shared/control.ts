@@ -112,10 +112,13 @@ export const METAS = {
 
 export const MODULOS: { clave: string; nombre: string; detalle: string; esencial?: boolean }[] = [
   { clave: 'caseta', nombre: 'Caseta', detalle: 'Revisar en la salida que cada auto tenga registro', esencial: true },
+  { clave: 'danos', nombre: 'Golpes y daños', detalle: 'Qué tiene cada auto y quién lo traía antes de que apareciera', esencial: true },
   { clave: 'resultados', nombre: 'Resultados', detalle: 'Cuánto se usa la app y cuánto tiempo ahorra', esencial: true },
   { clave: 'preparacion', nombre: 'Preparación', detalle: 'Etapas de cada auto hasta que está listo para venderse' },
   { clave: 'taller', nombre: 'Taller', detalle: 'Órdenes con costo y fecha prometida' },
   { clave: 'papeles', nombre: 'Papeles', detalle: 'Qué le falta a cada auto y qué está por vencer' },
+  { clave: 'prospectos', nombre: 'Seguimiento de clientes', detalle: 'Quién preguntó, qué busca y cuándo hay que llamarle' },
+  { clave: 'solicitudes', nombre: 'Pedidos entre agencias', detalle: 'Pedirle un auto a otra agencia del grupo' },
   { clave: 'citas', nombre: 'Citas y pruebas de manejo', detalle: 'Agenda de los asesores' },
   { clave: 'cotizaciones', nombre: 'Cotizaciones', detalle: 'Mensualidades y hoja para el cliente' },
   { clave: 'avaluos', nombre: 'Avalúos', detalle: 'Autos que los clientes dejan a cuenta' },
@@ -131,9 +134,10 @@ export const OCULTOS_PILOTO = MODULOS.filter((m) => !m.esencial).map((m) => m.cl
 export const MODULO_DE_RUTA: Record<string, string> = {
   caseta: 'caseta', resultados: 'resultados', preparacion: 'preparacion', taller: 'taller', papeles: 'papeles', citas: 'citas',
   cotizaciones: 'cotizaciones', avaluos: 'avaluos', rotacion: 'rotacion', ventas: 'ventas', guardias: 'guardias',
+  prospectos: 'prospectos', danos: 'danos', solicitudes: 'solicitudes',
 };
 /** Qué módulo está detrás de cada recordatorio. Una prueba de manejo en curso se avisa siempre. */
-export const MODULO_DE_AVISO: Record<string, string> = { cita: 'citas', taller: 'taller', papeles: 'papeles', guardia: 'guardias', avaluo: 'avaluos', caseta: 'caseta', preparacion: 'preparacion' };
+export const MODULO_DE_AVISO: Record<string, string> = { cita: 'citas', taller: 'taller', papeles: 'papeles', guardia: 'guardias', avaluo: 'avaluos', caseta: 'caseta', preparacion: 'preparacion', seguimiento: 'prospectos', busca: 'prospectos', dano: 'danos', solicitud: 'solicitudes' };
 
 /** Horas que alguien puede traer unas llaves antes de que la app le pida regresarlas */
 export const HORAS_LLAVES = 8;

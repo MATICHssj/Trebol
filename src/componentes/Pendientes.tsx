@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarDays, ClipboardCheck, FileText, Gauge, Handshake, ChevronDown, ChevronRight, CircleAlert, CircleCheck, ImageOff, Key, KeyRound, ListChecks, MoonStar, PackageCheck, Tag, Truck, UserCheck, Wrench } from 'lucide-react';
+import { ArrowRightLeft, CalendarClock, Contact, CalendarDays, ClipboardCheck, FileText, Gauge, Handshake, ChevronDown, ChevronRight, CircleAlert, CircleCheck, ImageOff, Key, KeyRound, ListChecks, MoonStar, PackageCheck, Tag, Truck, UserCheck, Wrench } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Pendiente } from '../../shared/tipos';
@@ -24,6 +24,8 @@ const ICONO: Record<Pendiente['icono'], ReactNode> = {
   llaves: <Key className="size-5" />,
   papeles: <FileText className="size-5" />,
   guardia: <MoonStar className="size-5" />,
+  cliente: <Contact className="size-5" />,
+  solicitud: <ArrowRightLeft className="size-5" />,
 };
 
 const ESTILO: Record<Pendiente['nivel'], { tarjeta: string; icono: string }> = {

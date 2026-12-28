@@ -23,6 +23,8 @@ export const TIPO_REGISTRO: Record<string, string> = {
   llaves: 'Lugar y llaves',
   preparacion: 'Preparación',
   caseta: 'Caseta',
+  dano: 'Golpes y daños',
+  solicitud: 'Pedido entre agencias',
   personal: 'Personal',
   lugar: 'Agencias y lugares',
 };

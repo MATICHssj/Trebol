@@ -43,6 +43,49 @@ function Pantalla({ children }: { children: ReactNode }) {
   );
 }
 
+/** Entró con una contraseña temporal: pone la suya antes de usar la app. */
+export function PonerContrasena() {
+  const { yo, salir, recargar } = useSesion();
+  const [nueva, setNueva] = useState('');
+  const [otra, setOtra] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  async function guardar(e: FormEvent) {
+    e.preventDefault();
+    if (nueva !== otra) return setError('Las dos contraseñas no son iguales');
+    setEnviando(true);
+    setError(null);
+    try {
+      await api('/yo/password', { body: { nueva } });
+      await recargar();
+    } catch (err) {
+      setError((err as Error).message);
+      setEnviando(false);
+    }
+  }
+  return (
+    <Pantalla>
+      <h1 className="text-xl font-bold text-slate-900">Pon tu contraseña</h1>
+      <p className="mt-1 mb-5 text-sm text-slate-500">Hola, {yo?.name.split(' ')[0]}. Entraste con una contraseña temporal. Escribe una que solo sepas tú.</p>
+      <form onSubmit={guardar} className="space-y-4">
+        <Campo etiqueta="Contraseña nueva" ayuda="Mínimo 8 caracteres">
+          <input className="entrada" type="password" autoComplete="new-password" required minLength={8} value={nueva} onChange={(e) => setNueva(e.target.value)} />
+        </Campo>
+        <Campo etiqueta="Escríbela otra vez">
+          <input className="entrada" type="password" autoComplete="new-password" required value={otra} onChange={(e) => setOtra(e.target.value)} />
+        </Campo>
+        {error && <MensajeError texto={error} />}
+        <button className="btn-primario w-full py-3" disabled={enviando}>
+          {enviando && <LoaderCircle className="size-4 animate-spin" />} Guardar y entrar
+        </button>
+      </form>
+      <button className="mt-4 w-full text-sm font-semibold text-slate-600" onClick={salir}>
+        Salir
+      </button>
+    </Pantalla>
+  );
+}
+
 export function Entrar() {
   const { entrar } = useSesion();
   const ubicacion = useLocation();
@@ -149,6 +192,10 @@ export function Entrar() {
           {enviando && <LoaderCircle className="size-4 animate-spin" />} Entrar
         </button>
       </form>
+      <details className="mt-4 text-sm text-slate-600">
+        <summary className="cursor-pointer text-center font-semibold text-marca-700">Olvidé mi contraseña</summary>
+        <p className="mt-2 rounded-xl bg-slate-50 p-3">Pídele a tu gerente o a Dirección una contraseña temporal. Te la dan desde «Personal», y al entrar pones una nueva.</p>
+      </details>
       <p className="mt-5 text-center text-sm text-slate-600">
         ¿No tienes cuenta?{' '}
         <Link to="/registro" className="font-semibold text-marca-700 hover:underline">

@@ -22,6 +22,8 @@ import { accesosDe } from '../secciones';
 import { useSesion } from '../sesion';
 import { enlaceLugar, esMia, tituloCarro, useDatos } from '../util';
 import { PrecioCarro, Renglon } from './Buscar';
+import { alcanceTotal } from '../../shared/roles';
+import { PrimerosPasos } from './Ayuda';
 import { Pendientes } from '../componentes/Pendientes';
 import { GRUPO } from '../grupo';
 
@@ -137,6 +139,7 @@ export function Portada() {
 
         {/* Lo que le toca a la persona hoy */}
         <Pendientes />
+        {yo && alcanceTotal(yo) && <PrimerosPasos corto />}
 
         {/* Accesos rápidos */}
         <section aria-label="Accesos rápidos">

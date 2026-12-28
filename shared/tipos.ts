@@ -276,7 +276,7 @@ export interface Pendiente {
   clave: string;
   /** urgente (rojo), atencion (ámbar), info (azul) */
   nivel: 'urgente' | 'atencion' | 'info';
-  icono: 'llegada' | 'llevas' | 'demora' | 'aviso' | 'cuentas' | 'foto' | 'precio' | 'antiguo' | 'conteo' | 'apartado' | 'cita' | 'prueba' | 'taller' | 'avaluo' | 'entrega' | 'llaves' | 'papeles' | 'guardia';
+  icono: 'llegada' | 'llevas' | 'demora' | 'aviso' | 'cuentas' | 'foto' | 'precio' | 'antiguo' | 'conteo' | 'apartado' | 'cita' | 'prueba' | 'taller' | 'avaluo' | 'entrega' | 'llaves' | 'papeles' | 'guardia' | 'cliente' | 'solicitud';
   titulo: string;
   detalle: string;
   enlace: string;

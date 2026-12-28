@@ -70,6 +70,8 @@ Para cambiar la marca de una copia ya entregada, se edita su archivo y se vuelve
 
 ### Ventas y clientes
 
+- **Seguimiento de clientes** (`/prospectos`): quién preguntó, qué busca, en qué va y cuándo llamarle. Las citas y cotizaciones con teléfono entran solas. Un teléfono solo lo lleva un asesor a la vez. Si no hay el auto que busca, el asesor recibe un aviso cuando entra o se libera uno en cualquier agencia. Los gerentes ven a su equipo y pueden pasarle un cliente a otro asesor.
+- **Pedidos entre agencias** (`/solicitudes`): se pide un auto desde su ficha, el gerente de la otra agencia dice sí o no, y al registrar la salida el pedido se cierra solo.
 - **Citas y pruebas de manejo** (`/citas`): agenda por día. Para salir a prueba hay que confirmar que se revisó la licencia; mientras el auto anda afuera no se puede mover ni vender, y a la hora se avisa.
 - **Cotización con crédito** (`/cotizaciones`): enganche, plazo y mensualidad con IVA sobre intereses, y una hoja con la marca del cliente para WhatsApp o imprimir. Tasa, comisión, enganche mínimo y plazos los pone la gerencia. **Los valores iniciales (14.9 % anual, 2 % de comisión, 20 % de enganche) son de ejemplo**: hay que cambiarlos por los de su financiera.
 - **Lista de entrega**: un auto vendido no se entrega hasta completar pago, factura, placas, lavado y llaves; el cliente firma en la pantalla.
@@ -78,6 +80,7 @@ Para cambiar la marca de una copia ya entregada, se edita su archivo y se vuelve
 
 - **Órdenes de taller** (`/taller`): qué se le va a hacer, dónde, cuánto cuesta y para cuándo. Avisa si se atrasa; al terminar, el costo se suma a los gastos del auto.
 - **Avalúos** (`/avaluos`): el asesor lo pide, el valuador revisa ocho puntos, toma fotos y pone la oferta; si el cliente acepta, pasa al inventario.
+- **Golpes y daños** (`/danos` y en cada ficha): qué tiene, dónde, con hasta cuatro fotos, y quién llevó el auto la última vez. Avisa al gerente y queda hasta que se marca como reparado. Al salir y al llegar se pueden anotar kilometraje y gasolina.
 - **Llaves y lugares** (`/llaves`): quién trae las llaves, desde cuándo, y en qué fila y cajón está cada auto.
 
 - **Caseta** (`/caseta`): sin registro, no sale. Quien cuida la salida escanea el auto y ve si tiene un traslado, una prueba o una entrega registrada. Si no, lo detiene, o anota quién autorizó la excepción y se avisa al gerente. Trae su propio puesto, que solo puede revisar.
@@ -88,6 +91,10 @@ Para cambiar la marca de una copia ya entregada, se edita su archivo y se vuelve
 - **Rotación y costo** (`/rotacion`): cuánto cuesta cada día tener parado cada auto, cuánto se ganaría hoy y qué hacer según los días que lleva. **La tasa (14 %) y el gasto fijo ($50 al día) son de ejemplo**: hay que poner los del cliente. Requiere el permiso «Costos y ganancia».
 - **Resultados** (`/resultados`): para saber si el piloto funcionó. Personal que la usa, salidas con registro, conteos que cuadran y tiempo para encontrar un auto, contra una meta. Un cronómetro mide las búsquedas sin la app y con ella, y de ahí sale el ahorro.
 - **Configuración** (`/configuracion`, Dirección y gerencia general): prender y apagar partes de la app, días de cada etapa y números de Rotación. «Solo lo básico» deja lo necesario para un piloto. Lo apagado no se borra.
+
+- **Respaldo y privacidad** (`/datos`): Dirección baja todo lo escrito en un archivo (sin fotos ni contraseñas). Dirección y gerencia general buscan los datos de un cliente y los borran si lo pide; los de una venta o una compra se conservan. El aviso de privacidad (`/privacidad`) se arma en Configuración y **debe revisarlo un abogado** antes de usarse.
+- **Contraseñas**: quien administra a una persona le puede dar una temporal, que sirve 24 horas y solo para poner una nueva. Tras varios intentos fallidos hay que esperar 15 minutos.
+- **Ayuda** (`/ayuda`): cómo se hace lo de todos los días, según el puesto, y los primeros pasos para estrenar la app.
 
 - **Guardias** (`/guardias`): quién abre, quién cierra y quién se queda el fin de semana en cada agencia, con reparto parejo por horas. Si alguien no puede, le pide a un compañero que lo cubra; la guardia sigue siendo suya hasta que el otro acepta.
 - **Reporte de ventas** (`/ventas`): por mes, agencia y asesor, ganancia, días para venderse y Excel. Cada gerente ve solo lo de sus agencias.
@@ -144,7 +151,7 @@ La primera cuenta que se registra en una base vacía queda como administrador.
 
 ## Demostración
 
-La demo no necesita servidor: la misma API (`worker/`) corre dentro del navegador sobre SQLite (sql.js), con los datos de ejemplo de `shared/demo.ts`. Los cambios se guardan solo en ese navegador. «Reiniciar datos» los deja como al principio. Trae un **recorrido guiado** de 30 pasos para presentarla (tocando «1 de 30» se salta al que se quiera), acceso rápido por persona y el botón «Simular sin señal».
+La demo no necesita servidor: la misma API (`worker/`) corre dentro del navegador sobre SQLite (sql.js), con los datos de ejemplo de `shared/demo.ts`. Los cambios se guardan solo en ese navegador. «Reiniciar datos» los deja como al principio. Trae un **recorrido guiado** de 34 pasos para presentarla (tocando «1 de 34» se salta al que se quiera), acceso rápido por persona y el botón «Simular sin señal».
 
 - `npm run demo -- <cliente>`: un solo archivo en `entregables/`.
 - `npm run build:demo`: carpeta `dist-demo/` (la usa el APK de demostración).

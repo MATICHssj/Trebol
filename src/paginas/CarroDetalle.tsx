@@ -35,6 +35,9 @@ import {
   Key,
   Sparkles,
   DoorOpen,
+  ShieldAlert,
+  ArrowRightLeft,
+  Contact,
 } from 'lucide-react';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -42,6 +45,8 @@ import { HORAS_DEMORA, motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, moti
 import { ESTADOS_CARRO, type CarroDetalle as TCarro, type EstadoCarro, type Reporte } from '../../shared/tipos';
 import type { Expediente } from '../../shared/tipos';
 import { api, ErrorApi, urlFoto } from '../api';
+import { DanosAuto, Medidor, PedirAuto } from '../carro/Cuidado';
+import { ModalCliente } from './Prospectos';
 import { AccionesVenta, CostosAuto, EntregaAuto, LugarYLlaves, OrdenesAuto, PapelesAuto, PreparacionAuto, PruebaEnCurso } from '../carro/Secciones';
 import { Campo, Cargando, EnlaceLugar, EnlacePersona, Encabezado, FotoCarro, InsigniaCondicion, InsigniaDias, InsigniaEstado, MensajeError, Modal, useConfirmar } from '../componentes/ui';
 import { IconoUbicacion, nombreTipo, OpcionesUbicacion } from '../componentes/Ubicaciones';
@@ -73,6 +78,8 @@ const ICONO_EVENTO: Record<string, ReactNode> = {
   llaves: <Key className="size-3.5" />,
   preparacion: <Sparkles className="size-3.5" />,
   caseta: <DoorOpen className="size-3.5" />,
+  dano: <ShieldAlert className="size-3.5" />,
+  solicitud: <ArrowRightLeft className="size-3.5" />,
 };
 
 const COLOR_EVENTO: Record<string, string> = {
@@ -91,6 +98,8 @@ const COLOR_EVENTO: Record<string, string> = {
   llaves: 'bg-oro-100 text-oro-700',
   preparacion: 'bg-violet-100 text-violet-700',
   caseta: 'bg-red-100 text-red-700',
+  dano: 'bg-red-100 text-red-700',
+  solicitud: 'bg-violet-100 text-violet-700',
 };
 
 type ModalAbierto = 'salida' | 'llegada' | 'cancelar' | 'eliminar' | 'aviso' | null;
@@ -109,6 +118,7 @@ export function CarroDetalle() {
   const { datos: c, error, cargando, recargar } = useDatos(() => api<TCarro>(`/carros/${id}`), [id], 20_000);
   const { datos: exp, recargar: recargarExp } = useDatos(() => api<Expediente>(`/carros/${id}/expediente`), [id], 20_000);
   const [modal, setModal] = useState<ModalAbierto>(null);
+  const [anotarDano, setAnotarDano] = useState(false);
   const [fotoGrande, setFotoGrande] = useState<string | null>(null);
 
   if (cargando && !c) return <Cargando />;
@@ -184,10 +194,12 @@ export function CarroDetalle() {
           <Galeria carro={c} alCambiar={refrescar} abrir={setFotoGrande} />
           {c.prueba ? <PruebaEnCurso {...seccion} /> : <TarjetaUbicacion carro={c} abrir={setModal} />}
           <LugarYLlaves carro={c} alCambiar={refrescar} />
+          {usa('solicitudes') && <PedirAuto carro={c} alCambiar={refrescar} />}
           <AvisoVenta carro={c} />
           {usa('preparacion') && <PreparacionAuto {...seccion} />}
           <EntregaAuto {...seccion} />
           <AccionesVenta {...seccion} />
+          {usa('danos') && <DanosAuto carro={c} alCambiar={refrescar} anotar={anotarDano} setAnotar={setAnotarDano} />}
           <Avisos carro={c} avisos={avisosAbiertos} alCambiar={refrescar} avisar={() => setModal('aviso')} />
           <section className="tarjeta p-4">
             <div className="mb-3 flex items-center justify-between">
@@ -257,6 +269,7 @@ export function CarroDetalle() {
           </section>
 
           <section className="tarjeta divide-y divide-slate-100 overflow-hidden">
+            {usa('prospectos') && puede('carros.vender') && c.status !== 'vendido' && <BotonCliente carro={c} />}
             <Link to={`/carros/${c.id}/etiqueta`} className="flex items-center gap-3 px-4 py-3 text-sm font-medium text-slate-800 hover:bg-slate-50">
               <QrCode className="size-4 text-slate-500" /> Etiqueta con código QR
             </Link>
@@ -285,7 +298,9 @@ export function CarroDetalle() {
       <ModalConfirmar
         abierto={modal === 'llegada'}
         cerrar={cerrar}
-        hecho={hecho}
+        hecho={(conDano) => (hecho(), conDano && setAnotarDano(true))}
+        conMedidor
+        conDano={usa('danos')}
         refrescar={refrescar}
         titulo="Confirmar llegada"
         texto={`Confirma que el carro ya está físicamente en ${c.transito?.to_agency_name}. Quedará registrado que tú lo recibiste.`}
@@ -326,6 +341,20 @@ export function CarroDetalle() {
         </button>
       )}
     </div>
+  );
+}
+
+/** Un cliente preguntó por este auto: entra a seguimiento. */
+function BotonCliente({ carro: c }: { carro: TCarro }) {
+  const navegar = useNavigate();
+  const [abierto, setAbierto] = useState(false);
+  return (
+    <>
+      <button onClick={() => setAbierto(true)} className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-slate-800 hover:bg-slate-50">
+        <Contact className="size-4 text-slate-500" /> Un cliente preguntó por él
+      </button>
+      {abierto && <ModalCliente carro={{ id: c.id, label: tituloCarro(c) }} cerrar={() => setAbierto(false)} hecho={(id) => navegar(`/prospectos/${id}`)} />}
+    </>
   );
 }
 
@@ -1011,6 +1040,7 @@ function ModalSalida({ carro, abierto, cerrar, hecho, refrescar }: { carro: TCar
   const [chofer, setChofer] = useState<string>('yo');
   const [otro, setOtro] = useState('');
   const [notas, setNotas] = useState('');
+  const [medida, setMedida] = useState({ km: '', fuel: '' });
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -1028,6 +1058,7 @@ function ModalSalida({ carro, abierto, cerrar, hecho, refrescar }: { carro: TCar
           driver_id: chofer === 'yo' ? yo?.id : chofer === 'otro' ? null : chofer,
           driver_name: chofer === 'otro' ? otro : null,
           notes: notas,
+          ...medida,
           estado: estadoSugerido && cambiarEstado ? estadoSugerido : null,
           traspaso: puedeTraspaso && traspaso,
         },
@@ -1035,6 +1066,7 @@ function ModalSalida({ carro, abierto, cerrar, hecho, refrescar }: { carro: TCar
       );
       setDestino('');
       setNotas('');
+      setMedida({ km: '', fuel: '' });
       hecho();
     } catch (err) {
       setError((err as Error).message);
@@ -1114,6 +1146,7 @@ function ModalSalida({ carro, abierto, cerrar, hecho, refrescar }: { carro: TCar
             <input className="entrada" required value={otro} onChange={(e) => setOtro(e.target.value)} placeholder="Ej. Grúa de traslados" />
           </Campo>
         )}
+        <Medidor {...medida} poner={setMedida} />
         <Campo etiqueta="Nota (opcional)">
           <input className="entrada" value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Ej. Para prueba de manejo, llaves en guantera…" />
         </Campo>
@@ -1190,8 +1223,12 @@ function ModalAviso({ carro, abierto, cerrar, hecho }: { carro: TCarro; abierto:
 function ModalConfirmar(props: {
   abierto: boolean;
   cerrar: () => void;
-  hecho: () => void;
+  hecho: (conDano?: boolean) => void;
   refrescar?: () => void;
+  /** Pide kilometraje y gasolina */
+  conMedidor?: boolean;
+  /** Ofrece anotar un golpe al terminar */
+  conDano?: boolean;
   titulo: string;
   texto: string;
   boton: string;
@@ -1207,6 +1244,8 @@ function ModalConfirmar(props: {
 }) {
   const [enviando, setEnviando] = useState(false);
   const [nota, setNota] = useState('');
+  const [medida, setMedida] = useState({ km: '', fuel: '' });
+  const [dano, setDano] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function confirmar() {
     setEnviando(true);
@@ -1217,11 +1256,13 @@ function ModalConfirmar(props: {
         setEnviando(false);
         return;
       }
-      const cuerpo = { ...props.cuerpo, ...(props.conMotivo ? { motivo: nota } : props.conNota ? { notes: nota } : {}) };
+      const cuerpo = { ...props.cuerpo, ...(props.conMotivo ? { motivo: nota } : props.conNota ? { notes: nota } : {}), ...(props.conMedidor ? medida : {}) };
       if (props.guardarSinSenal && (props.metodo ?? 'POST') === 'POST') await enviarOGuardar(props.ruta, cuerpo, props.guardarSinSenal);
       else await api(props.ruta, { method: props.metodo ?? 'POST', body: cuerpo });
       setNota('');
-      props.hecho();
+      setMedida({ km: '', fuel: '' });
+      setDano(false);
+      props.hecho(dano);
     } catch (e) {
       setError((e as Error).message);
       if (e instanceof ErrorApi && e.status === 409) props.refrescar?.();
@@ -1232,6 +1273,19 @@ function ModalConfirmar(props: {
   return (
     <Modal titulo={props.titulo} abierto={props.abierto} cerrar={props.cerrar}>
       <p className="text-sm text-slate-600">{props.texto}</p>
+      {props.conMedidor && (
+        <div className="mt-4">
+          <Medidor {...medida} poner={setMedida} />
+        </div>
+      )}
+      {props.conDano && (
+        <label className="mt-4 flex items-start gap-3 rounded-xl bg-amber-50 p-3 text-sm text-slate-800 ring-1 ring-amber-200">
+          <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-amber-600" checked={dano} onChange={(e) => setDano(e.target.checked)} />
+          <span>
+            <b>Trae un golpe o daño nuevo.</b> Al confirmar, lo anotas con foto.
+          </span>
+        </label>
+      )}
       {(props.conNota || props.conMotivo) && (
         <div className="mt-4">
           <Campo etiqueta={props.conMotivo ?? 'Nota (opcional)'}>

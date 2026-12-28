@@ -8,7 +8,7 @@ import { Buscar } from './paginas/Buscar';
 import { CarroDetalle } from './paginas/CarroDetalle';
 import { CarroFormulario } from './paginas/CarroFormulario';
 import { Cuenta } from './paginas/Cuenta';
-import { Entrar, Registro } from './paginas/Acceso';
+import { Entrar, PonerContrasena, Registro } from './paginas/Acceso';
 import { Instalar, PantallaInstalar } from './paginas/Instalar';
 import { Mas } from './paginas/Mas';
 import { Inicio } from './paginas/Inicio';
@@ -35,6 +35,12 @@ import { Configuracion } from './paginas/Configuracion';
 import { Preparacion } from './paginas/Preparacion';
 import { Resultados } from './paginas/Resultados';
 import { Rotacion } from './paginas/Rotacion';
+import { Ayuda } from './paginas/Ayuda';
+import { Danos } from './paginas/Danos';
+import { Datos } from './paginas/Datos';
+import { Privacidad } from './paginas/Privacidad';
+import { ProspectoPagina, Prospectos } from './paginas/Prospectos';
+import { Solicitudes } from './paginas/Solicitudes';
 import { Papeles } from './paginas/Papeles';
 import { Taller } from './paginas/Taller';
 import { Ventas } from './paginas/Ventas';
@@ -116,10 +122,12 @@ function Aplicacion() {
         <Route path="/c/:id" element={<Ficha />} />
         {/* Instalar la app no pide entrar: se puede compartir el enlace */}
         <Route path="/instalar" element={<PantallaInstalar />} />
+        <Route path="/privacidad" element={<Privacidad />} />
         <Route path="*" element={<Entrar />} />
       </Routes>
     );
   }
+  if (yo.temp_until) return <PonerContrasena />;
 
   return (
     <ProveedorApartado>
@@ -127,6 +135,7 @@ function Aplicacion() {
       <Route path="/c/:id" element={<RedireccionQR />} />
       <Route path="/registro" element={<Navigate to="/" replace />} />
       <Route path="/entrar" element={<DespuesDeEntrar />} />
+      <Route path="/privacidad" element={<Privacidad />} />
       <Route path="/ficha/:id" element={<Ficha previa />} />
       <Route element={<Marco />}>
         <Route index element={<Portada />} />
@@ -145,6 +154,12 @@ function Aplicacion() {
         <Route path="cotizaciones/:id" element={<CotizacionHoja />} />
         <Route path="avaluos" element={<Avaluos />} />
         <Route path="avaluos/:id" element={<AvaluoPagina />} />
+        <Route path="prospectos" element={<Prospectos />} />
+        <Route path="prospectos/:id" element={<ProspectoPagina />} />
+        <Route path="solicitudes" element={<Solicitudes />} />
+        <Route path="danos" element={<Danos />} />
+        <Route path="datos" element={<Datos />} />
+        <Route path="ayuda" element={<Ayuda />} />
         <Route path="taller" element={<Taller />} />
         <Route path="papeles" element={<Papeles />} />
         <Route path="llaves" element={<Llaves />} />

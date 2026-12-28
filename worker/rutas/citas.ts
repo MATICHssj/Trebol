@@ -6,6 +6,7 @@ import { requiereSesion } from '../auth';
 import { avisar } from '../avisos';
 import type { App, UsuarioSesion } from '../tipos';
 import { ahora, error, fechaOpcional, haceTexto, hoyMexico, nuevoId, texto } from '../util';
+import { seguirCliente } from './prospectos';
 import { buscarCarro, etiqueta, evento, nombreAgencia, type FilaCarro } from './carros';
 
 export const SELECT_CITA = `
@@ -116,20 +117,25 @@ citas.post('/', async (c) => {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(id, kind, carId, agencia, cliente, tel, quien.id, cuando, texto(b.notes, 500), u.id, t, t);
+  const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date(cuando));
+  const seguir = await seguirCliente(db, {
+    nombre: cliente, tel, asesor: quien.id, carro: carId, etapa: 'cita', quien: u.id, sigue: dia,
+    mensaje: yaSale ? `Salió a prueba de manejo con el ${etiqueta(carro!)}.` : `Quedó cita para el ${dia.slice(8)}/${dia.slice(5, 7)}${carro ? ` por el ${etiqueta(carro)}` : ''}.`,
+  });
   if (yaSale) {
     if (kind !== 'prueba' || !carro) error(400, 'Elige el auto que va a probar');
     if (b.licencia !== true) error(400, 'Antes de prestar el auto, revisa la licencia de manejo del cliente.');
     const m = motivoNoPrueba(carro);
     if (m) error(409, m);
-    await enLote(db, [alta, ...salir(db, id, carro, quien, u, t)]);
+    await enLote(db, [alta, ...salir(db, id, carro, quien, u, t), ...seguir]);
   } else {
-    await alta.run();
+    await db.batch([alta, ...seguir]);
     if (quien.id !== u.id) {
       await avisar(c, [quien.id], {
         kind: 'cita',
         title: `${u.name} te agendó una cita con ${cliente}`,
         body: `${kind === 'prueba' ? 'Prueba de manejo' : 'Visita'}${carro ? ` del ${etiqueta(carro)}` : ''} en ${nombreAg}.`,
-        link: `/citas?dia=${new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date(cuando))}`,
+        link: `/citas?dia=${dia}`,
       });
     }
   }

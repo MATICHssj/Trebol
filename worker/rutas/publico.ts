@@ -1,4 +1,6 @@
 import { Hono } from 'hono';
+import { PRIVACIDAD_INICIAL, privacidadLista } from '../../shared/clientes';
+import { leerAjuste } from '../ajustes';
 import type { CarroPublico } from '../../shared/tipos';
 import type { App } from '../tipos';
 import { hoyMexico } from '../util';
@@ -11,6 +13,12 @@ export const publico = new Hono<App>();
 // Visible para quien escanea: con la ficha encendida, disponible y en (o rumbo a) una agencia o bodega.
 const VISIBLE = `c.deleted_at IS NULL AND c.published = 1 AND c.status = 'disponible'
   AND COALESCE(ta.kind, a.kind) IN ('agencia', 'bodega')`;
+
+/** El aviso de privacidad, para mandárselo a los clientes. */
+publico.get('/privacidad', async (c) => {
+  const p = await leerAjuste(c.env.DB, 'privacidad', PRIVACIDAD_INICIAL);
+  return c.json(privacidadLista(p) ? p : null);
+});
 
 publico.get('/carros/:id', async (c) => {
   const id = c.req.param('id');

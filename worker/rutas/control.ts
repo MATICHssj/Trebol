@@ -4,6 +4,7 @@ import {
   costoParado, decidirPaso, diasDesdeAlta, ETAPAS, HORAS_LLAVES, esEtapa, esModulo, MODULOS, nombreEtapa, PREPARACION_INICIAL, rangoDe, ROTACION_INICIAL,
   type AjustesPreparacion, type AjustesRotacion,
 } from '../../shared/control';
+import { PRIVACIDAD_INICIAL } from '../../shared/clientes';
 import { administraPersonal, alcanceTotal, esLinea } from '../../shared/roles';
 import { guardarAjuste, leerAjuste, modulosApagados } from '../ajustes';
 import { misAgencias } from '../alcance';
@@ -379,6 +380,7 @@ ajustes.get('/', async (c) => {
     preparacion: await leerPreparacion(db),
     rotacion: await leerAjuste<AjustesRotacion>(db, 'rotacion', ROTACION_INICIAL),
     valor: await leerAjuste(db, 'valor', VALOR_INICIAL),
+    privacidad: await leerAjuste(db, 'privacidad', PRIVACIDAD_INICIAL),
   });
 });
 
@@ -402,6 +404,9 @@ ajustes.put('/:cual', async (c) => {
     valor = { tasa: numero(b.tasa, 'La tasa anual', 0, 60), fijo: numero(b.fijo, 'El gasto fijo al día', 0, 5000), gracia: Math.round(numero(b.gracia, 'Los días sin intereses', 0, 365)) };
   } else if (cual === 'valor') {
     valor = { busquedas_dia: numero(b.busquedas_dia, 'Las búsquedas al día', 1, 1000), costo_hora: numero(b.costo_hora, 'El costo por hora', 1, 5000) };
+  } else if (cual === 'privacidad') {
+    const pide = (v: unknown, n: string) => texto(v, 200) ?? error(400, `Escribe ${n}`);
+    valor = { responsable: pide(b.responsable, 'el nombre de la empresa'), domicilio: pide(b.domicilio, 'el domicilio'), contacto: pide(b.contacto, 'el correo o teléfono para solicitudes') };
   } else {
     error(404, 'No existe ese ajuste');
   }
