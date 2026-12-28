@@ -1,4 +1,4 @@
-import { CarFront, Navigation, Pencil, Plus } from 'lucide-react';
+import { CarFront, Navigation, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { enlaceComoLlegar, enlaceWaze, TIPOS_UBICACION, type TipoUbicacion } from '../../shared/mapas';
@@ -60,7 +60,7 @@ function Tarjeta({ a, elegida, elegir }: { a: Agencia; elegida: boolean; elegir:
           <div className="flex items-start justify-between gap-2">
             <h3 className="font-bold text-slate-900">
               {a.name}
-              {!a.active && <span className="ml-1.5 text-xs font-medium text-slate-500">(desactivada)</span>}
+              {!a.active && <span className="ml-1.5 text-xs font-medium text-slate-500">(quitado)</span>}
             </h3>
             <span className="shrink-0 text-xs font-medium text-slate-500">{nombreTipo(a.kind)}</span>
           </div>
@@ -80,7 +80,12 @@ function Tarjeta({ a, elegida, elegir }: { a: Agencia; elegida: boolean; elegir:
         {a.lat === null && <span className="self-center text-xs text-amber-700">Sin ubicación en el mapa</span>}
         {puede('agencias.gestionar') && (
           <Link to={`/ubicaciones/${a.id}/editar`} className="btn px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-100">
-            <Pencil className="size-3.5" /> {a.lat === null ? 'Ponerla en el mapa' : 'Editar o quitar'}
+            <Pencil className="size-3.5" /> {a.active ? 'Cambiar nombre o datos' : 'Volver a ponerlo'}
+          </Link>
+        )}
+        {!!a.active && puede('agencias.gestionar') && (
+          <Link to={`/ubicaciones/${a.id}/editar#quitar`} className="btn px-3 py-1.5 text-xs text-red-700 hover:bg-red-50" aria-label={`Quitar ${a.name}`}>
+            <Trash2 className="size-3.5" /> Quitar
           </Link>
         )}
       </div>
@@ -107,6 +112,7 @@ export function Ubicaciones() {
   const todas = datos ?? [];
   const lista = todas.filter((a) => !tipo || a.kind === tipo);
   const activas = lista.filter((a) => a.active);
+  const quitadas = lista.filter((a) => !a.active);
 
   function elegir(id: string) {
     setElegida(id);
@@ -152,10 +158,22 @@ export function Ubicaciones() {
       </p>
 
       <div className="grid gap-2.5 md:grid-cols-2">
-        {lista.map((a) => (
+        {activas.map((a) => (
           <Tarjeta key={a.id} a={a} elegida={a.id === elegida} elegir={() => setElegida(a.id)} />
         ))}
       </div>
+      {quitadas.length > 0 && (
+        <details className="tarjeta p-4">
+          <summary className="cursor-pointer font-semibold text-slate-900">
+            Lugares quitados <span className="font-normal text-slate-500">{quitadas.length}</span>
+          </summary>
+          <div className="mt-3 grid gap-2.5 md:grid-cols-2">
+            {quitadas.map((a) => (
+              <Tarjeta key={a.id} a={a} elegida={false} elegir={() => {}} />
+            ))}
+          </div>
+        </details>
+      )}
     </div>
   );
 }

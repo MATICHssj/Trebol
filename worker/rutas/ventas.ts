@@ -1,6 +1,6 @@
 // Reporte de ventas: lo vendido en un periodo, de las agencias y la línea de quien consulta.
 import { Hono } from 'hono';
-import { esLinea } from '../../shared/roles';
+import { alcanceTotal, esLinea } from '../../shared/roles';
 import type { Venta } from '../../shared/tipos';
 import { inicioDia, misAgencias } from '../alcance';
 import { exigir, requiereSesion } from '../auth';
@@ -19,7 +19,10 @@ ventas.get('/', async (c) => {
   const desde = fechaOpcional(q.desde, 'Desde') ?? `${hoy.slice(0, 7)}-01`;
   const hasta = fechaOpcional(q.hasta, 'Hasta') ?? hoy;
   const linea = esLinea(u.area) ? u.area : esLinea(q.linea) ? q.linea : null;
-  const mias = await misAgencias(c.env.DB, u);
+  // Quien ve todo el grupo ve también lo que vendieron las agencias que ya se quitaron
+  const mias = alcanceTotal(u)
+    ? (await c.env.DB.prepare("SELECT id FROM agencies WHERE kind IN ('agencia', 'bodega')").all<{ id: string }>()).results.map((a) => a.id)
+    : await misAgencias(c.env.DB, u);
   const costos = u.permissions.includes('costos.ver');
   const { results } = await c.env.DB.prepare(
     `SELECT c.id, c.brand, c.model, c.year, c.version, c.color, c.condition, c.stock_number, c.home_agency_id AS agency_id, a.name AS agency_name,

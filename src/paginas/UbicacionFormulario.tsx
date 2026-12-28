@@ -1,7 +1,7 @@
 import { CLIENTE } from '../grupo';
 import { Crosshair, ExternalLink, Link2, LoaderCircle, Power, Search, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { enlaceVerEnMapa, esEnlaceCorto, leerEnlaceMapa, TIPOS_UBICACION, type Punto, type TipoUbicacion } from '../../shared/mapas';
 import type { Agencia } from '../../shared/tipos';
 import { api } from '../api';
@@ -139,7 +139,7 @@ export function UbicacionFormulario() {
 
   return (
     <form onSubmit={guardar} className="mx-auto max-w-3xl space-y-4 pb-24 md:pb-4">
-      <Encabezado titulo={editando ? 'Editar lugar' : 'Nuevo lugar'} subtitulo="Agencia, taller, bodega o cualquier lugar donde pueda estar un carro." atras />
+      <Encabezado titulo={editando ? f.name || 'Editar lugar' : 'Nuevo lugar'} subtitulo={editando ? 'Cambia su nombre o sus datos. Todos lo ven al momento.' : 'Agencia, taller, bodega o cualquier lugar donde pueda estar un carro.'} atras />
 
       <section className="tarjeta space-y-4 p-4 sm:p-5">
         <div>
@@ -287,7 +287,7 @@ export function UbicacionFormulario() {
         </Campo>
       </section>
 
-      {editando && id && <QuitarLugar id={id} nombre={f.name} activo={!!f.active} alCambiar={(activo) => setF({ ...f, active: activo ? 1 : 0 })} />}
+      {editando && id && <QuitarLugar id={id} otros={otras.filter((a) => a.kind === 'agencia' || a.kind === 'bodega')} nombre={f.name} activo={!!f.active} alCambiar={(activo) => setF({ ...f, active: activo ? 1 : 0 })} />}
 
       {error && <MensajeError texto={error} />}
       <div className="pb-seguro fixed inset-x-0 bottom-[60px] z-20 border-t border-slate-200 bg-white/95 p-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0">
@@ -306,68 +306,86 @@ interface Uso {
   personas: number;
   historial: boolean;
   motivo_no_desactivar: string | null;
+  motivo_no_cerrar: string | null;
 }
 
-/** Desactivar, reactivar o eliminar un lugar, explicando qué lo impide. */
-function QuitarLugar({ id, nombre, activo, alCambiar }: { id: string; nombre: string; activo: boolean; alCambiar: (activo: boolean) => void }) {
+/** Quitar un lugar (pasando a otro lo que tenga), volver a ponerlo o eliminarlo si nunca se usó. */
+function QuitarLugar({ id, nombre, activo, otros, alCambiar }: { id: string; nombre: string; activo: boolean; otros: Agencia[]; alCambiar: (activo: boolean) => void }) {
   const navegar = useNavigate();
+  const { hash } = useLocation();
+  const { puede, recargar: recargarYo } = useSesion();
   const { preguntar, dialogo } = useConfirmar();
   const { datos: uso, recargar } = useDatos(() => api<Uso>(`/agencias/${id}/uso`), [id]);
+  const [destino, setDestino] = useState('');
+  const [yaEstan, setYaEstan] = useState(false);
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function cambiarActivo(nuevo: boolean) {
-    if (
-      !(await preguntar(
-        nuevo ? `Reactivar ${nombre}` : `Desactivar ${nombre}`,
-        nuevo
-          ? 'Volverá a aparecer para mover carros y asignar personal.'
-          : 'Dejará de aparecer para mover carros y asignar personal. Su historial (traslados, conteos, carros que estuvieron ahí) se conserva y lo puedes reactivar cuando quieras.',
-        nuevo ? 'Reactivar' : 'Desactivar',
-        !nuevo,
-      ))
-    )
-      return;
+  // Se llega aquí con «Quitar» desde la lista
+  useEffect(() => {
+    if (uso && hash === '#quitar') document.getElementById('quitar')?.scrollIntoView({ block: 'center' });
+  }, [uso, hash]);
+
+  async function hacer(accion: () => Promise<unknown>, despues?: () => void) {
     setTrabajando(true);
     setError(null);
     try {
-      await api(`/agencias/${id}/activa`, { body: { active: nuevo } });
+      await accion();
       await refrescarAgencias();
-      alCambiar(nuevo);
+      if (despues) return despues();
       recargar(true);
     } catch (e) {
       setError((e as Error).message);
-    } finally {
-      setTrabajando(false);
+      recargar(true);
     }
+    setTrabajando(false);
   }
+  const salir = () => navegar('/ubicaciones', { replace: true });
 
+  async function quitar() {
+    if (!(await preguntar(`Quitar ${nombre}`, 'Dejará de aparecer para mover carros y asignar personal. Su historial se conserva y la puedes volver a poner cuando quieras.', 'Quitar', true))) return;
+    await hacer(() => api(`/agencias/${id}/activa`, { body: { active: false } }), salir);
+  }
+  async function cerrar() {
+    const d = otros.find((a) => a.id === destino);
+    if (!d || !uso) return;
+    const que = [uso.aqui && `${uso.aqui} ${uso.aqui === 1 ? 'carro' : 'carros'}`, uso.personas && `${uso.personas} ${uso.personas === 1 ? 'persona' : 'personas'}`].filter(Boolean).join(', ');
+    if (!(await preguntar(`Quitar ${nombre}`, `Pasa a ${d.name}: ${que ? `${que}, y ` : ''}las citas, clientes, avalúos y guardias pendientes. El historial de ${nombre} se conserva. Si después la vuelves a poner, lo que pasaste no regresa solo.`, 'Quitar y pasar todo', true))) return;
+    await hacer(
+      () => api(`/agencias/${id}/cerrar`, { body: { destino, ya_estan: yaEstan } }),
+      () => {
+        recargarYo();
+        salir();
+      },
+    );
+  }
+  async function reactivar() {
+    await hacer(async () => {
+      await api(`/agencias/${id}/activa`, { body: { active: true } });
+      alCambiar(true);
+    });
+  }
   async function eliminar() {
     if (!(await preguntar(`Eliminar ${nombre}`, 'Se borra para siempre. Solo es posible porque nunca se usó.', 'Eliminar', true))) return;
-    setTrabajando(true);
-    setError(null);
-    try {
-      await api(`/agencias/${id}`, { method: 'DELETE' });
-      await refrescarAgencias();
-      navegar('/ubicaciones', { replace: true });
-    } catch (e) {
-      setError((e as Error).message);
-      setTrabajando(false);
-    }
+    await hacer(() => api(`/agencias/${id}`, { method: 'DELETE' }), salir);
   }
 
+  const conCosas = !!uso?.motivo_no_desactivar;
+  const pasar = activo && conCosas && !uso?.motivo_no_cerrar && puede('usuarios.gestionar');
   return (
-    <section className="tarjeta space-y-3 border-red-100 p-4 sm:p-5">
+    <section id="quitar" className="tarjeta space-y-3 border-red-100 p-4 sm:p-5">
       {dialogo}
       <div>
-        <h2 className="font-semibold text-slate-900">{activo ? 'Quitar este lugar' : 'Lugar desactivado'}</h2>
+        <h2 className="font-semibold text-slate-900">{activo ? `Quitar ${nombre}` : 'Este lugar está quitado'}</h2>
         <p className="text-sm text-slate-600">
-          {activo
-            ? 'Desactívalo si ya no se usa (cerró, ya no trabajan con ese taller…). Si se dio de alta por error y nunca se usó, lo puedes eliminar.'
-            : 'No aparece para mover carros ni asignar personal. Su historial se conserva.'}
+          {!activo
+            ? 'No aparece para mover carros ni asignar personal. Su historial se conserva.'
+            : pasar
+              ? 'Todavía tiene cosas. Elige a dónde pasan y se mueven todas de una vez. Su historial se conserva.'
+              : 'Úsalo si cerró o ya no trabajan con ese lugar. Su historial se conserva y lo puedes volver a poner.'}
         </p>
       </div>
-      {uso && (
+      {activo && uso && conCosas && (
         <ul className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
           {[
             [uso.aqui, 'carros ahí'],
@@ -382,16 +400,44 @@ function QuitarLugar({ id, nombre, activo, alCambiar }: { id: string; nombre: st
           ))}
         </ul>
       )}
-      {activo && uso?.motivo_no_desactivar && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">{uso.motivo_no_desactivar}</p>}
+      {activo && conCosas && !pasar && (
+        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">{uso?.motivo_no_cerrar ?? uso?.motivo_no_desactivar}</p>
+      )}
+      {pasar && uso && (
+        <>
+          <Campo etiqueta="Pasar todo a">
+            <select className="entrada" value={destino} onChange={(e) => (setDestino(e.target.value), setYaEstan(false))}>
+              <option value="">Elige una agencia…</option>
+              {otros.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </Campo>
+          {uso.aqui > 0 && destino && (
+            <label className="flex items-start gap-3 text-[15px] text-slate-800">
+              <input type="checkbox" className="mt-0.5 size-5 shrink-0" checked={yaEstan} onChange={(e) => setYaEstan(e.target.checked)} />
+              <span>
+                {uso.aqui === 1 ? 'El carro ya está' : `Los ${uso.aqui} carros ya están`} en {otros.find((a) => a.id === destino)?.name}
+              </span>
+            </label>
+          )}
+        </>
+      )}
       {error && <MensajeError texto={error} />}
       <div className="flex flex-wrap gap-2">
-        {activo ? (
-          <button type="button" className="btn-secundario text-red-700" disabled={trabajando || !uso || !!uso.motivo_no_desactivar} onClick={() => cambiarActivo(false)}>
-            {trabajando && <LoaderCircle className="size-4 animate-spin" />} <Power className="size-4" /> Desactivar
+        {!activo ? (
+          <button type="button" className="btn-secundario" disabled={trabajando} onClick={reactivar}>
+            <Power className="size-4" /> Volver a ponerlo
+          </button>
+        ) : pasar ? (
+          <button type="button" className="btn-secundario text-red-700" disabled={trabajando || !destino || (!!uso?.aqui && !yaEstan)} onClick={cerrar}>
+            {trabajando && <LoaderCircle className="size-4 animate-spin" />} <Power className="size-4" /> Quitar y pasar todo
           </button>
         ) : (
-          <button type="button" className="btn-secundario" disabled={trabajando} onClick={() => cambiarActivo(true)}>
-            <Power className="size-4" /> Reactivar
+          <button type="button" className="btn-secundario text-red-700" disabled={trabajando || !uso || conCosas} onClick={quitar}>
+            {trabajando && <LoaderCircle className="size-4 animate-spin" />} <Power className="size-4" /> Quitar
           </button>
         )}
         {uso && !uso.historial && (
@@ -400,7 +446,6 @@ function QuitarLugar({ id, nombre, activo, alCambiar }: { id: string; nombre: st
           </button>
         )}
       </div>
-      {uso?.historial && <p className="text-xs text-slate-500">Tiene historial, así que no se puede eliminar; desactivarlo conserva todo lo que pasó ahí.</p>}
     </section>
   );
 }

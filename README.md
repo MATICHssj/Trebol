@@ -7,7 +7,7 @@ App para el **personal** de una agencia o de un grupo de agencias: dice **dónde
 - **Solo para el personal**: todo pide cuenta. La única página abierta es la que abre el QR de un carro (`/c/<id>`).
 - **QR para visitantes**: quien está en la agencia escanea la etiqueta del parabrisas y ve la información de **ese** carro y nada más: fotos, precio, oferta, características y en qué agencia está. No muestra placas, VIN, notas, historial ni otros carros, y no hay catálogo. Si el carro ya no está disponible, lo dice.
 - **La marca la ponemos nosotros**: nombre, colores y logo se fijan al preparar la copia. En la app no hay opción para cambiarlos.
-- **Lo demás lo maneja el cliente**: qué partes de la app usa, agregar y quitar agencias, talleres y patios, personal y puestos, autos, precios, ofertas, condiciones de crédito y guardias.
+- **Lo demás lo maneja el cliente**: qué partes de la app usa, agregar, cambiar de nombre y quitar agencias, talleres y patios (al quitar uno, sus autos, su gente y sus pendientes pasan a otro de una vez), personal y puestos, autos, precios, ofertas, condiciones de crédito y guardias.
 
 ## Un cliente nuevo
 

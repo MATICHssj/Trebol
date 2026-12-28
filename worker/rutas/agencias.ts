@@ -1,8 +1,11 @@
 import { Hono } from 'hono';
 import { esEnlaceCorto, esTipoUbicacion, leerEnlaceMapa, puntoValido } from '../../shared/mapas';
+import { motivoNoMarca } from '../../shared/reglas';
+import { alcanceTotal } from '../../shared/roles';
 import { exigir, requiereSesion } from '../auth';
+import { avisar } from '../avisos';
 import type { App } from '../tipos';
-import { ahora, error, nuevoId, texto } from '../util';
+import { ahora, error, hoyMexico, nuevoId, texto } from '../util';
 
 // "Agencias" en la base; en la app se llaman ubicaciones: agencias, talleres, bodegas u otros lugares.
 export const agencias = new Hono<App>();
@@ -41,6 +44,15 @@ function camposUbicacion(b: Record<string, unknown>) {
   return { name, kind, brand, lat, lng, maps_url: maps, address: texto(b.address, 300), phone: texto(b.phone, 40), notes: texto(b.notes, 1000) };
 }
 
+const parecido = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+/** Dos lugares en uso no se pueden llamar igual: nadie sabría a cuál mandar el auto. */
+async function exigirNombreLibre(db: D1Database, nombre: string, menos: string | null) {
+  const { results } = await db.prepare('SELECT id, name FROM agencies WHERE active = 1').all<{ id: string; name: string }>();
+  const otro = results.find((a) => a.id !== menos && parecido(a.name) === parecido(nombre));
+  if (otro) error(409, `Ya hay un lugar que se llama ${otro.name}. Ponle otro nombre para que nadie los confunda.`);
+}
+
 /** Deja constancia en el registro de lo que se le hizo a un lugar. */
 function eventoLugar(db: D1Database, agencyId: string, nombre: string, actor: string, mensaje: string) {
   return db
@@ -60,6 +72,8 @@ async function usoDe(db: D1Database, id: string) {
          (SELECT COUNT(*) FROM cars WHERE home_agency_id = ?1 AND deleted_at IS NULL AND status != 'vendido' AND (agency_id IS NOT ?1 OR transit_id IS NOT NULL)) AS suyos_fuera,
          (SELECT COUNT(*) FROM movements WHERE to_agency_id = ?1 AND status = 'transito') AS llegando,
          (SELECT COUNT(*) FROM user_agencies ua JOIN users us ON us.id = ua.user_id WHERE ua.agency_id = ?1 AND us.status IN ('activo', 'pendiente')) AS personas,
+         (SELECT COUNT(*) FROM cars WHERE agency_id = ?1 AND deleted_at IS NULL AND transit_id IS NOT NULL) AS saliendo,
+         (SELECT COUNT(*) FROM appointments p JOIN cars x ON x.id = p.car_id WHERE p.status = 'en_prueba' AND (p.agency_id = ?1 OR x.agency_id = ?1)) AS pruebas,
          (SELECT COUNT(*) FROM movements WHERE from_agency_id = ?1 OR to_agency_id = ?1) AS traslados,
          (SELECT COUNT(*) FROM cars WHERE agency_id = ?1 OR home_agency_id = ?1 OR seen_agency_id = ?1) AS carros_historial,
          (SELECT COUNT(*) FROM reports WHERE agency_id = ?1) AS avisos,
@@ -77,6 +91,8 @@ async function usoDe(db: D1Database, id: string) {
     aqui: n('aqui'),
     suyos_fuera: n('suyos_fuera'),
     llegando: n('llegando'),
+    saliendo: n('saliendo'),
+    pruebas: n('pruebas'),
     personas: n('personas'),
     ordenes_abiertas: n('ordenes_abiertas'),
     historial: n('traslados') + n('carros_historial') + n('avisos') + n('conteos') + n('principal_de') + n('personas') + n('ordenes') + n('agenda') > 0,
@@ -94,17 +110,28 @@ function motivoNoDesactivar(nombre: string, u: Awaited<ReturnType<typeof usoDe>>
   return falta.length ? `Antes de quitar ${nombre}: ${falta.join('; ')}.` : null;
 }
 
+/** Lo que hay que terminar antes de cerrar un lugar, aunque lo demás se pase a otro (null = nada). */
+function motivoNoCerrar(u: Awaited<ReturnType<typeof usoDe>>): string | null {
+  const falta: string[] = [];
+  const camino = u.llegando + u.saliendo;
+  if (camino) falta.push(`${camino} ${camino === 1 ? 'carro va' : 'carros van'} en camino (confirma o cancela esos traslados)`);
+  if (u.pruebas) falta.push(`${u.pruebas} ${u.pruebas === 1 ? 'carro anda' : 'carros andan'} en prueba de manejo (espera a que regresen)`);
+  if (u.ordenes_abiertas) falta.push(`${u.ordenes_abiertas} ${u.ordenes_abiertas === 1 ? 'orden de taller sigue abierta' : 'órdenes de taller siguen abiertas'} (ciérralas en Taller)`);
+  return falta.length ? `Primero hay que terminar esto: ${falta.join('; ')}.` : null;
+}
+
 agencias.get('/:id/uso', async (c) => {
   exigir(c, 'agencias.gestionar');
   const a = await c.env.DB.prepare('SELECT id, name, active FROM agencies WHERE id = ?').bind(c.req.param('id')).first<{ id: string; name: string; active: number }>();
   if (!a) error(404, 'No existe ese lugar');
   const u = await usoDe(c.env.DB, a.id);
-  return c.json({ ...u, motivo_no_desactivar: motivoNoDesactivar(a.name, u) });
+  return c.json({ ...u, motivo_no_desactivar: motivoNoDesactivar(a.name, u), motivo_no_cerrar: motivoNoCerrar(u) });
 });
 
 agencias.post('/', async (c) => {
   exigir(c, 'agencias.gestionar');
   const f = camposUbicacion(await c.req.json<Record<string, unknown>>());
+  await exigirNombreLibre(c.env.DB, f.name, null);
   const id = nuevoId(8);
   await c.env.DB.batch([
     c.env.DB.prepare(
@@ -132,6 +159,7 @@ agencias.put('/:id', async (c) => {
     const m = motivoNoDesactivar(antes.name, await usoDe(db, id));
     if (m) error(409, m);
   }
+  if (activa && (!antes.active || parecido(f.name) !== parecido(antes.name))) await exigirNombreLibre(db, f.name, id);
   const cambios: string[] = [];
   if (f.name !== antes.name) cambios.push(`nombre «${antes.name}» → «${f.name}»`);
   if (f.kind !== antes.kind) cambios.push(`tipo ${NOMBRE_TIPO[antes.kind]} → ${NOMBRE_TIPO[f.kind]}`);
@@ -163,7 +191,8 @@ agencias.post('/:id/activa', async (c) => {
   const b = await c.req.json<Record<string, unknown>>();
   const activa = b.active === true ? 1 : 0;
   if (activa === a.active) return c.json({ ok: true, sinCambios: true });
-  if (!activa) {
+  if (activa) await exigirNombreLibre(db, a.name, id);
+  else {
     const m = motivoNoDesactivar(a.name, await usoDe(db, id));
     if (m) error(409, m);
   }
@@ -172,6 +201,112 @@ agencias.post('/:id/activa', async (c) => {
     eventoLugar(db, id, a.name, c.var.user.id, activa ? `Reactivó ${a.name}: vuelve a aparecer para mover carros.` : `Desactivó ${a.name}: ya no aparece para mover carros; su historial se conserva.`),
   ]);
   return c.json({ ok: true });
+});
+
+/**
+ * Quitar un lugar que todavía tiene autos o personal: todo pasa a otro lugar de una vez y este queda desactivado, con su historial.
+ * Pasan los autos, la gente y lo pendiente (citas, seguimiento de clientes, avalúos y guardias). Se hace todo o nada.
+ */
+agencias.post('/:id/cerrar', async (c) => {
+  exigir(c, 'agencias.gestionar');
+  const db = c.env.DB;
+  const yo = c.var.user;
+  if (!alcanceTotal(yo)) error(403, 'Pasar a todo el personal de una agencia a otra lo hace Dirección o la gerencia general.');
+  const id = c.req.param('id');
+  const b = await c.req.json<Record<string, unknown>>();
+  type L = { id: string; name: string; kind: string; brand: string | null; active: number };
+  const leer = (x: string | null) => db.prepare('SELECT id, name, kind, brand, active FROM agencies WHERE id = ?').bind(x).first<L>();
+  const a = await leer(id);
+  if (!a) error(404, 'No existe ese lugar');
+  if (!a.active) error(409, `${a.name} ya está quitado.`);
+  const d = await leer(texto(b.destino, 40));
+  if (!d || !d.active || d.id === a.id || (d.kind !== 'agencia' && d.kind !== 'bodega')) error(400, 'Elige a qué agencia o bodega pasa todo');
+  const u = await usoDe(db, id);
+  const m = motivoNoCerrar(u);
+  if (m) error(409, m);
+  // Quien cierra confirma que los autos ya están allá: la app nunca debe decir que un auto está donde no está
+  if (u.aqui && b.ya_estan !== true) error(400, `Confirma que los carros ya están en ${d.name}.`);
+  const { results: marcas } = await db
+    .prepare("SELECT DISTINCT brand FROM cars WHERE home_agency_id = ? AND deleted_at IS NULL AND delivered_at IS NULL AND condition = 'nuevo'")
+    .bind(id)
+    .all<{ brand: string | null }>();
+  const otraMarca = marcas.find((x) => motivoNoMarca({ condition: 'nuevo', brand: x.brand }, d));
+  if (otraMarca) error(409, `${a.name} tiene autos ${otraMarca.brand} nuevos y ${d.name} vende ${d.brand}. Elige una agencia de la misma marca, o pasa antes esos autos.`);
+  const { results: gente } = await db
+    .prepare("SELECT ua.user_id AS id FROM user_agencies ua JOIN users us ON us.id = ua.user_id WHERE ua.agency_id = ? AND us.status IN ('activo', 'pendiente')")
+    .bind(id)
+    .all<{ id: string }>();
+
+  const t = ahora();
+  const hoy = hoyMexico();
+  const s = (sql: string, ...p: unknown[]) => db.prepare(sql).bind(...p);
+  const NUEVO_ID = 'lower(hex(randomblob(8)))';
+  const resumen = [
+    u.aqui && `${u.aqui} ${u.aqui === 1 ? 'carro' : 'carros'}`,
+    u.personas && `${u.personas} ${u.personas === 1 ? 'persona' : 'personas'}`,
+  ].filter(Boolean).join(' y ');
+  try {
+    await db.batch([
+      // Si mientras tanto alguien sacó o mandó un auto, el mensaje queda vacío, la base lo rechaza y no se cambia nada
+      s(
+        `INSERT INTO agency_events (id, agency_id, agency_name, actor_id, message, created_at)
+         SELECT ?2, ?1, ?3, ?4, CASE WHEN EXISTS (SELECT 1 FROM movements WHERE status = 'transito' AND (to_agency_id = ?1 OR from_agency_id = ?1))
+                       OR EXISTS (SELECT 1 FROM appointments p JOIN cars x ON x.id = p.car_id WHERE p.status = 'en_prueba' AND (p.agency_id = ?1 OR x.agency_id = ?1))
+                       OR EXISTS (SELECT 1 FROM work_orders WHERE agency_id = ?1 AND status = 'abierta')
+                       OR NOT EXISTS (SELECT 1 FROM agencies WHERE id = ?1 AND active = 1)
+                       OR NOT EXISTS (SELECT 1 FROM agencies WHERE id = ?7 AND active = 1)
+                       OR (SELECT COUNT(*) FROM cars WHERE agency_id = ?1 AND deleted_at IS NULL AND transit_id IS NULL AND delivered_at IS NULL) != ?8
+                     THEN NULL ELSE ?5 END, ?6`,
+        id, nuevoId(), a.name, yo.id, `Quitó ${a.name}${resumen ? ` y pasó ${resumen}` : ' y pasó sus pendientes'} a ${d.name}. Su historial se conserva.`, t, d.id, u.aqui,
+      ),
+      // Autos: queda el traslado en la bitácora y en la historia de cada uno
+      s(
+        `INSERT INTO movements (id, car_id, from_agency_id, to_agency_id, driver_name, status, notes, started_by, started_at, closed_by, closed_at, transfer)
+         SELECT ${NUEVO_ID}, id, ?1, ?2, 'Cierre de la agencia', 'entregado', ?3, ?4, ?5, ?4, ?5, CASE WHEN home_agency_id = ?1 THEN 1 ELSE 0 END
+           FROM cars WHERE agency_id = ?1 AND deleted_at IS NULL AND delivered_at IS NULL`,
+        id, d.id, `Se cerró ${a.name}`, yo.id, t,
+      ),
+      s(
+        `INSERT INTO car_events (id, car_id, user_id, type, message, created_at)
+         SELECT ${NUEVO_ID}, id, ?2, 'traspaso', ?3 || CASE WHEN agency_id = ?1 THEN ?4 ELSE '' END || CASE WHEN home_agency_id = ?1 THEN ?5 ELSE '' END, ?6
+           FROM cars WHERE (agency_id = ?1 OR home_agency_id = ?1) AND deleted_at IS NULL AND delivered_at IS NULL`,
+        id, yo.id, `Se cerró ${a.name}.`, ` El carro pasó a ${d.name}.`, ` Ahora es de ${d.name}.`, t,
+      ),
+      s(
+        `UPDATE cars SET agency_id = ?2, spot = NULL, key_place = NULL, key_at = ?3, seen_at = ?3, seen_by = ?4, seen_agency_id = ?2, updated_at = ?3
+          WHERE agency_id = ?1 AND deleted_at IS NULL AND delivered_at IS NULL`,
+        id, d.id, t, yo.id,
+      ),
+      s('UPDATE cars SET home_agency_id = ?2, updated_at = ?3 WHERE home_agency_id = ?1 AND deleted_at IS NULL AND delivered_at IS NULL', id, d.id, t),
+      // Personal
+      s(
+        `INSERT INTO user_events (id, user_id, actor_id, message, created_at)
+         SELECT ${NUEVO_ID}, user_id, ?2, ?3, ?4 FROM user_agencies WHERE agency_id = ?1`,
+        id, yo.id, `Pasó de ${a.name} a ${d.name}, porque se cerró.`, t,
+      ),
+      s('INSERT OR IGNORE INTO user_agencies (user_id, agency_id) SELECT user_id, ?2 FROM user_agencies WHERE agency_id = ?1', id, d.id),
+      s('DELETE FROM user_agencies WHERE agency_id = ?', id),
+      s('UPDATE users SET agency_id = ?2 WHERE agency_id = ?1', id, d.id),
+      // Lo que sigue pendiente. Lo ya hecho se queda con su agencia, para que los reportes no cambien
+      s("UPDATE appointments SET agency_id = ?2, updated_at = ?3 WHERE agency_id = ?1 AND status = 'agendada'", id, d.id, t),
+      s('UPDATE leads SET agency_id = ?2 WHERE agency_id = ?1 AND closed_at IS NULL', id, d.id),
+      s("UPDATE appraisals SET agency_id = ?2, updated_at = ?3 WHERE agency_id = ?1 AND status IN ('revision', 'ofrecido')", id, d.id, t),
+      s('UPDATE guards SET agency_id = ?2 WHERE agency_id = ?1 AND day >= ?3', id, d.id, hoy),
+      s('UPDATE damages SET agency_id = ?2 WHERE agency_id = ?1 AND fixed_at IS NULL', id, d.id),
+      s("UPDATE car_requests SET status = 'cancelada' WHERE (from_agency_id = ?1 OR to_agency_id = ?1) AND status IN ('pendiente', 'aceptada')", id),
+      s('UPDATE agencies SET active = 0 WHERE id = ?', id),
+    ]);
+  } catch (e) {
+    if (/NOT NULL constraint failed: agency_events\.message/i.test(String((e as Error)?.message ?? e))) error(409, 'Algo cambió mientras lo cerrabas (un traslado, una prueba de manejo o el inventario). No se guardó nada: revisa y vuelve a intentar.');
+    throw e;
+  }
+  await avisar(c, gente.map((x) => x.id).filter((x) => x !== yo.id), {
+    kind: 'cuentas',
+    title: `Ahora estás en ${d.name}`,
+    body: `Se cerró ${a.name}. Los autos, las citas y las guardias que seguían pendientes también pasaron.`,
+    link: '/',
+  });
+  return c.json({ ok: true, carros: u.aqui, personas: u.personas });
 });
 
 /** Eliminar para siempre: solo un lugar que nunca se usó (por ejemplo, uno que se dio de alta por error). */

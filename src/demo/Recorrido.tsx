@@ -290,8 +290,8 @@ const PASOS: Paso[] = [
     persona: 'fernanda@demo.mx',
     ruta: '/ubicaciones',
     texto:
-      'El grupo maneja sus propios lugares: agrega una agencia, un patio o un taller cuando abre, cambia sus datos y lo quita cuando cierra. Si todavía tiene autos o personal, la app dice qué falta mover antes de quitarlo. Su historial se conserva.',
-    haz: 'Toca «Agregar», ponle nombre, toca el mapa y guarda. Después ábrela con «Editar o quitar».',
+      'El grupo maneja sus propios lugares: agrega una agencia, un patio o un taller cuando abre, le cambia el nombre o los datos y lo quita cuando cierra. Si todavía tiene autos o personal, los pasa todos a otra agencia de una vez. Su historial se conserva.',
+    haz: 'Toca «Agregar», ponle nombre, toca el mapa y guarda. Después toca «Cambiar nombre o datos» para ponerle otro.',
   },
   {
     titulo: 'Cómo se pondría en marcha',

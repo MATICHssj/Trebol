@@ -69,7 +69,7 @@ const REGLAS: { icono: ReactNode; titulo: string; texto: string }[] = [
   {
     icono: <MapPinned className="size-5" />,
     titulo: 'Agencias y lugares',
-    texto: 'Una agencia no se desactiva mientras tenga carros, carros en camino hacia ahí, carros suyos en otro lado o personal asignado. Solo se elimina si nunca se usó; si no, se desactiva y su historial se conserva.',
+    texto: 'Si una agencia que se quita todavía tiene autos o personal, todo pasa a otra de una vez; lo hace Dirección o la gerencia general. No se puede mientras haya autos en camino o en prueba de manejo. Su historial se conserva, y solo se elimina para siempre si nunca se usó.',
   },
   {
     icono: <Wallet className="size-5" />,
