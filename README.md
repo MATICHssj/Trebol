@@ -18,7 +18,7 @@ App para el **personal** de una agencia o de un grupo de agencias: dice **dónde
 
 Para cambiar la marca de una copia ya entregada, se edita su archivo y se vuelve a publicar.
 
-`clientes/trebol.json` y `clientes/dalton.json` son ejemplos de presentación. No uses el nombre ni el logo de una agencia en algo público sin su permiso. La demo de Trébol se publica en `/demo-trebol/` del sitio de prueba (`npm run build:web:trebol`, después de `build:web`), sin aparecer en buscadores y con el aviso de que es una propuesta; para retirarla, quita esa línea de `.github/workflows/web-beta.yml`.
+`clientes/trebol.json` y `clientes/dalton.json` son ejemplos de presentación. No uses el nombre ni el logo de una agencia en algo público sin su permiso. Las demos de Trébol y Dalton se publican en `/demo-trebol/` y `/demo-dalton/` del sitio de prueba (`npm run build:web:trebol` y `build:web:dalton`, después de `build:web`), sin aparecer en buscadores y con el aviso de que son propuestas; para retirar una, quita su línea de `.github/workflows/web-beta.yml`.
 
 ## Qué hace
 

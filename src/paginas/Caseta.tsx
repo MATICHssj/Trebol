@@ -165,7 +165,7 @@ function Buscador({ elegir }: { elegir: (id: string) => void }) {
                 <FotoCarro fotoId={c.cover_photo_id} color={c.color} className="h-10 w-14 shrink-0 rounded-lg" />
                 <span className="min-w-0">
                   <b className="block truncate text-slate-900">{tituloCarro(c)}</b>
-                  <span className="block truncate text-sm text-slate-500">{[c.color, c.plates ?? c.stock_number, c.agency_name].filter(Boolean).join(' · ')}</span>
+                  <span className="block truncate text-sm text-slate-500">{[c.color, c.plates ?? c.stock_number, c.delivered_at ? 'Ya entregado a su dueño' : c.agency_name].filter(Boolean).join(' · ')}</span>
                 </span>
               </button>
             </li>
