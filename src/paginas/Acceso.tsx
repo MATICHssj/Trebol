@@ -86,6 +86,8 @@ export function PonerContrasena() {
   );
 }
 
+const PRINCIPALES = USUARIOS_DEMO.filter((u) => u.panel).sort((a, b) => a.orden - b.orden);
+
 export function Entrar() {
   const { entrar } = useSesion();
   const ubicacion = useLocation();
@@ -107,6 +109,7 @@ export function Entrar() {
     }
   }
 
+  const [todas, setTodas] = useState(false);
   const veniaDeQR = ubicacion.pathname.startsWith('/c/');
 
   async function entrarComo(correo: string) {
@@ -142,11 +145,9 @@ export function Entrar() {
       {DEMO && (
         <div className="mb-6">
           <h1 className="text-xl font-bold text-slate-900">¿Quién eres hoy?</h1>
-          <p className="mt-1 mb-4 text-sm text-slate-500">
-            Entra como cualquiera de estas personas para ver qué puede hacer cada una. Después puedes cambiar desde el menú.
-          </p>
+          <p className="mt-1 mb-4 text-sm text-slate-500">Cada puesto entra a su propio panel. Toca uno para verlo.</p>
           <div className="space-y-2">
-            {USUARIOS_DEMO.filter((u) => u.status === 'activo').map((u) => (
+            {(todas ? [...PRINCIPALES, ...USUARIOS_DEMO.filter((u) => u.status === 'activo' && !u.panel)] : PRINCIPALES).map((u) => (
               <button
                 key={u.email}
                 onClick={() => entrarComo(u.email)}
@@ -157,12 +158,15 @@ export function Entrar() {
                   {u.name.split(' ').map((p) => p[0]).slice(0, 2).join('')}
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-slate-900">{u.name}</span>
-                  <span className="block truncate text-xs text-slate-500">{u.puesto}</span>
+                  <span className="block text-sm font-semibold text-slate-900">{u.panel ?? u.name}</span>
+                  <span className="block truncate text-xs text-slate-500">{u.panel ? `${u.name}. ${u.puesto}` : u.puesto}</span>
                 </span>
               </button>
             ))}
           </div>
+          <button type="button" className="mt-3 text-sm font-semibold text-marca-700" onClick={() => setTodas(!todas)}>
+            {todas ? 'Ver solo los principales' : 'Ver a todos'}
+          </button>
           <p className="mt-4 text-xs text-slate-500">
             También puedes crear una cuenta nueva y aprobarla entrando como Administración. Contraseña de todas: <b>{PASSWORD_DEMO}</b>
           </p>

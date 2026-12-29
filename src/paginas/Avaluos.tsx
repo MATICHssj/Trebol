@@ -1,6 +1,6 @@
 import { Camera, Check, CircleAlert, ClipboardCheck, LoaderCircle, Plus, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { PUNTOS_AVALUO, VALORES_PUNTO, type PuntosAvaluo, type ValorPunto } from '../../shared/operacion';
 import type { Avaluo, AvaluoDetalle, EstadoAvaluo } from '../../shared/tipos';
 import { api, urlFoto } from '../api';
@@ -72,6 +72,11 @@ export function Avaluos() {
   const navegar = useNavigate();
   const [ver, setVer] = useState<'abiertos' | 'cerrados'>('abiertos');
   const [nuevo, setNuevo] = useState(false);
+  const [p, setP] = useSearchParams();
+  const pideNuevo = p.has('nuevo');
+  useEffect(() => {
+    if (pideNuevo) (setNuevo(true), setP({}, { replace: true }));
+  }, [pideNuevo, setP]);
   const { datos, error, cargando, recargar } = useDatos(() => api<Avaluo[]>(`/avaluos?estado=${ver}`), [ver], 30_000);
   return (
     <div>

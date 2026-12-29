@@ -1,7 +1,7 @@
 // Seguimiento de clientes: quién pregunta, qué busca, en qué va y cuándo hay que buscarlo otra vez.
 import { Hono } from 'hono';
 import { cerrada, esEtapaCliente, nombreEtapaCliente, ORIGENES, RAZONES_PERDIDO, telefono10, type EtapaCliente, type Prospecto } from '../../shared/clientes';
-import { administraPersonal } from '../../shared/roles';
+import { administraPersonal, esLinea } from '../../shared/roles';
 import { normalizar } from '../../shared/texto';
 import { misAgencias, veClientes } from '../alcance';
 import { modulosApagados } from '../ajustes';
@@ -18,15 +18,18 @@ const CUMPLE = `c.deleted_at IS NULL AND c.status = 'disponible' AND l.want_key 
   AND (l.year_min IS NULL OR c.year >= l.year_min)
   AND (l.budget IS NULL OR c.price IS NULL OR c.price <= l.budget)`;
 
-const SELECT = `
+export const SELECT = `
   SELECT l.id, l.agency_id, a.name AS agency_name, l.seller_id, u.name AS seller_name, l.client_name, l.client_phone, l.source, l.stage, l.car_id,
-         k.brand || ' ' || k.model || COALESCE(' ' || k.year, '') AS car_label, l.want, l.want_kind, l.year_min, l.budget, l.next_on, l.lost_reason,
+         k.brand || ' ' || k.model || COALESCE(' ' || k.year, '') AS car_label, k.condition AS car_condition, l.want, l.want_kind, l.year_min, l.budget, l.next_on, l.lost_reason,
          l.privacy_at, l.created_at, l.updated_at, l.closed_at,
          CASE WHEN l.closed_at IS NULL THEN (SELECT COUNT(*) FROM cars c WHERE ${CUMPLE}) ELSE 0 END AS coincidencias
     FROM leads l
     JOIN agencies a ON a.id = l.agency_id
     JOIN users u ON u.id = l.seller_id
     LEFT JOIN cars k ON k.id = l.car_id`;
+
+/** De la línea del gerente: por el auto que le interesa al cliente o el tipo que busca. Si todavía no se sabe, cuenta para las dos. */
+export const DE_LINEA = 'COALESCE(k.condition, l.want_kind, ?) = ?';
 
 const mas = (dia: string, n: number) => new Date(Date.parse(`${dia}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
@@ -46,7 +49,11 @@ prospectos.get('/', async (c) => {
   const p: unknown[] = [];
   const mias = jefe ? JSON.stringify(await misAgencias(db, u)) : '[]';
   if (!jefe || q.de === 'mios') (w.push('l.seller_id = ?'), p.push(u.id));
-  else (w.push('(l.seller_id = ? OR l.agency_id IN (SELECT value FROM json_each(?)))'), p.push(u.id, mias));
+  else {
+    const linea = esLinea(u.area) ? u.area : null;
+    w.push(`(l.seller_id = ? OR (l.agency_id IN (SELECT value FROM json_each(?))${linea ? ` AND ${DE_LINEA}` : ''}))`);
+    p.push(u.id, mias, ...(linea ? [linea, linea] : []));
+  }
   if (q.asesor) (w.push('l.seller_id = ?'), p.push(q.asesor));
   const { results: lista } = await db
     .prepare(`${SELECT} WHERE ${w.join(' AND ')} ORDER BY ${q.ver === 'cerrados' ? 'l.closed_at DESC' : "COALESCE(l.next_on, '9999'), l.updated_at DESC"} LIMIT 500`)
@@ -58,10 +65,11 @@ prospectos.get('/', async (c) => {
           .prepare(
             `SELECT l.seller_id AS id, u.name, SUM(l.closed_at IS NULL) AS abiertos, SUM(l.closed_at IS NULL AND l.next_on < ?1) AS atrasados,
                     SUM(l.stage = 'ganado' AND l.closed_at >= ?2) AS ganados, SUM(l.stage = 'perdido' AND l.closed_at >= ?2) AS perdidos
-               FROM leads l JOIN users u ON u.id = l.seller_id WHERE l.agency_id IN (SELECT value FROM json_each(?3))
+               FROM leads l JOIN users u ON u.id = l.seller_id LEFT JOIN cars k ON k.id = l.car_id WHERE l.agency_id IN (SELECT value FROM json_each(?3))
+                AND (?4 IS NULL OR COALESCE(k.condition, l.want_kind, ?4) = ?4)
               GROUP BY l.seller_id ORDER BY atrasados DESC, abiertos DESC`,
           )
-          .bind(hoyMexico(), new Date(Date.now() - 30 * 86_400_000).toISOString(), mias)
+          .bind(hoyMexico(), new Date(Date.now() - 30 * 86_400_000).toISOString(), mias, esLinea(u.area) ? u.area : null)
           .all()
       ).results
     : [];
@@ -74,6 +82,7 @@ async function buscar(c: C, id: string): Promise<Prospecto> {
   if (!l) error(404, 'No se encontró ese cliente');
   const u = c.var.user;
   if (l.seller_id !== u.id && !(administraPersonal(u) && (await misAgencias(c.env.DB, u)).includes(l.agency_id))) error(403, 'A ese cliente lo atiende otro asesor.');
+  if (l.seller_id !== u.id && esLinea(u.area) && (l.car_condition ?? l.want_kind ?? u.area) !== u.area) error(403, 'Ese cliente busca un auto de la otra línea: lo ve su gerente.');
   return l;
 }
 

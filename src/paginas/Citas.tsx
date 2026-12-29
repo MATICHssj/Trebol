@@ -1,5 +1,6 @@
 import { CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight, Gauge, Pencil, UserX, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { administraPersonal } from '../../shared/roles';
 import { Link, useSearchParams } from 'react-router';
 import type { Cita, EstadoCita } from '../../shared/tipos';
 import { MINUTOS_PRUEBA } from '../../shared/operacion';
@@ -30,6 +31,11 @@ export function Citas() {
   const atrasadas = p.get('ver') === 'pendientes';
   const [mias, setMias] = useState(yo?.role === 'vendedor');
   const [nueva, setNueva] = useState(false);
+  const jefe = !!yo && administraPersonal(yo);
+  const pideNueva = p.has('nuevo');
+  useEffect(() => {
+    if (pideNueva) (setNueva(true), setP({}, { replace: true }));
+  }, [pideNueva, setP]);
   const [cambiar, setCambiar] = useState<Cita | null>(null);
   const [accion, setAccion] = useState<Accion | null>(null);
   const { datos, error, cargando, recargar } = useDatos(
@@ -148,9 +154,9 @@ export function Citas() {
             )}
           </div>
         )}
-        <label className="ml-auto inline-flex items-center gap-2 text-sm font-medium text-slate-700">
+        {jefe && <label className="ml-auto inline-flex items-center gap-2 text-sm font-medium text-slate-700">
           <input type="checkbox" className="size-5 accent-marca-700" checked={mias} onChange={(e) => setMias(e.target.checked)} /> Solo las mías
-        </label>
+        </label>}
       </div>
 
       {error && <MensajeError texto={error} reintentar={() => recargar()} />}

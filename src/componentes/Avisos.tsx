@@ -34,7 +34,7 @@ export function Campana({ className = '' }: { className?: string }) {
   return (
     <Link to="/avisos" className={`relative grid size-10 place-items-center rounded-full text-white hover:bg-white/10 ${className}`} aria-label={sin_leer ? `Avisos: ${sin_leer} sin leer` : 'Avisos'}>
       <Bell className="size-5" />
-      {sin_leer > 0 && <span className="absolute top-0.5 right-0 min-w-5 rounded-full bg-red-600 px-1 text-center text-[11px] leading-5 font-bold ring-2 ring-marca-800">{sin_leer > 9 ? '9+' : sin_leer}</span>}
+      {sin_leer > 0 && <span className="absolute top-0.5 right-0 min-w-5 rounded-full bg-red-600 px-1 text-center text-[11px] leading-5 font-bold text-white ring-2 ring-white/30">{sin_leer > 9 ? '9+' : sin_leer}</span>}
     </Link>
   );
 }

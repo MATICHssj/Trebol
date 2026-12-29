@@ -27,12 +27,12 @@ interface Paso {
 // {toyota1}, {semi2}… son los lugares de los datos de ejemplo y {Sienna}, {Prius}… sus autos nuevos, con el nombre que les pone cada cliente
 const PASOS: Paso[] = [
   {
-    titulo: 'Todas las agencias en una pantalla',
+    titulo: 'El panel de la gerencia',
     persona: 'fernanda@demo.mx',
     ruta: '/',
     texto:
-      'Fernanda es la gerente general. Al entrar ve lo que le toca hoy, cada agencia con sus nuevos y seminuevos, lo que está en taller y lo que va en camino. Los lugares, las personas y los autos son de ejemplo.',
-    haz: 'Baja a «Nuestras agencias» y toca la marca {marca:toyota1} para filtrar.',
+      'Cada quien entra a su propio panel. Fernanda es la gerente general: ve cuánto se vendió, cómo va cada asesor contra su meta, a qué clientes nadie ha llamado y qué pasó en cada agencia. Los lugares, las personas y los autos son de ejemplo.',
+    haz: 'Mira «Tus asesores» y toca «Cambiar meta» en uno. Más abajo está «Por agencia».',
   },
   {
     titulo: '¿Dónde está la {Sienna}?',
@@ -100,7 +100,7 @@ const PASOS: Paso[] = [
     carro: '{Yaris Sedán}',
     texto:
       'En los patios y talleres a veces no hay señal. Si eso pasa, la salida o la llegada se guarda en el teléfono y se envía sola al regresar la señal. Si mientras tanto alguien más movió ese auto, la app lo avisa y no guarda nada encima.',
-    haz: 'Arriba, en la barra de la demo, activa «Simular sin señal». Registra la salida del {Yaris Sedán} a {toyota2} y después desactiva «Simular sin señal».',
+    haz: 'Arriba, en la barra de la demo, toca «Demo» y activa «Simular sin señal». Registra la salida del {Yaris Sedán} a {toyota2} y después desactiva «Simular sin señal».',
   },
   {
     titulo: 'Llaves y lugar de cada auto',
@@ -115,7 +115,7 @@ const PASOS: Paso[] = [
     persona: 'tomas@demo.mx',
     ruta: '/caseta',
     texto:
-      'Tomás cuida la salida de {toyota1}. Escanea el auto y ve en verde si tiene registro, o en rojo si no. Así nadie se salta la app: si no registró la salida, no pasa. Si un gerente autoriza la excepción, queda escrito quién fue y se le avisa.',
+      'Tomás cuida la salida de {toyota1}. Escanea el auto y ve en verde si tiene registro, o en rojo si no. Así nadie se salta la app: si no registró la salida, no pasa. Para dejarlo salir tiene que firmar, y queda escrito quién se lo llevó. Si un gerente autoriza la excepción, también queda y se le avisa.',
     haz: 'Escribe «{Prius}» en el buscador y tócalo: sale en rojo porque nadie registró su salida.',
   },
   {
@@ -159,12 +159,12 @@ const PASOS: Paso[] = [
     haz: 'Abre el Vento 2018, marca los ocho puntos y pon la oferta.',
   },
   {
-    titulo: 'Ningún cliente se queda sin llamada',
+    titulo: 'El panel de un vendedor',
     persona: 'luis@demo.mx',
-    ruta: '/prospectos',
+    ruta: '/',
     texto:
-      'Luis ve a quién le toca llamar hoy y a quién se le pasó. Las citas y cotizaciones entran solas. Si un cliente busca un auto que no hay, la app avisa en cuanto entra uno en cualquier agencia. Dos asesores no pueden llevar el mismo teléfono.',
-    haz: 'Abre a Gabriela Santos: ya hay un auto como el que busca. Toca «Anotar qué pasó».',
+      'Luis ve lo suyo y nada más: cuánto lleva vendido, a quién llamar hoy, sus citas, sus apartados y en qué va cada cliente. No ve cuánto vende la agencia. Si un cliente busca un auto que no hay, la app avisa en cuanto entra uno en cualquier agencia. Dos asesores no pueden llevar el mismo teléfono.',
+    haz: 'En la computadora, arrastra a un cliente a otra columna. Luego abre a Gabriela Santos: ya hay un auto como el que busca. Toca «Anotar qué pasó».',
   },
   {
     titulo: 'Pedirle un auto a otra agencia',
@@ -220,7 +220,7 @@ const PASOS: Paso[] = [
     persona: 'fernanda@demo.mx',
     ruta: '/permisos',
     texto:
-      'Hay puestos con jerarquía: dirección, gerentes, valuadores, asesores, patio y caseta. Un gerente de nuevos no edita seminuevos, y un asesor de nuevos sí puede apartar y vender un seminuevo. Cada quien administra solo a quien está debajo de su puesto.',
+      'Hay puestos con jerarquía: dirección, gerentes, valuadores, asesores, patio y caseta. Un gerente de nuevos no edita seminuevos, y un asesor de nuevos sí puede apartar y vender un seminuevo. Un asesor solo ve sus ventas; el gerente de seminuevos, las de seminuevos, y el de nuevos, las de nuevos. Cada quien administra solo a quien está debajo de su puesto.',
   },
   {
     titulo: 'Todo queda registrado',

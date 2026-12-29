@@ -82,6 +82,7 @@ export interface Prospecto {
   stage: EtapaCliente;
   car_id: string | null;
   car_label: string | null;
+  car_condition: 'nuevo' | 'seminuevo' | null;
   want: string | null;
   want_kind: 'nuevo' | 'seminuevo' | null;
   year_min: number | null;

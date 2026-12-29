@@ -4,9 +4,10 @@ import { Link, useSearchParams } from 'react-router';
 import { NOMBRE_MOTIVO, type MotivoPaso } from '../../shared/control';
 import type { Carro } from '../../shared/tipos';
 import { api } from '../api';
-import { diaCercano, diaMx, horaMx, Pestanas, useEnviar } from '../apoyo';
+import { diaCercano, diaMx, horaMx, useEnviar } from '../apoyo';
+import { Firma } from '../carro/Firma';
 import { LectorQR } from '../componentes/LectorQR';
-import { Campo, Cargando, Encabezado, FotoCarro, MensajeError, Vacio } from '../componentes/ui';
+import { Campo, Cargando, Encabezado, FotoCarro, MensajeError, Modal, Vacio } from '../componentes/ui';
 import { useAgencias } from '../datos';
 import { useSesion } from '../sesion';
 import { hace, tituloCarro, useDatos } from '../util';
@@ -21,6 +22,8 @@ interface Revision {
   reason: MotivoPaso;
   outcome: 'salio' | 'detenido';
   notes: string | null;
+  taken_by: string | null;
+  firmado: boolean;
   created_at: string;
   user_name: string | null;
 }
@@ -37,6 +40,8 @@ interface Paso {
   autorizado: boolean;
   motivo: MotivoPaso;
   texto: string;
+  /** Quién dice el registro que se lo lleva */
+  lleva: string | null;
   auto: { id: string; label: string; version: string | null; color: string | null; plates: string | null; stock_number: string | null; cover_photo_id: string | null };
 }
 
@@ -46,7 +51,6 @@ export function Caseta() {
   const [p, setP] = useSearchParams();
   const agencias = useAgencias().filter((a) => (a.kind === 'agencia' || a.kind === 'bodega') && (yo?.permissions.includes('usuarios.gestionar') || yo?.agencias.includes(a.id)));
   const agencia = p.get('agencia') ?? yo?.agency_id ?? agencias[0]?.id ?? '';
-  const [ver, setVer] = useState<'revisar' | 'bitacora'>('revisar');
   const [auto, setAuto] = useState<string | null>(p.get('auto'));
   const [camara, setCamara] = useState(false);
   const { datos, error, cargando, recargar } = useDatos(
@@ -57,8 +61,8 @@ export function Caseta() {
   const hoy = (datos?.revisados ?? []).filter((r) => diaMx(r.created_at) === diaMx());
 
   return (
-    <div className="mx-auto max-w-2xl">
-      <Encabezado titulo="Caseta" subtitulo="Ningún auto sale sin registro. Escanéalo y la app te dice si puede pasar." />
+    <div className={auto ? 'mx-auto max-w-2xl' : ''}>
+      <Encabezado titulo="Salida de autos" subtitulo="Escanea el auto, mira si puede salir y firma." />
       {agencias.length > 1 && (
         <select className="entrada mb-4" aria-label="Agencia" value={agencia} onChange={(e) => (setAuto(null), setP({ agencia: e.target.value }, { replace: true }))}>
           {agencias.map((a) => (
@@ -80,18 +84,11 @@ export function Caseta() {
         />
       ) : (
         <>
-          <Pestanas
-            valor={ver}
-            elegir={setVer}
-            opciones={[
-              { valor: 'revisar', nombre: 'Revisar un auto' },
-              { valor: 'bitacora', nombre: 'Lo revisado', n: datos?.revisados.length },
-            ]}
-          />
           {error && <MensajeError texto={error} reintentar={() => recargar()} />}
           {cargando && !datos ? (
             <Cargando />
-          ) : ver === 'revisar' ? (
+          ) : (
+            <div className="grid gap-6 lg:grid-cols-2">
             <div className="space-y-5">
               {camara ? (
                 <LectorQR alLeer={setAuto} />
@@ -131,8 +128,11 @@ export function Caseta() {
                 Hoy pasaron por caseta <b className="text-slate-800">{hoy.length}</b>; <b className="text-slate-800">{hoy.filter((r) => !r.authorized).length}</b> sin registro.
               </p>
             </div>
-          ) : (
-            <Bitacora lista={datos?.revisados ?? []} />
+            <section>
+              <h2 className="mb-3 font-bold text-slate-900">Lo revisado en 7 días</h2>
+              <Bitacora lista={datos?.revisados ?? []} />
+            </section>
+            </div>
           )}
         </>
       )}
@@ -182,6 +182,8 @@ function Decidir({ id, agencia, cerrar }: { id: string; agencia: string; cerrar:
   const { enviando, error: noGuardo, enviar } = useEnviar();
   const [autoriza, setAutoriza] = useState('');
   const [excepcion, setExcepcion] = useState(false);
+  const [firma, setFirma] = useState<string | null>(null);
+  const [lleva, setLleva] = useState<string | null>(null);
   if (cargando && !d) return <Cargando />;
   if (!d)
     return (
@@ -193,10 +195,21 @@ function Decidir({ id, agencia, cerrar }: { id: string; agencia: string; cerrar:
       </div>
     );
   async function guardar(outcome: 'salio' | 'detenido') {
-    const ok = await enviar(() => api('/caseta', { body: { car_id: id, agency_id: agencia, outcome, vio: d!.autorizado, notes: outcome === 'salio' && !d!.autorizado ? autoriza : null } }));
+    const ok = await enviar(() => api('/caseta', { body: { car_id: id, agency_id: agencia, outcome, vio: d!.autorizado, notes: outcome === 'salio' && !d!.autorizado ? autoriza : null, firma: outcome === 'salio' ? firma : null, lleva: lleva ?? d!.lleva } }));
     if (ok) cerrar();
     else recargar(true);
   }
+  const firmar = (
+    <>
+      <Campo etiqueta="¿Quién se lo lleva? *">
+        <input className="entrada" required maxLength={120} value={lleva ?? d.lleva ?? ''} onChange={(e) => setLleva(e.target.value)} placeholder="Nombre de quien maneja" />
+      </Campo>
+      <div>
+        <span className="etiqueta">Tu firma *</span>
+        <Firma alCambiar={setFirma} />
+      </div>
+    </>
+  );
   return (
     <div className="space-y-4">
       <section className={`rounded-3xl p-6 text-center text-white ${d.autorizado ? 'bg-exito-700' : 'bg-red-700'}`} role="status">
@@ -216,9 +229,18 @@ function Decidir({ id, agencia, cerrar }: { id: string; agencia: string; cerrar:
       </section>
       {noGuardo && <MensajeError texto={noGuardo} />}
       {d.autorizado ? (
-        <button className="btn-primario w-full py-4 text-lg" disabled={enviando} onClick={() => guardar('salio')}>
-          <DoorOpen className="size-5" /> Ya salió
-        </button>
+        <form
+          className="tarjeta space-y-4 p-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            guardar('salio');
+          }}
+        >
+          {firmar}
+          <button className="btn-primario w-full py-4 text-lg" disabled={enviando || !firma}>
+            <DoorOpen className="size-5" /> {firma ? 'Firmar y dejar salir' : 'Firma para dejarlo salir'}
+          </button>
+        </form>
       ) : (
         <button className="btn w-full bg-red-700 py-4 text-lg text-white hover:bg-red-800" disabled={enviando} onClick={() => guardar('detenido')}>
           <Hand className="size-5" /> Lo detuve
@@ -236,8 +258,9 @@ function Decidir({ id, agencia, cerrar }: { id: string; agencia: string; cerrar:
             <Campo etiqueta="¿Quién lo autorizó? *" ayuda="Queda en el historial del auto y se le avisa al gerente.">
               <input className="entrada" required maxLength={200} value={autoriza} onChange={(e) => setAutoriza(e.target.value)} />
             </Campo>
-            <button className="btn-secundario w-full" disabled={enviando}>
-              Dejarlo salir sin registro
+            {firmar}
+            <button className="btn-secundario w-full" disabled={enviando || !firma}>
+              Firmar y dejarlo salir sin registro
             </button>
           </form>
         ) : (
@@ -252,11 +275,27 @@ function Decidir({ id, agencia, cerrar }: { id: string; agencia: string; cerrar:
   );
 }
 
+function VerFirma({ r, cerrar }: { r: Revision; cerrar: () => void }) {
+  const { datos, error } = useDatos(() => api<{ firma: string }>(`/caseta/firma/${r.id}`), [r.id]);
+  return (
+    <Modal titulo={r.label} abierto cerrar={cerrar}>
+      {error && <MensajeError texto={error} />}
+      {datos ? <img src={datos.firma} alt={`Firma de ${r.user_name ?? 'quien revisó'}`} className="w-full rounded-xl border border-slate-200 bg-white" /> : !error && <Cargando />}
+      <p className="mt-3 text-sm text-slate-700">
+        Firmó <b>{r.user_name}</b>, {diaCercano(diaMx(r.created_at)).toLowerCase()} a las {horaMx(r.created_at)}.
+        {r.taken_by && <> Se lo llevó <b>{r.taken_by}</b>.</>}
+      </p>
+    </Modal>
+  );
+}
+
 function Bitacora({ lista }: { lista: Revision[] }) {
+  const [firma, setFirma] = useState<Revision | null>(null);
   if (!lista.length) return <Vacio icono={<DoorOpen className="size-7" />} titulo="Nada revisado en los últimos 7 días" />;
   const dias = [...new Set(lista.map((r) => diaMx(r.created_at)))];
   return (
     <div className="space-y-5">
+      {firma && <VerFirma r={firma} cerrar={() => setFirma(null)} />}
       {dias.map((d) => (
         <section key={d}>
           <h2 className="mb-2 text-sm font-bold text-slate-700">{diaCercano(d)}</h2>
@@ -264,13 +303,14 @@ function Bitacora({ lista }: { lista: Revision[] }) {
             {lista
               .filter((r) => diaMx(r.created_at) === d)
               .map((r) => (
-                <li key={r.id}>
-                  <Link to={`/carros/${r.car_id}`} className="flex items-start gap-3 px-4 py-3 hover:bg-slate-50">
+                <li key={r.id} className="flex items-start gap-2 pr-3 hover:bg-slate-50">
+                  <Link to={`/carros/${r.car_id}`} className="flex min-w-0 flex-1 items-start gap-3 py-3 pl-4">
                     {r.authorized ? <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-exito-600" /> : <CircleX className="mt-0.5 size-5 shrink-0 text-red-600" />}
                     <span className="min-w-0 flex-1">
                       <b className="block truncate text-slate-900">{r.label}</b>
                       <span className="block text-sm text-slate-600">
                         {r.outcome === 'detenido' ? 'Se detuvo' : 'Salió'} · {NOMBRE_MOTIVO[r.reason]}
+                        {r.taken_by ? ` · Se lo llevó ${r.taken_by}` : ''}
                         {r.notes ? ` · Lo autorizó: ${r.notes}` : ''}
                       </span>
                     </span>
@@ -279,6 +319,11 @@ function Bitacora({ lista }: { lista: Revision[] }) {
                       <span className="block">{r.user_name?.split(' ')[0]}</span>
                     </span>
                   </Link>
+                  {r.firmado && (
+                    <button className="mt-2.5 shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-marca-700 hover:bg-marca-50" onClick={() => setFirma(r)} aria-label={`Ver la firma de la salida de ${r.label}`}>
+                      Ver firma
+                    </button>
+                  )}
                 </li>
               ))}
           </ul>

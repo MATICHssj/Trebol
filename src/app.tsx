@@ -12,7 +12,7 @@ import { Entrar, PonerContrasena, Registro } from './paginas/Acceso';
 import { Instalar, PantallaInstalar } from './paginas/Instalar';
 import { Mas } from './paginas/Mas';
 import { Inicio } from './paginas/Inicio';
-import { Portada } from './paginas/Portada';
+import { Mesa } from './paginas/Mesa';
 import { Movimientos } from './paginas/Movimientos';
 import { UbicacionFormulario } from './paginas/UbicacionFormulario';
 import { Ubicaciones } from './paginas/Ubicaciones';
@@ -138,7 +138,7 @@ function Aplicacion() {
       <Route path="/privacidad" element={<Privacidad />} />
       <Route path="/ficha/:id" element={<Ficha previa />} />
       <Route element={<Marco />}>
-        <Route index element={<Portada />} />
+        <Route index element={<Mesa />} />
         <Route path="buscar" element={<Buscar />} />
         <Route path="agencia" element={<Inicio />} />
         <Route path="agencia/:id" element={<IrAAgencia />} />

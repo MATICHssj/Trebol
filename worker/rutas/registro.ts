@@ -52,6 +52,13 @@ registro.get('/registro', async (c) => {
   const q = c.req.query();
   const grupo = q.tipo ?? '';
   const verPersonal = administraPersonal(u);
+  // Cada quien ve lo que hizo; los gerentes, lo de sus agencias y su línea; Dirección, todo
+  if (!verPersonal) {
+    if (q.persona && q.persona !== u.id) return c.json({ entradas: [], hay_mas: false });
+    q.persona = u.id;
+  }
+  const lugares = verPersonal && !alcanceTotal(u) ? JSON.stringify(u.agencias) : null;
+  const EN = 'IN (SELECT value FROM json_each(?))';
   if (grupo === 'personal' && !verPersonal) error(403, 'Solo gerentes y Dirección pueden ver los cambios al personal.');
 
   const partes: string[] = [];
@@ -59,7 +66,7 @@ registro.get('/registro', async (c) => {
   const desde = q.desde ? inicioDia(q.desde) : null;
   const hasta = q.hasta ? inicioDia(q.hasta, 1) : null;
   const antes = q.antes || null;
-  const linea = esLinea(q.linea) ? q.linea : null;
+  const linea = verPersonal && esLinea(u.area) ? u.area : esLinea(q.linea) ? q.linea : null;
   const busca = (q.q ?? '').trim().toLowerCase();
 
   // Movimientos y cambios de los carros
@@ -85,6 +92,10 @@ registro.get('/registro', async (c) => {
     if (linea) {
       w.push('c.condition = ?');
       p.push(linea);
+    }
+    if (lugares) {
+      w.push(`(c.home_agency_id ${EN} OR c.agency_id ${EN})`);
+      p.push(lugares, lugares);
     }
     if (busca) {
       w.push('(LOWER(e.message) LIKE ? OR c.search_text LIKE ?)');
@@ -114,6 +125,7 @@ registro.get('/registro', async (c) => {
     const w = ['1 = 1'];
     const p: unknown[] = [];
     if (q.agencia) (w.push('k.agency_id = ?'), p.push(q.agencia));
+    if (lugares) (w.push(`k.agency_id ${EN}`), p.push(lugares));
     if (q.persona) (w.push('k.user_id = ?'), p.push(q.persona));
     if (busca) (w.push('LOWER(ag.name) LIKE ?'), p.push(`%${busca}%`));
     if (desde) (w.push('k.created_at >= ?'), p.push(desde));
@@ -140,6 +152,7 @@ registro.get('/registro', async (c) => {
     const w = ['1 = 1'];
     const p: unknown[] = [];
     if (q.agencia) (w.push('le.agency_id = ?'), p.push(q.agencia));
+    if (lugares) (w.push(`le.agency_id ${EN}`), p.push(lugares));
     if (q.persona) (w.push('le.actor_id = ?'), p.push(q.persona));
     if (busca) (w.push('(LOWER(le.message) LIKE ? OR LOWER(le.agency_name) LIKE ?)'), p.push(`%${busca}%`, `%${busca}%`));
     if (desde) (w.push('le.created_at >= ?'), p.push(desde));
@@ -163,6 +176,7 @@ registro.get('/registro', async (c) => {
     const p: unknown[] = [];
     if (q.agencia) (w.push('EXISTS (SELECT 1 FROM user_agencies x WHERE x.user_id = ue.user_id AND x.agency_id = ?)'), p.push(q.agencia));
     if (q.persona) (w.push('(ue.actor_id = ? OR ue.user_id = ?)'), p.push(q.persona, q.persona));
+    if (lugares) (w.push(`EXISTS (SELECT 1 FROM user_agencies x WHERE x.user_id = ue.user_id AND x.agency_id ${EN})`), p.push(lugares));
     if (busca) (w.push('(LOWER(ue.message) LIKE ? OR LOWER(pe.name) LIKE ?)'), p.push(`%${busca}%`, `%${busca}%`));
     if (desde) (w.push('ue.created_at >= ?'), p.push(desde));
     if (hasta) (w.push('ue.created_at < ?'), p.push(hasta));
@@ -198,14 +212,21 @@ registro.get('/personas/:id', async (c) => {
   const p = await db
     .prepare(
       `SELECT u.id, u.name, u.email, u.phone, u.status, u.role, u.area, u.agency_id, a.name AS agency_name, u.created_at, u.last_login_at,
-              (SELECT GROUP_CONCAT(ag.name, ', ') FROM user_agencies ua JOIN agencies ag ON ag.id = ua.agency_id WHERE ua.user_id = u.id) AS agencias
+              (SELECT GROUP_CONCAT(ag.name, ', ') FROM user_agencies ua JOIN agencies ag ON ag.id = ua.agency_id WHERE ua.user_id = u.id) AS agencias,
+              (SELECT GROUP_CONCAT(ua.agency_id) FROM user_agencies ua WHERE ua.user_id = u.id) AS agencias_ids
          FROM users u LEFT JOIN agencies a ON a.id = u.agency_id WHERE u.id = ?`,
     )
     .bind(id)
-    .first<Record<string, unknown> & { status: string; role: string; area: string | null }>();
+    .first<Record<string, unknown> & { status: string; role: string; area: string | null; agency_id: string | null; agencias_ids: string | null }>();
   if (!p) error(404, 'No existe esa persona');
   const admin = administraPersonal(yo);
   if (p.status !== 'activo' && !admin && yo.id !== id) error(404, 'No existe esa persona');
+
+  // Cuánto vendió y qué ha hecho alguien: lo ve esa persona, y sus gerentes lo de su línea
+  const ags = [p.agency_id, ...(p.agencias_ids ?? '').split(',')];
+  const suGerente = admin && (alcanceTotal(yo) || (ags.some((a) => a && yo.agencias.includes(a)) && (!esLinea(yo.area) || !p.area || p.area === yo.area)));
+  const veCifras = yo.id === id || suGerente;
+  const deLinea = yo.id !== id && esLinea(yo.area) ? yo.area : null;
 
   const [cifras, lleva] = await db.batch<Record<string, unknown>>([
     db
@@ -218,10 +239,10 @@ registro.get('/personas/:id', async (c) => {
            (SELECT COUNT(*) FROM movements WHERE driver_id = ?1) AS llevados,
            (SELECT COUNT(*) FROM counts WHERE user_id = ?1) AS conteos,
            (SELECT COUNT(*) FROM reports WHERE created_by = ?1) AS avisos,
-           (SELECT COUNT(*) FROM cars WHERE sold_by = ?1 AND status = 'vendido') AS ventas,
-           (SELECT COUNT(*) FROM cars WHERE reserved_by = ?1 AND status = 'apartado' AND deleted_at IS NULL) AS apartados`,
+           (SELECT COUNT(*) FROM cars WHERE sold_by = ?1 AND status = 'vendido' AND deleted_at IS NULL AND (?2 IS NULL OR condition = ?2)) AS ventas,
+           (SELECT COUNT(*) FROM cars WHERE reserved_by = ?1 AND status = 'apartado' AND deleted_at IS NULL AND (?2 IS NULL OR condition = ?2)) AS apartados`,
       )
-      .bind(id),
+      .bind(id, deLinea),
     db
       .prepare(
         `SELECT c.id, c.brand, c.model, c.year, c.color, m.started_at, ta.name AS to_name
@@ -245,7 +266,7 @@ registro.get('/personas/:id', async (c) => {
     agencias: p.agencias ?? p.agency_name ?? null,
     created_at: p.created_at,
     last_login_at: admin ? p.last_login_at : null,
-    cifras: cifras.results[0] ?? {},
+    cifras: veCifras ? (cifras.results[0] ?? {}) : null,
     lleva_ahora: lleva.results.map((r) => ({ car_id: r.id, car_label: `${r.brand} ${r.model} ${r.year ?? ''}`.trim(), color: r.color, desde: r.started_at, hacia: r.to_name })),
   });
 });

@@ -71,6 +71,8 @@ export function diaCercano(d: string): string {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 /** Día y hora del centro de México (UTC−6 todo el año) → momento. */
+/** «Hoy», «Mañana», «Ayer» o «27 dic»: para donde no cabe el día completo. */
+export const diaBreve = (d: string) => (Math.abs(Date.parse(d) - Date.parse(diaMx())) <= 86_400_000 ? diaCercano(d) : diaCorto(d));
 export const momentoMx = (dia: string, hora: string) => `${dia}T${hora}:00-06:00`;
 /** Lunes de la semana de un día. */
 export function lunesDe(d: string): string {

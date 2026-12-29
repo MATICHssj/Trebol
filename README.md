@@ -22,7 +22,14 @@ Para cambiar la marca de una copia ya entregada, se edita su archivo y se vuelve
 
 ## Qué hace
 
-- **Portada**: saludo con las cifras del día, buscador, accesos rápidos (inventario, mi agencia, agregar, escanear, mapa, movimientos), tarjetas por agencia con nuevos y seminuevos, ofertas del momento e inventario organizado por agencia, talleres y en camino.
+- **Mi panel** (`/`): lo primero que ve cada quien es su trabajo, según su puesto (`worker/rutas/mesa.ts`):
+  - **Asesor**: sus ventas y su meta, a quién llamar hoy, sus citas, sus apartados y entregas, cotizaciones, avalúos que pidió y un tablero con sus clientes, que se arrastran de una etapa a otra.
+  - **Valuador**: autos por valuar, ofertas sin respuesta, preparación y taller.
+  - **Patio**: autos que lleva, los que vienen, los que hay que mandar, llaves fuera y último conteo.
+  - **Vigilancia**: escanea, ve si el auto puede salir y firma. La firma y quién se lo llevó quedan guardados.
+  - **Gerentes y Dirección**: ventas, meta y atrasos de cada asesor, embudo de clientes, autos lentos, salidas sin registro y tabla por agencia.
+- **Quién ve las ventas**: un asesor, solo las suyas; un gerente de nuevos o de seminuevos, las de su línea y sus agencias; Dirección y gerencia general, todas. Lo aplica el servidor, también en el inventario, la ficha, el registro de actividad y las personas.
+- **Menú por puesto**: ocho opciones o menos; lo demás está en «Más herramientas». En la computadora hay un buscador de autos y clientes y un botón «Nuevo» en todas las pantallas.
 - **Inventario sencillo**: lista agrupada por modelo con buscador, pestañas Todos/Nuevos/Seminuevos con conteos, agencia y, solo si se necesitan, más filtros.
 - **Un solo QR por carro**: a un visitante le abre la ficha de ese carro; al personal con sesión, la ficha interna. Hay etiqueta para el parabrisas (con precio y oferta) y para el llavero.
 - **Ofertas**: con el permiso «Ficha del QR» se decide si la información de cada carro se muestra al escanear, y se pone precio de oferta con vigencia, texto de promoción y descripción.
@@ -40,7 +47,7 @@ Para cambiar la marca de una copia ya entregada, se edita su archivo y se vuelve
 - **Historial por carro**: alta, salidas, llegadas, cambios de estado, precio y datos, con quién y cuándo.
 - **Puestos y personal por agencia**, de mayor a menor: Dirección › Gerente general (todas las agencias) › Gerente de agencia › Gerente de nuevos / Gerente de seminuevos › Valuador, Asesor de ventas, Patio y traslados, Caseta. Cada puesto trae permisos base ajustables. Cada quien administra solo a quien tiene un puesto **más bajo** que el suyo: el gerente general, a todo el grupo salvo Dirección; el gerente de agencia, a su personal y a sus gerentes de nuevos y seminuevos; estos, al personal de su línea. Dirección administra a todos. Los gerentes ven a todo el personal, aprueban solicitudes de sus agencias y agregan o quitan gente de ellas. Cada cambio queda en el historial de la persona.
 - **Línea (nuevos / seminuevos)**: cada persona puede ser de nuevos, de seminuevos o de las dos. Quien es de una sola línea (como el gerente de nuevos o una valuadora de seminuevos) solo da de alta, edita, quita y publica carros de esa línea; todos pueden buscar y mover cualquier carro.
-- **Cada agencia abre su inventario**: en Inicio › Nuestras agencias, tocar una agencia abre su panel con todos sus carros (nuevos, seminuevos, llegando, fuera); tocar «Nuevos» o «Seminuevos» abre solo esa parte. Lo mismo desde el mapa y el resumen general.
+- **Cada agencia abre su inventario**: en Mi panel › Por agencia, tocar una agencia abre su panel con todos sus carros (nuevos, seminuevos, llegando, fuera); tocar «Nuevos» o «Seminuevos» abre solo esa parte. Lo mismo desde el mapa y el resumen general.
 - **Lo que te toca hoy**: al entrar, cada persona ve sus pendientes según su puesto: llegadas por confirmar, el carro que lleva, traslados demorados, avisos de ubicación, cuentas por aprobar, carros sin foto o sin precio, carros de lento movimiento y agencias donde toca pasar lista. Cada uno lleva directo a donde se resuelve.
 - **Conteo de patio**: pasar lista a los carros de una agencia escaneando su etiqueta QR (o marcándolos en la lista). Al terminar dice cuáles faltan y cuáles están ahí aunque la app diga otra cosa, y puede dejar aviso de ubicación de esos carros. El avance se guarda si sales de la pantalla. Cada carro guarda la última vez que alguien lo vio en patio.
 - **Registro de actividad**: todo lo que pasó en un solo lugar (altas, bajas, traslados, cambios, avisos, conteos y cambios al personal), agrupado por día, con búsqueda y filtros por tipo, agencia, persona, nuevos/seminuevos y fechas, y exportación a Excel.

@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { eventoSinVenta, sinVenta, veVenta } from '../alcance';
 import { requiereSesion } from '../auth';
 import type { App } from '../tipos';
 import { error } from '../util';
@@ -39,7 +40,8 @@ espacio.get('/', async (c) => {
     db.prepare(`${base} AND m.to_agency_id = ? ORDER BY m.started_at LIMIT 100`).bind(...pt, id),
     db.prepare(`${base} AND m.from_agency_id = ? ORDER BY m.started_at LIMIT 100`).bind(...pt, id),
     db.prepare(
-      `SELECT e.id, e.type, e.message, e.created_at, u.name AS user_name, e.car_id, c.brand, c.model, c.year
+      `SELECT e.id, e.type, e.message, e.created_at, e.user_id, u.name AS user_name, e.car_id, c.brand, c.model, c.year,
+              c.home_agency_id, c.condition, c.sold_by, c.reserved_by, c.status
          FROM car_events e
          JOIN cars c ON c.id = e.car_id
          LEFT JOIN users u ON u.id = e.user_id
@@ -48,7 +50,7 @@ espacio.get('/', async (c) => {
     ).bind(id, id, ...pt),
   ]);
 
-  const lista = (r: { results: Record<string, unknown>[] }) => r.results.map((f) => aCarro(f as never));
+  const lista = (r: { results: Record<string, unknown>[] }) => r.results.map((f) => sinVenta(c.var.user, aCarro(f as never)));
   const carrosAqui = lista(aqui);
   return c.json({
     agencia,
@@ -69,6 +71,11 @@ espacio.get('/', async (c) => {
     ajenos: lista(ajenos),
     llegando: lista(llegando),
     saliendo: lista(saliendo),
-    actividad: actividad.results.map(({ brand, model, year, ...e }) => ({ ...e, car_label: `${brand} ${model} ${year ?? ''}`.trim() })),
+    actividad: (actividad.results as unknown as (Parameters<typeof veVenta>[1] & { id: string; type: string; message: string; created_at: string; user_id: string | null; user_name: string | null; car_id: string; brand: string; model: string; year: number | null })[]).map(
+      ({ brand, model, year, home_agency_id, condition, sold_by, reserved_by, status, ...e }) => ({
+        ...eventoSinVenta(c.var.user, veVenta(c.var.user, { home_agency_id, condition, sold_by, reserved_by, status }), e),
+        car_label: `${brand} ${model} ${year ?? ''}`.trim(),
+      }),
+    ),
   });
 });

@@ -1,6 +1,7 @@
 import { Calculator, CarFront, Download, MessageCircle, Printer, Settings2, Share2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { administraPersonal } from '../../shared/roles';
 import type { AjustesCredito } from '../../shared/operacion';
 import type { Cotizacion } from '../../shared/tipos';
 import { api } from '../api';
@@ -115,9 +116,9 @@ export function Cotizaciones() {
           )
         }
       />
-      <label className="mb-3 inline-flex items-center gap-2 text-sm font-medium text-slate-700">
+      {yo && administraPersonal(yo) && <label className="mb-3 inline-flex items-center gap-2 text-sm font-medium text-slate-700">
         <input type="checkbox" className="size-5 accent-marca-700" checked={mias} onChange={(e) => setMias(e.target.checked)} /> Solo las mías
-      </label>
+      </label>}
       {error && <MensajeError texto={error} reintentar={() => recargar()} />}
       {cargando && !datos ? (
         <Cargando />

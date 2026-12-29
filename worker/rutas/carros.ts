@@ -2,9 +2,11 @@ import { TANQUE } from '../../shared/clientes';
 import { avisarBuscados } from './prospectos';
 import { Hono } from 'hono';
 import { motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, motivoNoLinea, motivoNoMarca } from '../../shared/reglas';
+import { alcanceTotal } from '../../shared/roles';
 import { normalizar } from '../../shared/texto';
 import { CONDICIONES, ESTADOS_CARRO, type Carro, type Condicion, type EstadoCarro } from '../../shared/tipos';
 import { modulosApagados } from '../ajustes';
+import { eventoSinVenta, filtroEntregados, sinVenta, veVenta } from '../alcance';
 import { exigir, requiereSesion } from '../auth';
 import { avisar, personalDe } from '../avisos';
 import type { App } from '../tipos';
@@ -367,13 +369,17 @@ carros.get('/', async (c) => {
     params.push(estadoValido(estado));
   }
 
+  const entregados = filtroEntregados(c.var.user);
+  where.push(entregados.sql);
+  params.push(...entregados.params);
+
   const { results } = await c.env.DB.prepare(
     `${SELECT_CARRO} WHERE ${where.join(' AND ')}
       ORDER BY (c.delivered_at IS NOT NULL), (c.transit_id IS NOT NULL) DESC, c.updated_at DESC LIMIT ?`,
   )
     .bind(...params, Math.min(Math.max(Number(c.req.query('limite')) || 300, 1), 1000))
     .all<FilaCarro>();
-  return c.json(results.map(aCarro));
+  return c.json(results.map((f) => sinVenta(c.var.user, aCarro(f))));
 });
 
 carros.get('/:id', async (c) => {
@@ -403,10 +409,11 @@ carros.get('/:id', async (c) => {
       ? c.env.DB.prepare('SELECT name FROM users WHERE id = ?').bind(f.created_by).first<{ name: string }>()
       : null,
   ]);
+  const ve = veVenta(c.var.user, f);
   return c.json({
-    ...aCarro(f),
+    ...sinVenta(c.var.user, aCarro(f)),
     fotos: fotos.results,
-    historial: historial.results,
+    historial: (historial.results as { type: string; message: string; user_id: string }[]).map((e) => eventoSinVenta(c.var.user, ve, e)),
     reportes: avisos.results,
     created_by_name: creador?.name ?? null,
     created_by_id: f.created_by,
@@ -749,6 +756,12 @@ altasBajas.get('/', async (c) => {
   if (agencia) {
     where.push('(c.home_agency_id = ? OR c.agency_id = ?)');
     params.push(agencia, agencia);
+  }
+  // Cada gerente, lo de sus agencias y su línea
+  if (!alcanceTotal(u)) {
+    where.push('c.home_agency_id IN (SELECT value FROM json_each(?))');
+    params.push(JSON.stringify(u.agencias));
+    if (u.area) (where.push('c.condition = ?'), params.push(u.area));
   }
   const persona = c.req.query('persona');
   if (persona) {

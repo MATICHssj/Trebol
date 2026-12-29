@@ -1,5 +1,6 @@
 // Datos de ejemplo de la operación diaria (papeles, costos, taller, citas, cotizaciones, avalúos, llaves, guardias, avisos y un año de
 // ventas). Los agrega shared/demo.ts al inventario de ejemplo. Personas, clientes, teléfonos y precios son inventados.
+import { FIRMA_EJEMPLO } from './demo-firma.ts';
 import { calcularCredito, CREDITO_INICIAL, GUARDIAS, papelesDe } from './operacion.ts';
 
 export interface CarroDemo {
@@ -170,6 +171,7 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
   const cuarto = 15 * 60_000;
   const pronto = new Date(Math.ceil((ahora + 30 * 60_000) / cuarto) * cuarto).toISOString();
   cita('prueba', porModelo('Corolla Cross'), 'toyota1', 'luis', 'Patricia Lozano', pronto, 'Le interesa a crédito, trae su Sentra a cuenta.');
+  cita('visita', porModelo('Jetta'), 'semi1', 'sofia', 'Rodrigo Peña', a(dia(0), '18:00'), 'También quiere ver el Mazda.');
   cita('visita', porModelo('Sportage'), 'kia', 'diana', 'Jorge Cárdenas', a(dia(1), '11:30'), null);
   cita('visita', porModelo('Corolla', 'seminuevo'), 'semi1', 'sofia', 'Teresa Molina', a(dia(1), '12:00'), 'Quiere ver facturas y servicios.');
   cita('prueba', porModelo('CR-V', 'nuevo'), 'honda', 'paola', 'Familia Aceves', a(dia(1), '17:00'), null);
@@ -242,8 +244,10 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
   const CLIENTES = ['Adriana Solís', 'Benjamín Rosas', 'Carmen Aguirre', 'David Palacios', 'Elena Figueroa', 'Fabián Cortés', 'Graciela Nava', 'Hernán Bravo', 'Irene Zamora', 'Joaquín Tello', 'Leticia Vera', 'Manuel Arriaga', 'Nora Celis', 'Pablo Miranda', 'Rebeca Luna', 'Saúl Ibáñez', 'Tania Orozco', 'Víctor Manzo', 'Ximena Rubio', 'Yolanda Prieto'];
   const PATIOS = ['toyota1', 'toyota2', 'honda', 'kia', 'semi1', 'semi2', ...extras.map((x) => x.ag)];
   const plantillas = carros.filter((c) => PATIOS.includes(c.ag) && c.version);
-  const POR_MES = [6, 7, 7, 6, 8, 9, 8, 10, 9, 11, 10, 12]; // del más viejo al actual
+  const POR_MES = [6, 7, 7, 6, 8, 9, 8, 10, 9, 11, 10, 15]; // del más viejo al actual
   const [anio, mes] = hoy.split('-').map(Number);
+  // El mes actual se reparte parejo, para que cada panel tenga algo que enseñar
+  const TURNO = ['toyota1', 'semi1', 'kia', 'semi2', 'toyota2', 'honda', ...extras.map((x) => x.ag)];
   let serie = 1200;
   let cliente = 0;
   POR_MES.forEach((cuantas, i) => {
@@ -251,7 +255,10 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
     const dias = i === 11 ? Number(hoy.slice(8)) - 1 : new Date(Date.UTC(anio, mes - (11 - i), 0)).getUTCDate();
     const n = i === 11 ? Math.round((cuantas * dias) / 30) : cuantas;
     for (let k = 0; k < n; k++) {
-      const c = plantillas[entre(0, plantillas.length - 1)];
+      const suyos = plantillas.filter((x) => i === 11 && x.ag === TURNO[k % TURNO.length]);
+      const deLinea = suyos.filter((x) => x.condition === (x.ag.startsWith('semi') ? 'seminuevo' : 'nuevo'));
+      const opciones = deLinea.length ? deLinea : suyos.length ? suyos : plantillas;
+      const c = opciones[entre(0, opciones.length - 1)];
       const nuevo = c.condition === 'nuevo';
       const dVenta = new Date(inicio.getTime() + Math.floor(((k + azar()) / n) * dias) * 86_400_000).toISOString().slice(0, 10);
       const venta = a(dVenta, `${entre(11, 18)}:${entre(10, 55)}`);
@@ -262,7 +269,7 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
       const lista = cien(c.price * (0.94 + azar() * 0.08));
       const vendidoEn = cien(lista * (0.965 + azar() * 0.035));
       const costo = cien(lista * (nuevo ? 0.9 + azar() * 0.035 : 0.79 + azar() * 0.09));
-      const quien = VENDE[c.ag][entre(0, VENDE[c.ag].length - 1)];
+      const quien = VENDE[c.ag][i === 11 ? Math.floor(k / TURNO.length) % VENDE[c.ag].length : entre(0, VENDE[c.ag].length - 1)];
       const para = CLIENTES[cliente++ % CLIENTES.length];
       const year = c.year - (i < 5 && nuevo ? 1 : 0);
       const stock = `${nuevo ? 'N' : 'S'}-${String((serie += 7)).padStart(5, '0')}`;
@@ -364,7 +371,9 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
       const detuvo = mal && k % 2 === 0;
       poner('gate_checks', {
         id: id('b'), car_id: aqui[entre(0, aqui.length - 1)].id, agency_id: lugar[ag].id, user_id: u(quien), authorized: mal ? 0 : 1, reason: mal ? 'sin_registro' : k % 4 === 3 ? 'prueba' : 'traslado',
-        outcome: mal && detuvo ? 'detenido' : 'salio', movement_id: null, notes: mal && !detuvo ? 'El gerente de turno, por teléfono' : null, created_at: hace(24 * ((7 - s) * 7 + 0.4 + (k * 6) / 11)),
+        outcome: mal && detuvo ? 'detenido' : 'salio', movement_id: null, notes: mal && !detuvo ? 'El gerente de turno, por teléfono' : null,
+        // Las de la última semana ya van firmadas
+        signature: s === 7 && !(mal && detuvo) ? FIRMA_EJEMPLO : null, taken_by: mal && detuvo ? null : persona[k % 4 === 3 ? 'luis' : 'juan'].name, created_at: hace(24 * ((7 - s) * 7 + 0.4 + (k * 6) / 11)),
       });
     }
   }
@@ -404,6 +413,17 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
   seguir(['oscar', 'semi2', 'Claudia Nieto', '55 0000 2105', 'whatsapp', 'contactado', 2, 5], { want: 'Nissan Versa', budget: 260000 }, [['Pasó a «Contactado». Manda sus papeles para el crédito.', 1], ['Empezó el seguimiento.', 5]]);
   seguir(['luis', 'toyota1', 'Jorge Ibáñez', '55 0000 2106', 'recomendado', 'ganado', 0, 20], { want: 'Toyota Corolla' }, [['Compró. Quedó muy contento.', 6], ['Empezó el seguimiento.', 20]]);
   seguir(['daniel', 'toyota2', 'Silvia Prado', '55 0000 2107', 'redes', 'perdido', 0, 18], { want: `${porModelo('RAV4', 'nuevo').brand} ${porModelo('RAV4', 'nuevo').model}`, razon: 'No le dieron crédito' }, [['No compró: No le dieron crédito.', 8], ['Empezó el seguimiento.', 18]]);
+  seguir(['luis', 'toyota1', 'Fernando Ochoa', '55 0000 2108', 'whatsapp', 'cita', 0, 6], { car: porModelo('Prius') }, [['Pasó a «Con cita». Quiere venir en la tarde.', 1], ['Empezó el seguimiento.', 6]]);
+  seguir(['luis', 'toyota1', 'Lucía Barrera', '55 0000 2109', 'portal', 'contactado', -2, 7], { car: porModelo('Yaris Sedán') }, [['Pasó a «Contactado». Pidió precio de contado.', 5], ['Empezó el seguimiento.', 7]]);
+  seguir(['luis', 'toyota1', 'Andrés Molina', '55 0000 2110', 'cliente', 'negociando', 1, 12], { car: porModelo('Avanza') }, [['Pasó a «Negociando». Compara con otra agencia.', 1], ['Empezó el seguimiento.', 12]]);
+  seguir(['sofia', 'semi1', 'Teresa Molina', '55 0000 2111', 'piso', 'cita', 0, 5], { car: porModelo('Corolla', 'seminuevo') }, [['Pasó a «Con cita».', 2], ['Empezó el seguimiento.', 5]]);
+  seguir(['sofia', 'semi1', 'Rodrigo Peña', '55 0000 2112', 'redes', 'contactado', -3, 9], { want: 'Mazda 3', want_kind: 'seminuevo', budget: 340000 }, [['Pasó a «Contactado». No contestó la segunda vez.', 6], ['Empezó el seguimiento.', 9]]);
+  seguir(['sofia', 'semi1', 'Constructora Robles', '55 0000 2113', 'recomendado', 'negociando', 0, 11], { car: porModelo('Ranger') }, [['Pasó a «Negociando». Quieren factura a la empresa.', 1], ['Empezó el seguimiento.', 11]]);
+  seguir(['oscar', 'semi2', 'Silvia Ponce', '55 0000 2114', 'piso', 'negociando', -1, 6], { car: porModelo('Aveo') }, [['Pasó a «Negociando».', 3], ['Empezó el seguimiento.', 6]]);
+  seguir(['diana', 'kia', 'Gabriela Nuño', '55 0000 2115', 'piso', 'negociando', 0, 4], { car: porModelo('K4') }, [['Pasó a «Negociando». Pidió cotización a 48 meses.', 1], ['Empezó el seguimiento.', 4]]);
+  // Metas de ejemplo: las pone cada gerente
+  const METAS: Record<string, number> = { luis: 4, daniel: 4, paola: 4, diana: 3, sofia: 3, oscar: 3 };
+  for (const [quien, n] of Object.entries(METAS)) sql.push(`UPDATE users SET sales_goal = ${n} WHERE id = ${q(u(quien))};`);
   poner('settings', { key: 'privacidad', value: JSON.stringify({ responsable: 'Grupo de ejemplo, S.A. de C.V.', domicilio: 'Domicilio de ejemplo, Ciudad de México', contacto: 'privacidad@example.com' }), updated_by: u('fer'), updated_at: hace(24 * 5) });
 
   // ------------------------------------------------------------------ Golpes, y autos que se piden entre agencias

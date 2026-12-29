@@ -16,6 +16,7 @@ import m11 from '../../migrations/0011_fotos_en_r2.sql?raw';
 import m12 from '../../migrations/0012_operacion.sql?raw';
 import m13 from '../../migrations/0013_control.sql?raw';
 import m14 from '../../migrations/0014_clientes_y_cuidado.sql?raw';
+import m15 from '../../migrations/0015_panel_y_firma.sql?raw';
 import { sentenciasDemo } from './datos';
 import { hashPassword } from '../../worker/auth';
 import { recordatorios } from '../../worker/avisos';
@@ -24,8 +25,8 @@ import { PASSWORD_DEMO, type ServidorDemo } from '../modo';
 import { CLAVE } from '../grupo';
 
 // Sube con cada migración nueva: los datos guardados de una versión anterior no tienen las columnas nuevas.
-const VERSION_DATOS = `${CLAVE}-demo-v17`;
-const MIGRACIONES = [m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14];
+const VERSION_DATOS = `${CLAVE}-demo-v18`;
+const MIGRACIONES = [m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15];
 
 // ---------------------------------------------------------------------------
 // Imitación mínima de Cloudflare D1 sobre sql.js

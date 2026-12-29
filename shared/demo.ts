@@ -90,10 +90,13 @@ type ClaveUsuario = (typeof PERSONAS)[number]['clave'];
 const SIN_LISTA: ClaveUsuario[] = ['daniel', 'paola', 'sofia', 'hugo'];
 const US = /* @__PURE__ */ porClave(PERSONAS) as Record<ClaveUsuario, (typeof PERSONAS)[number]>;
 
+/** Una persona por cada tipo de panel, para enseñarlos en orden */
+const PANELES: Partial<Record<ClaveUsuario, string>> = { luis: 'Vendedor', ivan: 'Valuador', tomas: 'Policía de la entrada', juan: 'Patio y traslados', hector: 'Gerente de nuevos', ale: 'Gerente de seminuevos', fer: 'Gerencia general' };
+
 /** Personas de la demo, con el nombre de sus agencias en el puesto. */
 export function personasDemo(cliente: DatosDemo = {}) {
   const poner = ponerNombres(cliente);
-  return PERSONAS.filter((p) => !SIN_LISTA.includes(p.clave)).map((p) => ({ clave: p.clave, name: p.name, email: p.email, puesto: poner(p.puesto), status: p.status }));
+  return PERSONAS.filter((p) => !SIN_LISTA.includes(p.clave)).map((p) => ({ clave: p.clave, name: p.name, email: p.email, puesto: poner(p.puesto), status: p.status, panel: PANELES[p.clave], orden: Object.keys(PANELES).indexOf(p.clave) }));
 }
 
 // [condición, marca, modelo, versión, año, color, km, transmisión, precio, estado, agencia, placas, notas]

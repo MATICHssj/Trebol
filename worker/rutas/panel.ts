@@ -50,9 +50,10 @@ panel.get('/panel', async (c) => {
          FROM users us
         WHERE us.status IN ('activo', 'pendiente')
           ${todas ? '' : `AND EXISTS (SELECT 1 FROM user_agencies x WHERE x.user_id = us.id AND ${enAlcance('x.agency_id')})`}
+          ${linea ? 'AND (us.area IS NULL OR us.area = ?)' : ''}
         ORDER BY us.name`,
     )
-    .bind(...(todas ? [] : ids))
+    .bind(...(todas ? [] : ids), ...pl)
     .all<{
       id: string; name: string; email: string; phone: string | null; status: string; role: string; area: string | null;
       last_login_at: string | null; agency_id: string | null; agencias: string | null; agencias_nombres: string | null;
@@ -65,7 +66,9 @@ panel.get('/panel', async (c) => {
            FROM car_events WHERE created_at >= ? GROUP BY user_id`,
       )
       .bind(hace30),
-    db.prepare(`SELECT sold_by AS user_id, COUNT(*) AS ventas FROM cars WHERE status = 'vendido' AND sold_at >= ? GROUP BY sold_by`).bind(hace30),
+    db
+      .prepare(`SELECT c.sold_by AS user_id, COUNT(*) AS ventas FROM cars c WHERE c.deleted_at IS NULL AND c.status = 'vendido' AND c.sold_at >= ? AND ${enAlcance('c.home_agency_id')}${fl} GROUP BY c.sold_by`)
+      .bind(hace30, ...ids, ...pl),
     db.prepare(`SELECT user_id, COUNT(*) AS conteos, MAX(created_at) AS ultima FROM counts WHERE created_at >= ? GROUP BY user_id`).bind(hace30),
   ]);
   const porId = <T extends Record<string, unknown>>(filas: T[]) => new Map(filas.map((f) => [String(f.user_id), f]));

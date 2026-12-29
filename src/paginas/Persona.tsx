@@ -23,7 +23,8 @@ interface Ficha {
   agencias: string | null;
   created_at: string;
   last_login_at: string | null;
-  cifras: Record<string, number>;
+  /** null: lo que ha hecho solo lo ven esa persona y sus gerentes */
+  cifras: Record<string, number> | null;
   lleva_ahora: { car_id: string; car_label: string; color: string | null; desde: string; hacia: string | null }[];
 }
 
@@ -130,18 +131,20 @@ export function Persona() {
         </section>
       )}
 
+      {p.cifras && (
+        <>
       <section>
         <h2 className="mb-2 font-bold text-slate-900">Lo que ha hecho</h2>
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-9">
-          <Cifra n={p.cifras.ventas} nombre="Ventas" a={r('ventas')} />
-          <Cifra n={p.cifras.apartados} nombre="Apartados activos" a={`/buscar?estado=apartado`} />
-          <Cifra n={p.cifras.altas} nombre="Altas" a={r('altas')} />
-          <Cifra n={p.cifras.bajas} nombre="Bajas" a={r('bajas')} />
-          <Cifra n={p.cifras.salidas} nombre="Salidas registradas" a={r('traslados')} />
-          <Cifra n={p.cifras.recibidos} nombre="Llegadas confirmadas" a={r('traslados')} />
-          <Cifra n={p.cifras.llevados} nombre="Carros que llevó" a={`/movimientos?persona=${p.id}&dias=0`} />
-          <Cifra n={p.cifras.conteos} nombre="Conteos de patio" a={r('conteos')} />
-          <Cifra n={p.cifras.avisos} nombre="Avisos de ubicación" a={r('avisos')} />
+          <Cifra n={p.cifras!.ventas} nombre="Ventas" a={r('ventas')} />
+          <Cifra n={p.cifras!.apartados} nombre="Apartados activos" a={`/buscar?estado=apartado`} />
+          <Cifra n={p.cifras!.altas} nombre="Altas" a={r('altas')} />
+          <Cifra n={p.cifras!.bajas} nombre="Bajas" a={r('bajas')} />
+          <Cifra n={p.cifras!.salidas} nombre="Salidas registradas" a={r('traslados')} />
+          <Cifra n={p.cifras!.recibidos} nombre="Llegadas confirmadas" a={r('traslados')} />
+          <Cifra n={p.cifras!.llevados} nombre="Carros que llevó" a={`/movimientos?persona=${p.id}&dias=0`} />
+          <Cifra n={p.cifras!.conteos} nombre="Conteos de patio" a={r('conteos')} />
+          <Cifra n={p.cifras!.avisos} nombre="Avisos de ubicación" a={r('avisos')} />
         </div>
       </section>
 
@@ -164,6 +167,8 @@ export function Persona() {
           <Vacio icono={<History className="size-7" />} titulo="Todavía no ha hecho nada en la app" />
         )}
       </section>
+        </>
+      )}
 
       <p className="flex items-center gap-1.5 text-xs text-slate-500">
         <CarFront className="size-3.5" /> Toca cualquier nombre en la app para ver su ficha.

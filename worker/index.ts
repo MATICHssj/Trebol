@@ -23,6 +23,7 @@ import { ajustes, busquedas, caseta, preparacion, resultados, rotacion } from '.
 import { prospectos } from './rutas/prospectos';
 import { danos, solicitudes } from './rutas/cuidado';
 import { datos } from './rutas/datos';
+import { mesa } from './rutas/mesa';
 import { modulosApagados } from './ajustes';
 import { MODULO_DE_RUTA, MODULOS } from '../shared/control';
 import type { App, Env } from './tipos';
@@ -71,6 +72,7 @@ app.route('/prospectos', prospectos);
 app.route('/danos', danos);
 app.route('/solicitudes', solicitudes);
 app.route('/datos', datos);
+app.route('/mesa', mesa);
 app.route('/avisos', avisos);
 app.route('/espacio', espacio);
 app.route('/publico', publico);

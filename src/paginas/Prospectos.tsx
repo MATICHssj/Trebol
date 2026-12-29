@@ -6,6 +6,7 @@ import { administraPersonal } from '../../shared/roles';
 import { normalizar } from '../../shared/texto';
 import { api } from '../api';
 import { Contacto, diaCercano, diaMx, enlaceWhats, Opciones, Pestanas, PieFormulario, sumarDias, useEnviar } from '../apoyo';
+import { Embudo } from '../componentes/Embudo';
 import { ModalCita } from '../componentes/ModalCita';
 import { Campo, Cargando, Encabezado, FotoCarro, MensajeError, Modal, Vacio } from '../componentes/ui';
 import { useDirectorio } from '../datos';
@@ -42,9 +43,14 @@ export function Prospectos() {
   const navegar = useNavigate();
   const jefe = !!yo && administraPersonal(yo);
   const [p, setP] = useSearchParams();
-  const [ver, setVer] = useState<'abiertos' | 'cerrados' | 'equipo'>('abiertos');
+  const [ver, setVer] = useState<'abiertos' | 'tablero' | 'cerrados' | 'equipo'>('abiertos');
   const [q, setQ] = useState('');
-  const [nuevo, setNuevo] = useState(p.has('nuevo'));
+  const [nuevo, setNuevo] = useState(false);
+  // El botón «Nuevo» de la barra lleva a esta pantalla con ?nuevo
+  const pideNuevo = p.has('nuevo');
+  useEffect(() => {
+    if (pideNuevo) (setNuevo(true), setP({}, { replace: true }));
+  }, [pideNuevo, setP]);
   const asesor = p.get('asesor') ?? '';
   const { datos, error, cargando, recargar } = useDatos(
     () => api<{ lista: Prospecto[]; equipo: Asesor[] }>(`/prospectos?ver=${ver === 'cerrados' ? 'cerrados' : 'abiertos'}${asesor ? `&asesor=${asesor}` : ''}`),
@@ -67,7 +73,7 @@ export function Prospectos() {
   return (
     <div>
       <Encabezado
-        titulo="Seguimiento de clientes"
+        titulo="Clientes"
         subtitulo="Quién preguntó, qué busca y cuándo hay que llamarle. Las citas y cotizaciones con teléfono entran solas."
         acciones={
           <button className="btn-primario" onClick={() => setNuevo(true)}>
@@ -79,7 +85,8 @@ export function Prospectos() {
         valor={ver}
         elegir={setVer}
         opciones={[
-          { valor: 'abiertos', nombre: 'En proceso' },
+          { valor: 'abiertos', nombre: 'Por llamar' },
+          { valor: 'tablero', nombre: 'Tablero' },
           { valor: 'cerrados', nombre: 'Cerrados' },
           ...(jefe ? [{ valor: 'equipo' as const, nombre: 'Por asesor' }] : []),
         ]}
@@ -122,7 +129,8 @@ export function Prospectos() {
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
             <input className="entrada pl-9" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre, teléfono o auto" aria-label="Buscar cliente" />
           </label>
-          {grupos.map((g) => (
+          {ver === 'tablero' && lista.length > 0 && <Embudo clientes={lista} hecho={() => recargar(true)} />}
+          {ver !== 'tablero' && grupos.map((g) => (
             <section key={g.n} className="mb-5">
               {g.n && (
                 <h2 className={`mb-2 text-sm font-bold ${g.n === 'Atrasados' ? 'text-red-700' : 'text-slate-700'}`}>
@@ -402,8 +410,9 @@ export function ProspectoPagina() {
   );
 }
 
-function ModalAvance({ l, cerrar, hecho }: { l: Prospecto; cerrar: () => void; hecho: () => void }) {
-  const [stage, setStage] = useState<EtapaCliente>(l.closed_at || l.stage === 'nuevo' ? 'contactado' : l.stage);
+/** Lo que pasó con un cliente. `etapa`: a cuál se quiere pasar (al arrastrarlo en el tablero). */
+export function ModalAvance({ l, etapa, cerrar, hecho }: { l: Prospecto; etapa?: EtapaCliente; cerrar: () => void; hecho: () => void }) {
+  const [stage, setStage] = useState<EtapaCliente>(etapa ? etapa : l.closed_at || l.stage === 'nuevo' ? 'contactado' : l.stage);
   const [note, setNote] = useState('');
   const [reason, setReason] = useState('');
   const [dia, setDia] = useState(sumarDias(diaMx(), 2));
@@ -411,7 +420,7 @@ function ModalAvance({ l, cerrar, hecho }: { l: Prospecto; cerrar: () => void; h
   useEffect(() => setError(null), [stage, setError]);
   const opciones = ETAPAS_CLIENTE.filter((e) => e.clave !== 'nuevo' && !(l.closed_at && cerrada(e.clave)));
   return (
-    <Modal titulo="¿Qué pasó?" abierto cerrar={cerrar}>
+    <Modal titulo={`¿Qué pasó con ${l.client_name}?`} abierto cerrar={cerrar}>
       <form
         className="space-y-4"
         onSubmit={async (e) => {

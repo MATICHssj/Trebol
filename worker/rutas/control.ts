@@ -49,7 +49,7 @@ caseta.get('/', async (c) => {
   const [revisados, porSalir] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
-        `SELECT g.id, g.car_id, g.authorized, g.reason, g.outcome, g.notes, g.created_at, u.name AS user_name,
+        `SELECT g.id, g.car_id, g.authorized, g.reason, g.outcome, g.notes, g.taken_by, (g.signature IS NOT NULL) AS firmado, g.created_at, u.name AS user_name,
                 c.brand || ' ' || c.model || COALESCE(' ' || c.year, '') AS label, c.color, c.plates
            FROM gate_checks g JOIN cars c ON c.id = g.car_id LEFT JOIN users u ON u.id = g.user_id
           WHERE g.agency_id = ? AND g.created_at >= ? ORDER BY g.created_at DESC LIMIT 100`,
@@ -73,7 +73,7 @@ caseta.get('/', async (c) => {
       )
       .bind(lugar.id),
   ]);
-  return c.json({ lugar, revisados: revisados.results.map((r) => ({ ...r, authorized: !!r.authorized })), por_salir: porSalir.results });
+  return c.json({ lugar, revisados: revisados.results.map((r) => ({ ...r, authorized: !!r.authorized, firmado: !!r.firmado })), por_salir: porSalir.results });
 });
 
 const datosPaso = (f: Awaited<ReturnType<typeof buscarCarro>>) => {
@@ -86,8 +86,17 @@ caseta.get('/auto/:id', async (c) => {
   const f = await buscarCarro(c.env.DB, c.req.param('id'));
   return c.json({
     ...decidirPaso(datosPaso(f), lugar.id),
+    lleva: f.t_id ? f.t_driver_name : f.p_id ? f.p_seller_name : null,
     auto: { id: f.id, label: etiqueta(f), version: f.version, color: f.color, plates: f.plates, stock_number: f.stock_number, cover_photo_id: f.cover_photo_id },
   });
+});
+
+/** La firma de una salida (aparte, para que la lista no pese). */
+caseta.get('/firma/:id', async (c) => {
+  const f = await c.env.DB.prepare('SELECT agency_id, signature FROM gate_checks WHERE id = ?').bind(c.req.param('id')).first<{ agency_id: string; signature: string | null }>();
+  if (!f?.signature) error(404, 'Esa salida no tiene firma');
+  await alcance(c.env.DB, c.var.user, f.agency_id);
+  return c.json({ firma: f.signature });
 });
 
 caseta.post('/', async (c) => {
@@ -105,6 +114,12 @@ caseta.post('/', async (c) => {
   if (typeof b.vio === 'boolean' && b.vio !== r.autorizado) error(409, `Cambió mientras lo revisabas. ${r.texto}`);
   const notas = texto(b.notes, 300);
   if (salio && !r.autorizado && !notas) error(400, 'Si sale sin registro, escribe quién lo autorizó.');
+  // Quien cuida la salida firma cada auto que deja pasar
+  const firma = typeof b.firma === 'string' && b.firma ? b.firma : null;
+  if (salio && !firma) error(400, 'Falta tu firma para dejarlo salir.');
+  if (firma && !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(firma)) error(400, 'La firma no se pudo leer. Bórrala y vuelve a firmar.');
+  if (firma && firma.length > 200_000) error(413, 'La firma es demasiado grande. Bórrala y vuelve a firmar.');
+  const lleva = texto(b.lleva, 120) ?? (f.t_id ? f.t_driver_name : f.p_id ? f.p_seller_name : null);
   // Dos toques seguidos no cuentan doble
   const doble = await db
     .prepare('SELECT id FROM gate_checks WHERE car_id = ? AND agency_id = ? AND outcome = ? AND created_at >= ? LIMIT 1')
@@ -113,14 +128,14 @@ caseta.post('/', async (c) => {
   if (doble) return c.json({ ok: true, repetido: true });
   await db.batch([
     db
-      .prepare('INSERT INTO gate_checks (id, car_id, agency_id, user_id, authorized, reason, outcome, movement_id, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(nuevoId(), id, lugar.id, u.id, r.autorizado ? 1 : 0, r.motivo, salio ? 'salio' : 'detenido', r.motivo === 'traslado' ? f.t_id : null, notas, ahora()),
+      .prepare('INSERT INTO gate_checks (id, car_id, agency_id, user_id, authorized, reason, outcome, movement_id, notes, taken_by, signature, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(nuevoId(), id, lugar.id, u.id, r.autorizado ? 1 : 0, r.motivo, salio ? 'salio' : 'detenido', r.motivo === 'traslado' ? f.t_id : null, notas, salio ? lleva : null, salio ? firma : null, ahora()),
     evento(
       db, id, u.id, 'caseta',
       r.autorizado && salio
-        ? `Lo vio salir de ${lugar.name} con su registro.`
+        ? `Firmó su salida de ${lugar.name}${lleva ? `: se lo llevó ${lleva}` : ''}.`
         : salio
-          ? `Salió de ${lugar.name} sin registro. Lo autorizó: ${notas}.`
+          ? `Firmó su salida de ${lugar.name} sin registro. Lo autorizó: ${notas}.${lleva ? ` Se lo llevó ${lleva}.` : ''}`
           : `Lo detuvo en la caseta de ${lugar.name}${r.autorizado ? '' : ' porque no tenía registro'}.${notas ? ` Nota: ${notas}` : ''}`,
     ),
   ]);

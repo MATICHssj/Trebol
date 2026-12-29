@@ -1,5 +1,6 @@
 // Citas con clientes y pruebas de manejo.
 import { Hono } from 'hono';
+import { administraPersonal, esLinea } from '../../shared/roles';
 import type { Cita, EstadoCita } from '../../shared/tipos';
 import { inicioDia, misAgencias, veClientes } from '../alcance';
 import { requiereSesion } from '../auth';
@@ -33,12 +34,14 @@ citas.get('/', async (c) => {
   const hasta = fechaOpcional(q.hasta, 'Hasta') ?? desde;
   const w = ["((p.starts_at >= ? AND p.starts_at < ?) OR p.status = 'en_prueba')"];
   const p: unknown[] = [inicioDia(desde), inicioDia(hasta, 1)];
-  if (q.de === 'mias') (w.push('p.seller_id = ?'), p.push(u.id));
+  // Un asesor ve su agenda; la de los demás, solo los gerentes
+  if (q.de === 'mias' || !administraPersonal(u)) (w.push('p.seller_id = ?'), p.push(u.id));
   else {
     const mias = await misAgencias(c.env.DB, u);
     w.push('(p.seller_id = ? OR p.agency_id IN (SELECT value FROM json_each(?)))');
     p.push(u.id, JSON.stringify(q.agencia ? mias.filter((x) => x === q.agencia) : mias));
     if (q.agencia) (w.push('p.agency_id = ?'), p.push(q.agencia));
+    if (esLinea(u.area)) (w.push('(p.seller_id = ? OR c.condition IS NULL OR c.condition = ?)'), p.push(u.id, u.area));
   }
   const { results } = await c.env.DB.prepare(`${SELECT_CITA} WHERE ${w.join(' AND ')} ORDER BY p.starts_at LIMIT 500`)
     .bind(...p)
