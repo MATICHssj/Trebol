@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { Carro, Conteo as TConteo } from '../../shared/tipos';
 import { api, ErrorApi } from '../api';
+import { buscarCodigo } from '../codigos';
 import { LectorQR } from '../componentes/LectorQR';
 import { Campo, Cargando, EnlacePersona, Encabezado, FotoCarro, InsigniaCondicion, MensajeError, Modal, Vacio } from '../componentes/ui';
 import { useAgencias } from '../datos';
@@ -113,6 +114,16 @@ export function Conteo() {
     }
   }
 
+  async function alVin(vin: string) {
+    try {
+      const r = await buscarCodigo(vin);
+      if (r.carro) await alLeer(r.carro.id);
+      else setUltimo({ texto: 'Ese auto no está en el inventario.', tipo: 'error' });
+    } catch (e) {
+      setUltimo({ texto: (e as Error).message, tipo: 'error' });
+    }
+  }
+
   if (!puede('carros.mover')) {
     return (
       <>
@@ -182,7 +193,7 @@ export function Conteo() {
             )}
           </section>
 
-          {escaneando && <LectorQR alLeer={alLeer} continuo className="aspect-[4/3]" />}
+          {escaneando && <LectorQR alLeer={alLeer} alVin={alVin} continuo className="aspect-[4/3]" />}
 
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />

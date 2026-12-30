@@ -127,6 +127,14 @@ const PASOS: Paso[] = [
     haz: 'Baja a «Golpes y daños» y toca «Anotar uno».',
   },
   {
+    titulo: 'Un auto que va llegando',
+    persona: 'ivan@demo.mx',
+    ruta: '/escanear',
+    texto:
+      'Iván escanea el número de serie que viene en la puerta del auto. Si ya está en el inventario, se abre su ficha con todo. Si no, la marca y el año se llenan solos, y el modelo cuando ya hubo otro igual. Un seminuevo no se guarda sin sus placas, escritas o en foto, y la app no deja dar de alta dos veces el mismo.',
+    haz: 'Toca «Serie de uno que va llegando» y luego «Agregar este auto». Después prueba con «Serie de un auto que ya está».',
+  },
+  {
     titulo: 'Seminuevos listos más rápido',
     persona: 'alejandra@demo.mx',
     ruta: '/preparacion',
@@ -181,6 +189,15 @@ const PASOS: Paso[] = [
     texto:
       'Luis ve quién viene, a qué hora y a ver qué auto. Para salir a una prueba de manejo tiene que confirmar que revisó la licencia. Mientras el auto anda afuera nadie lo puede mover ni vender, y si tarda más de una hora se avisa al gerente.',
     haz: 'Toca «Ya regresó» en la {RAV4} y anota qué le pareció al cliente.',
+  },
+  {
+    titulo: 'El cliente pide su cita con el QR',
+    persona: 'luis@demo.mx',
+    carro: '{Yaris Sedán}',
+    subruta: '/ficha',
+    texto:
+      'Esto ve un cliente que escanea el auto: fotos, precio y características, nada interno. Desde ahí pide una cita, una prueba de manejo o que le llamen. Le llega en ese momento a un asesor de esa agencia, y la cita queda «Por confirmar» hasta que habla con él.',
+    haz: 'Baja, llena los datos y toca «Agendar cita». Luego toca «Volver» arriba y entra a «Citas» para verla.',
   },
   {
     titulo: 'Cotización con crédito',
@@ -282,7 +299,7 @@ const PASOS: Paso[] = [
     carro: '{Corolla Cross}',
     subruta: '/etiqueta',
     texto:
-      'Cada auto lleva su etiqueta en el parabrisas. Si un visitante la escanea con su celular, ve la información de ese auto y nada más: ni placas, ni VIN, ni notas, ni otros autos. No instala nada ni crea una cuenta. Al personal, el mismo código le abre la ficha interna.',
+      'Cada auto lleva su etiqueta en el parabrisas. Si un visitante la escanea con su celular, ve la información de ese auto y puede pedir una cita: ni placas, ni VIN, ni notas, ni otros autos. No instala nada ni crea una cuenta. Al personal, el mismo código le abre la ficha interna.',
     haz: 'Escanea el código de la pantalla con tu celular. Si no tienes otro a la mano, toca «Ver la página que abre».',
   },
   {

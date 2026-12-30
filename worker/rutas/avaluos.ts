@@ -11,7 +11,8 @@ import { avisar, personalDe } from '../avisos';
 import type { App, UsuarioSesion } from '../tipos';
 import { ahora, entero, error, fmtPrecio, nuevoId, texto } from '../util';
 import { avisarBuscados } from './prospectos';
-import { agenciaResponsable, claveR2, etiqueta, evento, MAX_FOTO, textoBusqueda, TIPOS_FOTO, empezarPreparacion } from './carros';
+import { clavePlacas, limpiarVin } from '../../shared/vin';
+import { agenciaResponsable, buscarRepetido, claveR2, etiqueta, evento, MAX_FOTO, textoBusqueda, TIPOS_FOTO, empezarPreparacion } from './carros';
 
 export const SELECT = `
   SELECT v.id, v.agency_id, a.name AS agency_name, v.client_name, v.client_phone, v.brand, v.model, v.version, v.year, v.color, v.mileage, v.transmission,
@@ -98,7 +99,7 @@ function datos(b: Record<string, unknown>) {
     mileage: entero(b.mileage, 'El kilometraje', 0, 3_000_000),
     transmission: texto(b.transmission, 30),
     plates: texto(b.plates, 20)?.toUpperCase() ?? null,
-    vin: texto(b.vin, 40)?.toUpperCase() ?? null,
+    vin: limpiarVin(texto(b.vin, 40)) || null,
   };
 }
 
@@ -203,13 +204,12 @@ avaluos.post('/:id/respuesta', async (c) => {
   if (v.status !== 'ofrecido' || !v.offer) error(409, 'Todavía no hay una oferta del valuador.');
   // El cliente aceptó lo que se veía en pantalla: si la oferta cambió, hay que volver a preguntarle
   if (typeof b.offer === 'number' && b.offer !== v.offer) error(409, `La oferta cambió a ${fmtPrecio(v.offer)}. Confírmala con el cliente.`);
-  if (v.vin || v.plates) {
-    const dup = await db
-      .prepare('SELECT brand, model, year FROM cars WHERE deleted_at IS NULL AND delivered_at IS NULL AND ((? IS NOT NULL AND vin = ?) OR (? IS NOT NULL AND plates = ?)) LIMIT 1')
-      .bind(v.vin, v.vin, v.plates, v.plates)
-      .first<{ brand: string; model: string; year: number | null }>();
-    if (dup) error(409, `Ya hay un auto en el inventario con ese VIN o esas placas: ${etiqueta(dup)}.`);
-  }
+  // Todo seminuevo entra con sus placas
+  const placas = v.plates ?? texto(b.plates, 20)?.toUpperCase() ?? null;
+  if (clavePlacas(placas).length < 4) error(400, 'Escribe las placas del auto para que entre al inventario.');
+  v.plates = placas;
+  const dup = await buscarRepetido(db, v.vin, v.plates);
+  if (dup) error(409, `Ya hay un auto en el inventario con ese VIN o esas placas: ${etiqueta(dup)}.`);
   await agenciaResponsable(db, v.agency_id);
   const carId = nuevoId();
   const carro = {

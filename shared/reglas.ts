@@ -94,3 +94,13 @@ export function motivoNoEstado(u: Quien, carro: { condition: string; status: str
   if (venta) return 'No tienes permiso para apartar ni vender. Pídeselo a tu gerente.';
   return 'Solo quien edita carros puede cambiar este estado.';
 }
+
+/** Por qué no puede poner o cambiar el precio; null si puede. Un asesor, solo en autos de sus agencias. */
+export function motivoNoPrecio(u: Quien & { role?: string | null; agencias: string[] }, carro: { condition: string; status: string; agency_id: string | null; home_agency_id: string | null }): string | null {
+  if (carro.status === 'vendido') return 'Ya está vendido: su precio no se cambia.';
+  const p = u.permissions;
+  const linea = motivoNoLinea(u, carro.condition, 'cambiar el precio de');
+  if ((p.includes('carros.editar') || p.includes('carros.agregar')) && !linea) return null;
+  if (p.includes('carros.vender')) return [carro.agency_id, carro.home_agency_id].some((a) => a && u.agencias.includes(a)) ? null : 'Solo le pones precio a los autos de tu agencia.';
+  return linea ?? 'El precio lo ponen los asesores, los valuadores y los gerentes.';
+}

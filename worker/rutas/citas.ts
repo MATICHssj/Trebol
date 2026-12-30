@@ -1,5 +1,6 @@
 // Citas con clientes y pruebas de manejo.
 import { Hono } from 'hono';
+import { telefono10 } from '../../shared/clientes';
 import { administraPersonal, esLinea } from '../../shared/roles';
 import type { Cita, EstadoCita } from '../../shared/tipos';
 import { inicioDia, misAgencias, veClientes } from '../alcance';
@@ -13,7 +14,7 @@ import { buscarCarro, etiqueta, evento, nombreAgencia, type FilaCarro } from './
 export const SELECT_CITA = `
   SELECT p.id, p.kind, p.car_id, c.brand || ' ' || c.model || COALESCE(' ' || c.year, '') AS car_label, c.color AS car_color, c.cover_photo_id AS car_cover,
          p.agency_id, a.name AS agency_name, p.client_name, p.client_phone, p.seller_id, u.name AS seller_name, p.starts_at, p.notes, p.status,
-         p.out_at, p.back_at, p.result
+         p.out_at, p.back_at, p.result, p.to_confirm
     FROM appointments p
     JOIN agencies a ON a.id = p.agency_id
     JOIN users u ON u.id = p.seller_id
@@ -148,7 +149,7 @@ citas.post('/', async (c) => {
 async function buscarCita(c: { env: { DB: D1Database }; var: { user: UsuarioSesion } }, id: string) {
   const p = await c.env.DB.prepare('SELECT * FROM appointments WHERE id = ?')
     .bind(id)
-    .first<{ id: string; kind: string; car_id: string | null; agency_id: string; seller_id: string; client_name: string; status: EstadoCita; out_at: string | null }>();
+    .first<{ id: string; kind: string; car_id: string | null; agency_id: string; seller_id: string; client_name: string; client_phone: string | null; status: EstadoCita; out_at: string | null }>();
   if (!p) error(404, 'No se encontró esa cita');
   const u = c.var.user;
   if (p.seller_id !== u.id && !(await misAgencias(c.env.DB, u)).includes(p.agency_id)) error(403, 'Esa cita es de otra agencia.');
@@ -163,12 +164,25 @@ citas.put('/:id', async (c) => {
   const cuando = momento(b.starts_at);
   if (Date.parse(cuando) < Date.now() - 3_600_000) error(400, 'Esa hora ya pasó. Elige otra.');
   const quien = await asesor(c.env.DB, c.var.user, texto(b.seller_id, 40) ?? p.seller_id);
-  await c.env.DB.prepare('UPDATE appointments SET starts_at = ?, seller_id = ?, notes = ?, updated_at = ? WHERE id = ?')
+  await c.env.DB.prepare('UPDATE appointments SET starts_at = ?, seller_id = ?, notes = ?, to_confirm = 0, updated_at = ? WHERE id = ?')
     .bind(cuando, quien.id, texto(b.notes, 500), ahora(), p.id)
     .run();
   if (quien.id !== p.seller_id && quien.id !== c.var.user.id) {
     await avisar(c, [quien.id], { kind: 'cita', title: `${c.var.user.name} te pasó la cita con ${p.client_name}`, link: '/citas' });
   }
+  return c.json({ ok: true });
+});
+
+/** El asesor ya habló con el cliente que la pidió desde el QR: la cita queda en firme. */
+citas.post('/:id/confirmar', async (c) => {
+  const db = c.env.DB;
+  const p = await buscarCita(c, c.req.param('id'));
+  const t = ahora();
+  const [r] = await db.batch([
+    db.prepare("UPDATE appointments SET to_confirm = 0, updated_at = ? WHERE id = ? AND to_confirm = 1 AND status = 'agendada'").bind(t, p.id),
+    db.prepare("UPDATE leads SET stage = 'cita', updated_at = ? WHERE changes() > 0 AND phone_key = ? AND seller_id = ? AND closed_at IS NULL AND stage IN ('nuevo', 'contactado')").bind(t, telefono10(p.client_phone), p.seller_id),
+  ]);
+  if (!r.meta.changes) error(409, 'Esa cita ya se confirmó o se canceló.');
   return c.json({ ok: true });
 });
 

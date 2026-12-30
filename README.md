@@ -43,6 +43,10 @@ Para cambiar la marca de una copia ya entregada, se edita su archivo y se vuelve
 - **Traslados**: «Registrar salida» deja el carro *en camino* (de dónde a dónde, quién lo lleva y quién lo registró) hasta que alguien de la agencia que lo recibe **confirma la llegada**.
 - **Bitácora de movimientos**: todos los traslados con filtros por agencia, persona, estado y fechas: quién lo llevó, quién registró la salida, quién lo recibió y cuánto tardó.
 - **Avisos de ubicación**: si alguien ve un carro en otro lugar, avisa sin cambiar nada; el carro queda como «ubicación en duda» hasta que un encargado confirma o descarta el aviso.
+- **Escanear el número de serie** (`/escanear`): lee el código de barras o cuadrado del VIN (puerta, parabrisas, factura). Si el auto ya está, abre su ficha; si no, empieza el alta con marca y año, y el modelo si ya hubo otro igual o lo conoce el catálogo público de la NHTSA (a ese servicio solo se manda el VIN de un auto que no está en el inventario).
+- **Placas obligatorias**: un seminuevo no se da de alta sin sus placas, escritas o en foto. Un nuevo sin placas lleva su VIN. El mismo VIN o las mismas placas (con o sin guiones) no entran dos veces. La foto de las placas nunca sale en la página del QR.
+- **Citas desde el QR**: el visitante deja su teléfono para que le llamen o pide cita o prueba de manejo. Le llega al asesor que ya lo atiende o al que tenga menos clientes en esa agencia, y queda «Por confirmar».
+- **Precio**: lo ponen asesores (autos de su agencia), valuadores y gerentes; cada cambio queda en el historial y se avisa al gerente.
 - **Códigos QR**: cada carro tiene una etiqueta imprimible. Al escanearla (desde la app o con la cámara del celular) se abre su ficha.
 - **Historial por carro**: alta, salidas, llegadas, cambios de estado, precio y datos, con quién y cuándo.
 - **Puestos y personal por agencia**, de mayor a menor: Dirección › Gerente general (todas las agencias) › Gerente de agencia › Gerente de nuevos / Gerente de seminuevos › Valuador, Asesor de ventas, Patio y traslados, Caseta. Cada puesto trae permisos base ajustables. Cada quien administra solo a quien tiene un puesto **más bajo** que el suyo: el gerente general, a todo el grupo salvo Dirección; el gerente de agencia, a su personal y a sus gerentes de nuevos y seminuevos; estos, al personal de su línea. Dirección administra a todos. Los gerentes ven a todo el personal, aprueban solicitudes de sus agencias y agregan o quitan gente de ellas. Cada cambio queda en el historial de la persona.
@@ -158,7 +162,7 @@ La primera cuenta que se registra en una base vacía queda como administrador.
 
 ## Demostración
 
-La demo no necesita servidor: la misma API (`worker/`) corre dentro del navegador sobre SQLite (sql.js), con los datos de ejemplo de `shared/demo.ts`. Los cambios se guardan solo en ese navegador. «Reiniciar datos» los deja como al principio. Trae un **recorrido guiado** de 34 pasos para presentarla (tocando «1 de 34» se salta al que se quiera), acceso rápido por persona y el botón «Simular sin señal».
+La demo no necesita servidor: la misma API (`worker/`) corre dentro del navegador sobre SQLite (sql.js), con los datos de ejemplo de `shared/demo.ts`. Los cambios se guardan solo en ese navegador. «Reiniciar datos» los deja como al principio. Trae un **recorrido guiado** de 36 pasos para presentarla (tocando «1 de 36» se salta al que se quiera), acceso rápido por persona y el botón «Simular sin señal».
 
 - `npm run demo -- <cliente>`: un solo archivo en `entregables/`.
 - `npm run build:demo`: carpeta `dist-demo/` (la usa el APK de demostración).

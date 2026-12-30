@@ -75,6 +75,20 @@ export async function contarIntento(db: D1Database, email: string, ip: string): 
     ]);
 }
 
+/** Deja pasar hasta `max` veces cada 15 minutos lo que se identifica con esa clave (se guarda su huella, no el dato). */
+export async function frenar(db: D1Database, clave: string, max: number, mensaje: string) {
+  const desde = new Date(Date.now() - VENTANA).toISOString();
+  const f = await db
+    .prepare(
+      `INSERT INTO login_tries (key, n, started_at) VALUES (?1, 1, ?2)
+       ON CONFLICT(key) DO UPDATE SET n = CASE WHEN started_at < ?3 THEN 1 ELSE n + 1 END, started_at = CASE WHEN started_at < ?3 THEN ?2 ELSE started_at END
+       RETURNING n`,
+    )
+    .bind(await sha256Hex(clave), ahora(), desde)
+    .first<{ n: number }>();
+  if ((f?.n ?? 0) > max) error(429, mensaje);
+}
+
 export async function crearSesion(db: D1Database, userId: string): Promise<string> {
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
   const vence = new Date(Date.now() + DIAS_SESION * 86_400_000).toISOString();

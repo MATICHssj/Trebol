@@ -103,6 +103,8 @@ export interface Carro {
   home_agency_id: string | null;
   home_agency_name: string | null;
   cover_photo_id: string | null;
+  /** Foto de las placas (solo la ve el personal) */
+  plates_photo_id: string | null;
   created_at: string;
   updated_at: string;
   transito: Transito | null;
@@ -247,6 +249,8 @@ export interface CarroPublico {
   fotos: string[];
   /** Agencia donde está (null si va en camino) */
   agencia: string | null;
+  /** Qué puede pedir quien escanea: que le llamen, o una cita */
+  pide: { info: boolean; cita: boolean };
 }
 
 /** Una línea del registro de actividad: algo que le pasó a un carro, un cambio a una persona o un conteo de patio. */
@@ -276,7 +280,7 @@ export interface Pendiente {
   clave: string;
   /** urgente (rojo), atencion (ámbar), info (azul) */
   nivel: 'urgente' | 'atencion' | 'info';
-  icono: 'llegada' | 'llevas' | 'demora' | 'aviso' | 'cuentas' | 'foto' | 'precio' | 'antiguo' | 'conteo' | 'apartado' | 'cita' | 'prueba' | 'taller' | 'avaluo' | 'entrega' | 'llaves' | 'papeles' | 'guardia' | 'cliente' | 'solicitud';
+  icono: 'llegada' | 'llevas' | 'demora' | 'aviso' | 'cuentas' | 'foto' | 'precio' | 'placas' | 'antiguo' | 'conteo' | 'apartado' | 'cita' | 'prueba' | 'taller' | 'avaluo' | 'entrega' | 'llaves' | 'papeles' | 'guardia' | 'cliente' | 'solicitud';
   titulo: string;
   detalle: string;
   enlace: string;
@@ -374,6 +378,8 @@ export interface Cita {
   out_at: string | null;
   back_at: string | null;
   result: string | null;
+  /** La pidió el cliente al escanear el auto y falta confirmarla con él */
+  to_confirm: number;
 }
 
 export interface Cotizacion {

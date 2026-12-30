@@ -8,7 +8,7 @@ import { modulosApagados } from '../ajustes';
 import { requiereSesion, exigir } from '../auth';
 import type { App, UsuarioSesion } from '../tipos';
 import { ahora, error, hoyMexico, nuevoId, texto } from '../util';
-import { evento } from './carros';
+import { evento, SIN_PLACAS } from './carros';
 import { pendientesOperacion } from './pendientes';
 
 export const registro = new Hono<App>();
@@ -28,7 +28,7 @@ const GRUPOS: Record<string, string[]> = {
   altas: ['creado'],
   bajas: ['eliminado', 'restaurado'],
   traslados: ['salida', 'llegada', 'cancelado', 'traspaso'],
-  cambios: ['editado', 'estado', 'ubicacion'],
+  cambios: ['editado', 'precio', 'estado', 'ubicacion'],
   ventas: ['venta', 'entrega'],
   catalogo: ['catalogo'],
   avisos: ['reporte', 'conteo'],
@@ -443,12 +443,12 @@ registro.get('/pendientes', async (c) => {
     const pl = linea ? [linea] : [];
     const r = await db
       .prepare(
-        `SELECT SUM(c.cover_photo_id IS NULL) AS sin_foto, SUM(c.price IS NULL) AS sin_precio,
+        `SELECT SUM(c.cover_photo_id IS NULL) AS sin_foto, SUM(c.price IS NULL) AS sin_precio, SUM(${SIN_PLACAS}) AS sin_placas,
                 SUM(c.created_at <= ?) AS antiguos
            FROM cars c WHERE c.deleted_at IS NULL AND c.status != 'vendido' AND ${enMias('c.home_agency_id')}${fl}`,
       )
       .bind(new Date(Date.now() - DIAS_ANTIGUO * 86_400_000).toISOString(), ...mias, ...pl)
-      .first<{ sin_foto: number | null; sin_precio: number | null; antiguos: number | null }>();
+      .first<{ sin_foto: number | null; sin_precio: number | null; sin_placas: number | null; antiguos: number | null }>();
     const unaAgencia = u.agencias.length === 1 && !alcanceTotal(u) ? `&de=${u.agencias[0]}` : '';
     const tl = linea ? `&tipo=${linea}` : '';
     if (r?.sin_foto) {
@@ -471,6 +471,17 @@ registro.get('/pendientes', async (c) => {
         detalle: 'Ponle precio para que el asesor lo pueda ofrecer.',
         enlace: `/buscar?falta=precio${unaAgencia}${tl}`,
         n: r.sin_precio,
+      });
+    }
+    if (r?.sin_placas) {
+      items.push({
+        clave: 'sin-placas',
+        nivel: 'atencion',
+        icono: 'placas',
+        titulo: r.sin_placas === 1 ? '1 seminuevo sin placas' : `${r.sin_placas} seminuevos sin placas`,
+        detalle: 'Escríbelas o sube su foto, para saber que es ese auto y no repetirlo.',
+        enlace: `/buscar?falta=placas${unaAgencia}${tl}`,
+        n: r.sin_placas,
       });
     }
     if (r?.antiguos && (u.permissions.includes('catalogo.gestionar') || administraPersonal(u))) {

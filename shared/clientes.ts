@@ -21,6 +21,7 @@ export const ORIGENES: { clave: string; nombre: string }[] = [
   { clave: 'portal', nombre: 'Portal de autos' },
   { clave: 'recomendado', nombre: 'Recomendado' },
   { clave: 'cliente', nombre: 'Ya era cliente' },
+  { clave: 'qr', nombre: 'Escaneó un auto' },
 ];
 export const nombreOrigen = (x: string) => ORIGENES.find((o) => o.clave === x)?.nombre ?? x;
 export const RAZONES_PERDIDO = ['Precio', 'No le dieron crédito', 'Compró en otro lado', 'No teníamos el auto', 'Ya no contestó', 'Lo dejó para después'];

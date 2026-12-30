@@ -116,6 +116,7 @@ const TABLAS: Record<string, string> = {
   gate_checks: '*', searches: '*', leads: '*', lead_notes: '*', damages: '*', car_requests: '*',
   users: 'id, name, email, phone, status, permissions, agency_id, role, area, created_at, approved_by, approved_at, last_login_at, sales_goal',
   photos: 'id, car_id, mime, size, created_by, created_at',
+  plate_photos: 'id, car_id, mime, size, created_by, created_at',
 };
 const POR_PAGINA = 1000;
 

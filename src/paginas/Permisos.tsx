@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Check, Handshake, Layers, MapPinned, Minus, ShieldCheck, Trash2, Truck, Users, Contact, Gauge, MoonStar, Wallet } from 'lucide-react';
+import { ArrowRightLeft, BadgeDollarSign, Check, Handshake, Layers, MapPinned, Minus, ShieldCheck, Trash2, Truck, Users, Contact, Gauge, MoonStar, Wallet } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { PERMISOS, type Permiso } from '../../shared/permisos';
@@ -50,6 +50,11 @@ const REGLAS: { icono: ReactNode; titulo: string; texto: string }[] = [
     icono: <Handshake className="size-5" />,
     titulo: 'Vender no depende de la línea',
     texto: 'Un asesor de nuevos puede apartar y vender un seminuevo (y al revés): su línea es su área principal, no un límite para vender. Al apartar se anota el cliente y hasta cuándo; al vender, quién lo vendió.',
+  },
+  {
+    icono: <BadgeDollarSign className="size-5" />,
+    titulo: 'Quién pone el precio',
+    texto: 'El asesor, en los autos de su agencia; el valuador y los gerentes, en los de su línea. Cada cambio queda en el historial del auto con nombre, fecha y motivo. Si lo hace un asesor o un valuador, se le avisa al gerente.',
   },
   {
     icono: <Truck className="size-5" />,

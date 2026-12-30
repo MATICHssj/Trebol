@@ -1,11 +1,14 @@
-import { Camera, LoaderCircle, X } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { Camera, CircleAlert, LoaderCircle, ScanLine, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { CONDICIONES, ESTADOS_CARRO, TRANSMISIONES, type CarroDetalle } from '../../shared/tipos';
 import { motivoNoLinea } from '../../shared/reglas';
-import { api } from '../api';
+import { clavePlacas, leerVin, limpiarVin, type RespuestaCodigo } from '../../shared/vin';
+import { api, urlFoto } from '../api';
+import { buscarCodigo } from '../codigos';
+import { LectorQR } from '../componentes/LectorQR';
 import { OpcionesUbicacion } from '../componentes/Ubicaciones';
-import { Campo, Cargando, Encabezado, MensajeError } from '../componentes/ui';
+import { Campo, Cargando, Encabezado, MensajeError, Modal } from '../componentes/ui';
 import { useAgencias } from '../datos';
 import { useSesion } from '../sesion';
 import { reducirImagen } from '../util';
@@ -45,6 +48,14 @@ function Seccion({ titulo, children, nota }: { titulo: string; children: ReactNo
   );
 }
 
+/** Una foto lista para mandarse dentro del formulario. */
+async function enBase64(archivo: File): Promise<string> {
+  const b = new Uint8Array(await (await reducirImagen(archivo, 1000)).arrayBuffer());
+  let t = '';
+  for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192));
+  return btoa(t);
+}
+
 export function CarroFormulario() {
   const { id } = useParams();
   const editando = !!id;
@@ -74,6 +85,72 @@ export function CarroFormulario() {
   const [cat, setCat] = useState({ published: true, sale_price: '', promo_text: '', promo_until: '', public_description: '' });
   const [catOriginal, setCatOriginal] = useState('');
   const entradaFotos = useRef<HTMLInputElement>(null);
+  // Identificación: el número de serie y las placas dicen si ese auto ya está
+  const [camara, setCamara] = useState(false);
+  const [repetido, setRepetido] = useState<RespuestaCodigo['carro']>(null);
+  const [leido, setLeido] = useState<{ texto: string; aviso: string | null } | null>(null);
+  const [buscando, setBuscando] = useState(false);
+  const [fotoPlacas, setFotoPlacas] = useState<File | null>(null);
+  const [fotoGuardada, setFotoGuardada] = useState<string | null>(null);
+  const [sinPlacas, setSinPlacas] = useState(false);
+  const vista = useMemo(() => (fotoPlacas ? URL.createObjectURL(fotoPlacas) : null), [fotoPlacas]);
+  useEffect(() => () => void (vista && URL.revokeObjectURL(vista)), [vista]);
+  const vuelta = useRef(0);
+  const ultimoVin = useRef('');
+
+  /** Con el número de serie: si el auto ya está, lo dice; si no, llena lo que se pueda. */
+  async function revisarVin(crudo: string) {
+    const vin = limpiarVin(crudo);
+    if (vin === ultimoVin.current) return;
+    ultimoVin.current = vin;
+    setLeido(null);
+    if (vin.length !== 17) {
+      if (vin) setLeido({ texto: '', aviso: leerVin(vin).aviso });
+      return;
+    }
+    const n = ++vuelta.current;
+    setBuscando(true);
+    try {
+      const r = await buscarCodigo(vin);
+      if (n !== vuelta.current) return;
+      setRepetido(r.carro && r.carro.id !== id ? r.carro : null);
+      const d = r.datos;
+      if (r.carro || !d) return;
+      if (!editando) {
+        const viejo = d.year !== null && d.year < new Date().getFullYear() - 1;
+        setF((x) => ({
+          ...x,
+          brand: d.brand ?? x.brand,
+          model: x.model || (d.model ?? ''),
+          version: x.version || (d.version ?? ''),
+          transmission: x.transmission || (d.transmission ?? ''),
+          year: x.year || (d.year ? String(d.year) : ''),
+          condition: viejo && !yo?.area ? 'seminuevo' : x.condition,
+        }));
+      }
+      const que = [d.brand, d.model, d.year].filter(Boolean).join(' ');
+      setLeido({ texto: editando || !que ? '' : `${que}${r.antes ? '. Ya había estado en el inventario' : ''}. Revisa que sea correcto y completa lo que falte.`, aviso: d.aviso });
+    } catch (e) {
+      ultimoVin.current = '';
+      if (n === vuelta.current) setLeido({ texto: '', aviso: (e as Error).message });
+    } finally {
+      if (n === vuelta.current) setBuscando(false);
+    }
+  }
+  async function revisarPlacas(placas: string) {
+    if (clavePlacas(placas).length < 5) return;
+    const r = await buscarCodigo(placas).catch(() => null);
+    if (r?.carro && r.carro.id !== id && clavePlacas(r.carro.plates) === clavePlacas(placas)) setRepetido(r.carro);
+  }
+  // Viene de escanear un auto que no estaba
+  useEffect(() => {
+    if (editando) return;
+    const vin = params.get('vin');
+    const placas = params.get('placas');
+    if (vin || placas) setF((x) => ({ ...x, vin: vin ?? x.vin, plates: placas ?? x.plates }));
+    if (vin) revisarVin(vin);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!id) return;
@@ -85,6 +162,8 @@ export function CarroFormulario() {
           version: s(c.version), year: s(c.year), color: s(c.color), mileage: s(c.mileage), transmission: s(c.transmission),
           price: s(c.price), status: c.status, condition: c.condition, notes: s(c.notes), agency_id: s(c.agency_id), home_agency_id: s(c.home_agency_id),
         });
+        ultimoVin.current = limpiarVin(c.vin);
+        setFotoGuardada(c.plates_photo_id);
         setEnTransito(!!c.transito);
         const datosCat = {
           published: !!c.published,
@@ -132,9 +211,10 @@ export function CarroFormulario() {
     setError(null);
     setGuardando('Guardando…');
     try {
-      const cuerpo = { ...f, agency_id: enTransito ? undefined : f.agency_id, ...(editando ? {} : { listo }) };
+      const cuerpo = { ...f, agency_id: enTransito ? undefined : f.agency_id, ...(editando ? {} : { listo, sin_placas: sinPlacas, plates_photo: fotoPlacas ? await enBase64(fotoPlacas) : undefined }) };
       let carroId = id;
       if (editando) {
+        if (fotoPlacas) await api(`/carros/${id}/foto-placas`, { method: 'POST', raw: await reducirImagen(fotoPlacas, 1000), tipo: 'image/jpeg' });
         await api(`/carros/${id}`, { method: 'PUT', body: cuerpo });
         if (puede('catalogo.gestionar') && JSON.stringify(cat) !== catOriginal) await api(`/carros/${id}/ficha`, { method: 'PUT', body: cat });
       } else {
@@ -150,6 +230,9 @@ export function CarroFormulario() {
     } catch (err) {
       setError((err as Error).message);
       setGuardando(null);
+      // Si alguien lo dio de alta mientras tanto, que se pueda abrir
+      const r = f.vin ? await buscarCodigo(f.vin).catch(() => null) : null;
+      if (r?.carro && r.carro.id !== id) setRepetido(r.carro);
     }
   }
 
@@ -157,7 +240,7 @@ export function CarroFormulario() {
     <form onSubmit={guardar} className="mx-auto max-w-3xl space-y-4 pb-24 md:pb-4">
       <Encabezado
         titulo={editando ? 'Editar carro' : 'Agregar carro'}
-        subtitulo={editando ? undefined : 'Solo marca, modelo y agencia son obligatorios. Lo demás es opcional.'}
+        subtitulo={editando ? undefined : 'Escanea su número de serie y se llena casi solo.'}
         atras
       />
 
@@ -181,6 +264,89 @@ export function CarroFormulario() {
         </div>
         {yo?.area && <p className="mt-2 text-xs text-slate-500">Tu puesto es de {yo.area === 'nuevo' ? 'nuevos' : 'seminuevos'}: solo das de alta y editas {yo.area === 'nuevo' ? 'nuevos' : 'seminuevos'}.</p>}
       </section>
+
+      <Seccion titulo="Número de serie y placas" nota="Con esto se sabe qué auto es, y la app avisa si ya estaba.">
+        <div className="sm:col-span-2">
+          <button type="button" className="btn-secundario w-full py-3" onClick={() => setCamara(true)}>
+            <ScanLine className="size-5" /> Escanear el número de serie
+          </button>
+        </div>
+        <div className="sm:col-span-2">
+          <Campo etiqueta="Número de serie (VIN)">
+            <input
+              className="entrada font-mono uppercase placeholder:font-sans placeholder:normal-case"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              value={f.vin}
+              onChange={(e) => {
+                cambiar('vin')(e);
+                if (limpiarVin(e.target.value).length === 17) revisarVin(e.target.value);
+              }}
+              onBlur={(e) => revisarVin(e.target.value)}
+              maxLength={40}
+              placeholder="17 caracteres"
+            />
+          </Campo>
+          <div role="status">
+            {buscando && (
+              <p className="mt-2 flex items-center gap-2 text-sm text-slate-600">
+                <LoaderCircle className="size-4 animate-spin" /> Buscando el auto…
+              </p>
+            )}
+            {leido?.texto && <p className="mt-2 rounded-xl bg-exito-50 p-3 text-sm font-medium text-exito-800">{leido.texto}</p>}
+            {leido?.aviso && <p className="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{leido.aviso}</p>}
+          </div>
+        </div>
+        <Campo etiqueta={f.condition === 'seminuevo' ? 'Placas *' : 'Placas'} ayuda={f.condition === 'seminuevo' ? 'Escríbelas o toma su foto. Sin una de las dos no se guarda.' : undefined}>
+          <input className="entrada uppercase placeholder:normal-case" autoCapitalize="characters" autoCorrect="off" maxLength={20} value={f.plates} onChange={cambiar('plates')} onBlur={(e) => revisarPlacas(e.target.value)} placeholder="Ej. ABC-123-D" />
+        </Campo>
+        <div>
+          <span className="etiqueta">Foto de las placas</span>
+          <label className="flex h-[4.5rem] cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+            {vista || fotoGuardada ? <img src={vista ?? urlFoto(fotoGuardada!)} alt="Placas" className="h-14 w-24 rounded-lg object-cover" /> : <Camera className="size-6 text-slate-500" />}
+            {vista || fotoGuardada ? 'Cambiar foto' : 'Tomar foto'}
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="sr-only"
+              aria-label="Foto de las placas"
+              onChange={(e) => {
+                if (e.target.files?.[0]) setFotoPlacas(e.target.files[0]);
+                e.target.value = '';
+              }}
+            />
+          </label>
+        </div>
+        {!editando && f.condition === 'nuevo' && !f.plates.trim() && !fotoPlacas && (
+          <label className="flex items-center gap-3 text-sm sm:col-span-2">
+            <input type="checkbox" className="size-5 accent-marca-700" checked={sinPlacas} onChange={(e) => setSinPlacas(e.target.checked)} />
+            Es nuevo y todavía no tiene placas (entonces el número de serie es obligatorio)
+          </label>
+        )}
+        {repetido && (
+          <div className="rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200 sm:col-span-2" role="alert">
+            <p className="flex items-start gap-2 text-sm text-amber-950">
+              <CircleAlert className="mt-0.5 size-5 shrink-0 text-amber-700" />
+              <span>
+                <b className="block text-base">Este auto ya está en el inventario</b>
+                {[repetido.label, repetido.color, repetido.plates, repetido.agency_name].filter(Boolean).join(' · ')}
+              </span>
+            </p>
+            <div className="mt-3 flex gap-2">
+              <Link to={`/carros/${repetido.id}`} className="btn-primario flex-1">
+                Ver ese auto
+              </Link>
+              <button type="button" className="btn-secundario" onClick={() => setRepetido(null)}>
+                Corregir los datos
+              </button>
+            </div>
+          </div>
+        )}
+        <Campo etiqueta="No. de inventario">
+          <input className="entrada" value={f.stock_number} onChange={cambiar('stock_number')} placeholder="Ej. SN-0142" />
+        </Campo>
+      </Seccion>
 
       <Seccion titulo="Ubicación">
         <Campo
@@ -253,20 +419,6 @@ export function CarroFormulario() {
         <Campo etiqueta="Precio (MXN)">
           <input className="entrada" inputMode="numeric" value={f.price} onChange={cambiar('price')} placeholder="Ej. 249900" />
         </Campo>
-      </Seccion>
-
-      <Seccion titulo="Identificación" nota={f.condition === 'nuevo' ? 'Los nuevos normalmente aún no tienen placas: con el VIN o el número de inventario basta.' : 'Ayuda a encontrarlo rápido en el buscador.'}>
-        <Campo etiqueta="No. de inventario">
-          <input className="entrada" value={f.stock_number} onChange={cambiar('stock_number')} placeholder="Ej. SN-0142" />
-        </Campo>
-        <Campo etiqueta="Placas">
-          <input className="entrada uppercase placeholder:normal-case" value={f.plates} onChange={cambiar('plates')} placeholder="Ej. ABC-123-D" />
-        </Campo>
-        <div className="sm:col-span-2">
-          <Campo etiqueta="VIN / número de serie">
-            <input className="entrada font-mono uppercase placeholder:font-sans placeholder:normal-case" value={f.vin} onChange={cambiar('vin')} maxLength={40} placeholder="17 caracteres" />
-          </Campo>
-        </div>
       </Seccion>
 
       <section className="tarjeta p-4 sm:p-5">
@@ -356,9 +508,21 @@ export function CarroFormulario() {
       )}
 
       {error && <MensajeError texto={error} />}
+      <Modal titulo="Escanear el número de serie" abierto={camara} cerrar={() => setCamara(false)}>
+        <LectorQR
+          className="aspect-[4/3]"
+          alLeer={(carro) => navegar(`/carros/${carro}`)}
+          alVin={(vin) => {
+            setCamara(false);
+            setF((x) => ({ ...x, vin }));
+            revisarVin(vin);
+          }}
+        />
+        <p className="mt-3 text-sm text-slate-600">Está en el marco de la puerta del chofer, en el parabrisas o en la factura.</p>
+      </Modal>
 
       <div className="pb-seguro fixed inset-x-0 bottom-[60px] z-20 border-t border-slate-200 bg-white/95 p-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0">
-        <button className="btn-primario w-full py-3 md:w-auto md:px-8" disabled={!!guardando}>
+        <button className="btn-primario w-full py-3 md:w-auto md:px-8" disabled={!!guardando || !!repetido}>
           {guardando && <LoaderCircle className="size-4 animate-spin" />}
           {guardando ?? (editando ? 'Guardar cambios' : 'Agregar al inventario')}
         </button>

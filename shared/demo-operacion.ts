@@ -60,7 +60,7 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
   const a = (d: string, hora: string) => new Date(`${d}T${hora}:00-06:00`).toISOString();
   const corta = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
   const u = (clave: string) => persona[clave].id;
-  const evento = (car: string, quien: string, type: string, message: string, at: string) => poner('car_events', { id: id('e'), car_id: car, user_id: u(quien), type, message, created_at: at });
+  const evento = (car: string, quien: string | null, type: string, message: string, at: string) => poner('car_events', { id: id('e'), car_id: car, user_id: quien && u(quien), type, message, created_at: at });
   const nombre = (c: { brand: string; model: string; year: number }) => `${c.brand} ${c.model} ${c.year}`;
   const cambiar = (c: string, x: Record<string, unknown>) => sql.push(`UPDATE cars SET ${Object.entries(x).map(([k, v]) => `${k} = ${q(v)}`).join(', ')} WHERE id = ${q(c)};`);
   const EDITA: Record<string, string> = { toyota1: 'ricardo', toyota2: 'karla', honda: 'monica', kia: 'fer', semi1: 'ivan', semi2: 'ale', patio: 'ale', hojalateria: 'ale', suspension: 'ivan', ...Object.fromEntries(extras.map((x) => [x.ag, 'fer'])) };
@@ -421,6 +421,20 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
   seguir(['sofia', 'semi1', 'Constructora Robles', '55 0000 2113', 'recomendado', 'negociando', 0, 11], { car: porModelo('Ranger') }, [['Pasó a «Negociando». Quieren factura a la empresa.', 1], ['Empezó el seguimiento.', 11]]);
   seguir(['oscar', 'semi2', 'Silvia Ponce', '55 0000 2114', 'piso', 'negociando', -1, 6], { car: porModelo('Aveo') }, [['Pasó a «Negociando».', 3], ['Empezó el seguimiento.', 6]]);
   seguir(['diana', 'kia', 'Gabriela Nuño', '55 0000 2115', 'piso', 'negociando', 0, 4], { car: porModelo('K4') }, [['Pasó a «Negociando». Pidió cotización a 48 meses.', 1], ['Empezó el seguimiento.', 4]]);
+  // Un cliente que escaneó un auto en la agencia y pidió una cita: falta confirmarla con él
+  const escaneado = porModelo('Yaris Sedán');
+  const deQR = id('l');
+  poner('leads', {
+    id: deQR, agency_id: lugar.toyota1.id, seller_id: u('luis'), client_name: 'Brenda Lozano', client_phone: '55 0000 2116', phone_key: '5500002116', source: 'qr', stage: 'nuevo', car_id: escaneado.id,
+    next_on: dia(0), privacy_at: hace(0.6), created_by: u('luis'), created_at: hace(0.6), updated_at: hace(0.6),
+  });
+  poner('lead_notes', { id: id('m'), lead_id: deQR, user_id: null, message: `Brenda Lozano escaneó el QR del ${nombre(escaneado)} y pidió una cita. «¿Aceptan mi auto a cuenta?»`, created_at: hace(0.6) });
+  poner('appointments', {
+    id: id('t'), kind: 'visita', car_id: escaneado.id, agency_id: lugar.toyota1.id, client_name: 'Brenda Lozano', client_phone: '55 0000 2116', seller_id: u('luis'), starts_at: `${dia(1)}T18:00:00.000Z`,
+    notes: 'La pidió el cliente al escanear el auto. «¿Aceptan mi auto a cuenta?»', status: 'agendada', license_ok: 0, created_by: u('luis'), created_at: hace(0.6), updated_at: hace(0.6), to_confirm: 1,
+  });
+  evento(escaneado.id, null, 'cita', 'Un cliente escaneó el QR y pidió una cita.', hace(0.6));
+  aviso('luis', 'cita', 'Brenda Lozano pidió una cita', `Escaneó el QR del ${nombre(escaneado)}. Falta confirmarla.`, `/citas?dia=${dia(1)}`, 0.6);
   // Metas de ejemplo: las pone cada gerente
   const METAS: Record<string, number> = { luis: 4, daniel: 4, paola: 4, diana: 3, sofia: 3, oscar: 3 };
   for (const [quien, n] of Object.entries(METAS)) sql.push(`UPDATE users SET sales_goal = ${n} WHERE id = ${q(u(quien))};`);

@@ -3,6 +3,7 @@
 //  - Cada cliente puede poner sus lugares, sus autos nuevos y más agencias en clientes/<id>.json («lugares», «autos», «agencias»); los textos los toman de ahí.
 // Solo importa archivos con su extensión .ts, para que Node pueda ejecutarlo directamente.
 import type { DatosDemo } from './cliente.ts';
+import { digitoVin, letraDeAno } from './vin.ts';
 import { sentenciasOperacion } from './demo-operacion.ts';
 
 export interface OpcionesDemo {
@@ -153,7 +154,17 @@ const LLEGARON_HACE: Record<string, number> = { Tiguan: 7, 'CX-5': 8, RAV4: 6, C
 
 const PREFIJO_VIN: Record<string, string> = {
   Toyota: 'JTM', Honda: '3HG', Hyundai: 'KMH', Kia: '3KP', Nissan: '3N1', Volkswagen: '3VW', Mazda: '3MZ', Ford: '3FT', Chevrolet: '3G1',
+  BYD: 'LGX', Chirey: 'LVV', GAC: 'LMG', 'Omoda Jaecoo': 'LVU',
 };
+
+/** Un VIN inventado pero bien formado: dos autos del mismo modelo comparten los primeros 8 caracteres, como en la vida real. */
+function vinDeEjemplo(brand: string, model: string, year: number, i: number): string {
+  let h = 7;
+  for (const x of `${brand} ${model}`) h = (h * 31 + x.charCodeAt(0)) % 33_554_393;
+  const serie = Array.from({ length: 5 }, (_, k) => 'ABCDEFGHJKLMNPRSTVWXYZ0123456789'[(h >> (k * 5)) & 31]).join('');
+  const base = `${PREFIJO_VIN[brand] ?? '3VW'}${serie}0${letraDeAno(year)}M${String(200_117 + i * 1_373).slice(-6)}`;
+  return `${base.slice(0, 8)}${digitoVin(base)}${base.slice(9)}`;
+}
 
 const q = (v: unknown) => (v === null || v === undefined ? 'NULL' : typeof v === 'number' ? String(v) : `'${String(v).replace(/'/g, "''")}'`);
 const normalizar = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -169,7 +180,7 @@ export async function sentenciasDemo({ ahora, password, hash, cliente = {} }: Op
 
   const sql: string[] = [];
   for (const t of [
-    'login_tries', 'car_requests', 'damage_photos', 'damages', 'lead_notes', 'leads', 'searches', 'gate_checks', 'prep_steps', 'settings', 'push_subs', 'notices', 'guards', 'appraisal_photos', 'appraisals', 'quotes', 'appointments', 'deliveries', 'expenses', 'work_orders', 'car_papers',
+    'login_tries', 'plate_photos', 'car_requests', 'damage_photos', 'damages', 'lead_notes', 'leads', 'searches', 'gate_checks', 'prep_steps', 'settings', 'push_subs', 'notices', 'guards', 'appraisal_photos', 'appraisals', 'quotes', 'appointments', 'deliveries', 'expenses', 'work_orders', 'car_papers',
     'count_items', 'counts', 'photos', 'reports', 'car_events', 'movements', 'promos', 'cars', 'sessions', 'user_events', 'user_agencies', 'agency_events', 'users', 'agencies',
   ]) sql.push(`DELETE FROM ${t};`);
 
@@ -228,7 +239,7 @@ export async function sentenciasDemo({ ahora, password, hash, cliente = {} }: Op
     const { brand, model, version, transmission, price } = suyo ?? { brand: marcaEjemplo, model: base, version: versionEjemplo, transmission: transEjemplo, price: precioEjemplo };
     const notes = nota && poner(nota);
     const stock = `${condition === 'nuevo' ? 'N' : 'S'}-${String(3100 + i * 17).padStart(5, '0')}`;
-    const vin = `${PREFIJO_VIN[brand] ?? '3VW'}${String.fromCharCode(65 + (i % 20))}${String(year).slice(2)}${String(1000003 * (i + 11)).padStart(10, '0').slice(-10)}X`;
+    const vin = vinDeEjemplo(brand, model, year, i);
     const texto = normalizar([brand, model, version, year, color, plates, vin, stock, transmission, condition, notes].filter(Boolean).join(' '));
     return {
       id: id('c'), base: i < CARROS.length ? base : null, factor: price / precioEjemplo, texto: suyo?.texto, condition, brand, model, version, year, color, mileage, transmission, price, status, ag, plates, notes, stock, vin,
@@ -323,7 +334,7 @@ export async function sentenciasDemo({ ahora, password, hash, cliente = {} }: Op
   ev(cretaSemi, 'ale', 'venta', 'Lo marcó como vendido a Mariana Soto; lo vendió Óscar Medina. Nota: Falta entregar factura.', 24 * 3);
   ev(porModelo('CX-5'), 'juan', 'estado', 'Cambió el estado: Disponible → En taller.', 22);
   ev(porModelo('RAV4', 'seminuevo'), 'ivan', 'estado', 'Cambió el estado: Disponible → En taller.', 24 * 3);
-  ev(mazda3, 'ale', 'editado', 'Editó precio $339,900 → $329,900.', 24 * 5);
+  ev(mazda3, 'ale', 'precio', 'Cambió el precio: $339,900 → $329,900.', 24 * 5);
 
   // Traslados en curso
   enCamino(porModelo('Sienna'), 'toyota1', 'karla', 'juan', null, 1.3, 'Un cliente la quiere ver hoy en {toyota1}.');

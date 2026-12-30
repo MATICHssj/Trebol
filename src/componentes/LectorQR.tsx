@@ -1,6 +1,8 @@
 import jsQR from 'jsqr';
 import { Camera, CameraOff, Flashlight, ImageUp } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { vinDeTexto } from '../../shared/vin';
+import { lectorDeBarras } from '../codigos';
 import { GRUPO } from '../grupo';
 
 /** Extrae el id del carro de un QR de Trébol (…/c/ID o …/carros/ID). */
@@ -27,10 +29,11 @@ async function leerQRdeFoto(archivo: File): Promise<string | null> {
 }
 
 /**
- * Cámara que lee códigos QR de Trébol y avisa el id del carro.
+ * Cámara que lee la etiqueta QR y avisa el id del carro. Con `alVin` también lee el código del número de serie (el de la puerta,
+ * el parabrisas o la factura).
  * continuo: sigue leyendo después de cada código (para el conteo de patio); el mismo código no se repite en 3 segundos.
  */
-export function LectorQR({ alLeer, continuo = false, className = 'aspect-square' }: { alLeer: (id: string) => void; continuo?: boolean; className?: string }) {
+export function LectorQR({ alLeer, alVin, continuo = false, className = 'aspect-square' }: { alLeer: (id: string) => void; alVin?: (vin: string) => void; continuo?: boolean; className?: string }) {
   const video = useRef<HTMLVideoElement>(null);
   const [estado, setEstado] = useState<'iniciando' | 'activo' | 'sin-camara' | 'denegado'>('iniciando');
   const [aviso, setAviso] = useState<string | null>(null);
@@ -38,11 +41,41 @@ export function LectorQR({ alLeer, continuo = false, className = 'aspect-square'
   const flujo = useRef<MediaStream | null>(null);
   const fnLeer = useRef(alLeer);
   fnLeer.current = alLeer;
+  const fnVin = useRef(alVin);
+  fnVin.current = alVin;
+  const conBarras = !!alVin;
+  const NO_ES = conBarras ? 'Ese código no es la etiqueta de un carro ni un número de serie.' : `Ese código QR no es de un carro de ${GRUPO.corto}.`;
 
   useEffect(() => {
     let vivo = true;
     let cuadro = 0;
     let ultimo = { id: '', t: 0 };
+    let barras: Awaited<ReturnType<typeof lectorDeBarras>> | null = null;
+    // Sin internet la primera vez no hay lector de barras: el QR se sigue leyendo
+    if (conBarras) lectorDeBarras().then((f) => (barras = f), () => {});
+
+    /** true si ya hay que dejar de leer */
+    function recibir(textos: string[]): boolean {
+      let raro = false;
+      for (const texto of textos) {
+        const id = idDesdeQR(texto);
+        const vin = id || !fnVin.current ? null : vinDeTexto(texto);
+        const clave = id ?? vin;
+        if (!clave) {
+          raro = true;
+          continue;
+        }
+        if (clave === ultimo.id && Date.now() - ultimo.t <= 3000) return false;
+        ultimo = { id: clave, t: Date.now() };
+        navigator.vibrate?.(80);
+        setAviso(null);
+        if (id) fnLeer.current(id);
+        else fnVin.current?.(vin!);
+        return !continuo;
+      }
+      if (raro) setAviso(NO_ES);
+      return false;
+    }
     const lienzo = document.createElement('canvas');
     const ctx = lienzo.getContext('2d', { willReadFrequently: true })!;
 
@@ -53,7 +86,7 @@ export function LectorQR({ alLeer, continuo = false, className = 'aspect-square'
       }
       try {
         const s = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: conBarras ? 1920 : 1280 }, height: { ideal: conBarras ? 1080 : 720 } },
           audio: false,
         });
         if (!vivo) {
@@ -75,30 +108,22 @@ export function LectorQR({ alLeer, continuo = false, className = 'aspect-square'
       }
     }
 
-    function leer() {
+    async function leer() {
       if (!vivo) return;
       const v = video.current;
       if (v && v.readyState >= 2 && v.videoWidth) {
-        const escala = Math.min(1, 720 / Math.max(v.videoWidth, v.videoHeight));
+        const escala = Math.min(1, (barras ? 1600 : 720) / Math.max(v.videoWidth, v.videoHeight));
         lienzo.width = Math.round(v.videoWidth * escala);
         lienzo.height = Math.round(v.videoHeight * escala);
         ctx.drawImage(v, 0, 0, lienzo.width, lienzo.height);
         const img = ctx.getImageData(0, 0, lienzo.width, lienzo.height);
-        const codigo = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
-        if (codigo?.data) {
-          const id = idDesdeQR(codigo.data);
-          if (id) {
-            if (id !== ultimo.id || Date.now() - ultimo.t > 3000) {
-              ultimo = { id, t: Date.now() };
-              navigator.vibrate?.(80);
-              setAviso(null);
-              fnLeer.current(id);
-              if (!continuo) return;
-            }
-          } else {
-            setAviso(`Ese código QR no es de un carro de ${GRUPO.corto}.`);
-          }
+        let textos: string[] = [];
+        if (barras) textos = await barras(img).catch(() => []);
+        else {
+          const codigo = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+          if (codigo?.data) textos = [codigo.data];
         }
+        if (!vivo || recibir(textos)) return;
       }
       cuadro = window.setTimeout(() => requestAnimationFrame(leer), 180);
     }
@@ -109,7 +134,8 @@ export function LectorQR({ alLeer, continuo = false, className = 'aspect-square'
       clearTimeout(cuadro);
       flujo.current?.getTracks().forEach((t) => t.stop());
     };
-  }, [continuo]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [continuo, conBarras]);
 
   async function alternarLinterna() {
     const pista = flujo.current?.getVideoTracks()[0];
@@ -123,10 +149,17 @@ export function LectorQR({ alLeer, continuo = false, className = 'aspect-square'
     if (!archivo) return;
     setAviso(null);
     try {
-      const datos = await leerQRdeFoto(archivo);
-      const id = datos ? idDesdeQR(datos) : null;
+      const barras = conBarras ? await lectorDeBarras().catch(() => null) : null;
+      const textos = (await barras?.(archivo).catch(() => [])) ?? [];
+      if (!textos.length) {
+        const qr = await leerQRdeFoto(archivo);
+        if (qr) textos.push(qr);
+      }
+      const id = textos.map(idDesdeQR).find(Boolean);
+      const vin = conBarras ? textos.map(vinDeTexto).find(Boolean) : null;
       if (id) fnLeer.current(id);
-      else setAviso(datos ? `Ese código QR no es de un carro de ${GRUPO.corto}.` : 'No se encontró un código QR en la foto. Intenta con una foto más cercana y nítida.');
+      else if (vin) fnVin.current?.(vin);
+      else setAviso(textos.length ? NO_ES : 'No se encontró un código en la foto. Intenta con una más cercana, derecha y sin reflejos.');
     } catch {
       setAviso('No se pudo leer la foto.');
     }
@@ -138,7 +171,7 @@ export function LectorQR({ alLeer, continuo = false, className = 'aspect-square'
         <video ref={video} playsInline muted className="h-full w-full object-cover" />
         {estado === 'activo' && (
           <>
-            <div className="pointer-events-none absolute inset-[18%] rounded-3xl border-4 border-white/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
+            <div className={`pointer-events-none absolute ${conBarras ? 'inset-x-[6%] inset-y-[26%]' : 'inset-[18%]'} rounded-3xl border-4 border-white/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]`} />
             {linterna.disponible && (
               <button
                 onClick={alternarLinterna}
@@ -163,7 +196,7 @@ export function LectorQR({ alLeer, continuo = false, className = 'aspect-square'
       </div>
       {aviso && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{aviso}</p>}
       <label className="btn-secundario mt-3 w-full cursor-pointer">
-        <ImageUp className="size-4" /> {estado === 'activo' ? 'O leer el QR desde una foto' : 'Leer el QR desde una foto'}
+        <ImageUp className="size-4" /> {estado === 'activo' ? 'O leer el código desde una foto' : 'Leer el código desde una foto'}
         <input type="file" accept="image/*" className="sr-only" onChange={(e) => desdeFoto(e.target.files?.[0])} />
       </label>
     </div>

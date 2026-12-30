@@ -18,7 +18,10 @@ interface Tema {
   modulo?: string;
 }
 const TEMAS: Tema[] = [
-  { p: '¿Cómo encuentro un auto?', r: 'Escribe el modelo, el color, las placas o el número de inventario. También puedes escanear la etiqueta del parabrisas. La ficha dice dónde está, en qué cajón y quién tiene las llaves.', ir: ['/buscar', 'Buscar un auto'] },
+  { p: '¿Cómo encuentro un auto?', r: 'Escribe el modelo, el color, las placas o el número de inventario. También puedes escanear su etiqueta o su número de serie. La ficha dice dónde está, en qué cajón y quién tiene las llaves.', ir: ['/buscar', 'Buscar un auto'] },
+  { p: 'Llegó un auto que no está en la app', r: 'Escanea su número de serie. Si ya estaba, se abre su ficha. Si no, toca «Agregar este auto»: la marca y el año se llenan solos, y a veces el modelo. Un seminuevo lleva sus placas escritas o en foto.', ir: ['/escanear', 'Escanear un auto'], ve: ['carros.agregar'] },
+  { p: '¿Cómo le cambio el precio a un auto?', r: 'Abre su ficha y toca «Cambiar precio». Queda tu nombre en el historial. Un asesor solo cambia el de los autos de su agencia.', ve: ['carros.vender', 'carros.editar', 'carros.agregar'] },
+  { p: 'Un cliente pidió una cita con el QR', r: 'Te llega un aviso. En «Citas» sale como «Por confirmar»: escríbele por WhatsApp desde ahí y toca «Ya la confirmé».', ir: ['/citas', 'Ver citas'], ve: ['carros.vender'], modulo: 'citas' },
   { p: 'Me voy a llevar un auto, ¿qué hago?', r: 'Abre su ficha, toca «Registrar salida», elige a dónde va y anota el kilometraje. Hazlo antes de arrancar: en caseta revisan que tenga registro.', ve: ['carros.mover'] },
   { p: 'Llegó un auto a mi agencia', r: 'Abre su ficha y toca «Confirmar llegada». Dale una vuelta: si trae un golpe nuevo, marca la casilla para anotarlo en ese momento.', ve: ['carros.mover'] },
   { p: 'El auto no está donde dice la app', r: 'Búscalo, abre su ficha y toca «Avisar». Di dónde lo viste, o que no lo encuentras. Un gerente lo corrige.' },

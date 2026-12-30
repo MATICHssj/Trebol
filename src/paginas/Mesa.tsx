@@ -186,6 +186,7 @@ function Agenda({ citas, conAsesor }: { citas: Cita[]; conAsesor?: boolean }) {
                       {[x.kind === 'prueba' ? 'Prueba' : 'Visita', x.car_label, conAsesor && x.seller_id !== yo?.id ? x.seller_name?.split(' ')[0] : null].filter(Boolean).join(' · ')}
                     </span>
                   </span>
+                  {!!x.to_confirm && !paso && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">Por confirmar</span>}
                 </Link>
               </li>
             );

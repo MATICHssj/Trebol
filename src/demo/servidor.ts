@@ -17,6 +17,7 @@ import m12 from '../../migrations/0012_operacion.sql?raw';
 import m13 from '../../migrations/0013_control.sql?raw';
 import m14 from '../../migrations/0014_clientes_y_cuidado.sql?raw';
 import m15 from '../../migrations/0015_panel_y_firma.sql?raw';
+import m16 from '../../migrations/0016_placas_y_citas_del_qr.sql?raw';
 import { sentenciasDemo } from './datos';
 import { hashPassword } from '../../worker/auth';
 import { recordatorios } from '../../worker/avisos';
@@ -25,8 +26,8 @@ import { PASSWORD_DEMO, type ServidorDemo } from '../modo';
 import { CLAVE } from '../grupo';
 
 // Sube con cada migración nueva: los datos guardados de una versión anterior no tienen las columnas nuevas.
-const VERSION_DATOS = `${CLAVE}-demo-v18`;
-const MIGRACIONES = [m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15];
+const VERSION_DATOS = `${CLAVE}-demo-v19`;
+const MIGRACIONES = [m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16];
 
 // ---------------------------------------------------------------------------
 // Imitación mínima de Cloudflare D1 sobre sql.js
@@ -250,7 +251,7 @@ export async function iniciarServidorDemo(): Promise<ServidorDemo> {
     urlFoto(id: string) {
       const hecha = fotos.get(id);
       if (hecha) return hecha;
-      const st = db.prepare('SELECT mime, data FROM photos WHERE id = ?1 UNION ALL SELECT mime, data FROM appraisal_photos WHERE id = ?1');
+      const st = db.prepare('SELECT mime, data FROM photos WHERE id = ?1 UNION ALL SELECT mime, data FROM appraisal_photos WHERE id = ?1 UNION ALL SELECT mime, data FROM damage_photos WHERE id = ?1 UNION ALL SELECT mime, data FROM plate_photos WHERE id = ?1');
       try {
         st.bind([id]);
         if (!st.step()) return '';

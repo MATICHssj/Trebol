@@ -158,6 +158,7 @@ export function AvaluoPagina() {
   const [editar, setEditar] = useState(false);
   const [respuesta, setRespuesta] = useState<boolean | null>(null);
   const [notas, setNotas] = useState('');
+  const [placas, setPlacas] = useState('');
   const [foto, setFoto] = useState<string | null>(null);
   const [subiendo, setSubiendo] = useState(0);
   const entrada = useRef<HTMLInputElement>(null);
@@ -403,7 +404,7 @@ export function AvaluoPagina() {
           onSubmit={async (e) => {
             e.preventDefault();
             await cerrando.enviar(async () => {
-              const r = await api<{ car_id?: string }>(`/avaluos/${v.id}/respuesta`, { body: { acepta: respuesta, notes: notas, offer: v.offer } });
+              const r = await api<{ car_id?: string }>(`/avaluos/${v.id}/respuesta`, { body: { acepta: respuesta, notes: notas, offer: v.offer, plates: placas } });
               setRespuesta(null);
               if (r.car_id) navegar(`/carros/${r.car_id}`);
               else recargar(true);
@@ -415,6 +416,11 @@ export function AvaluoPagina() {
               ? `El ${tituloCarro(v)} entra al inventario de ${v.agency_name} con sus fotos, a un costo de ${precio(v.offer)}. Después hay que ponerle precio y juntar sus papeles.`
               : 'El avalúo queda guardado por si el cliente regresa.'}
           </p>
+          {respuesta && !v.plates && (
+            <Campo etiqueta="Placas *" ayuda="Todo seminuevo entra con sus placas, para no repetirlo.">
+              <input className="entrada uppercase" required minLength={4} maxLength={20} value={placas} onChange={(e) => setPlacas(e.target.value)} />
+            </Campo>
+          )}
           <Campo etiqueta="Nota (opcional)">
             <input className="entrada" value={notas} onChange={(e) => setNotas(e.target.value)} maxLength={300} placeholder={respuesta ? 'Ej. Se toma a cuenta de la camioneta' : 'Ej. Le ofrecieron más en otro lado'} />
           </Campo>

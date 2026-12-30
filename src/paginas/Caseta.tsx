@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router';
 import { NOMBRE_MOTIVO, type MotivoPaso } from '../../shared/control';
 import type { Carro } from '../../shared/tipos';
 import { api } from '../api';
+import { buscarCodigo } from '../codigos';
 import { diaCercano, diaMx, horaMx, useEnviar } from '../apoyo';
 import { Firma } from '../carro/Firma';
 import { LectorQR } from '../componentes/LectorQR';
@@ -58,6 +59,15 @@ export function Caseta() {
     [agencia],
     20_000,
   );
+  const [noEsta, setNoEsta] = useState<string | null>(null);
+  const porVin = (vin: string) => {
+    setNoEsta(null);
+    setCamara(false);
+    buscarCodigo(vin).then(
+      (r) => (r.carro ? setAuto(r.carro.id) : setNoEsta('Ese auto no está en el inventario. Que no salga hasta hablar con un gerente.')),
+      (e: Error) => setNoEsta(e.message),
+    );
+  };
   const hoy = (datos?.revisados ?? []).filter((r) => diaMx(r.created_at) === diaMx());
 
   return (
@@ -91,12 +101,13 @@ export function Caseta() {
             <div className="grid gap-6 lg:grid-cols-2">
             <div className="space-y-5">
               {camara ? (
-                <LectorQR alLeer={setAuto} />
+                <LectorQR alLeer={setAuto} alVin={porVin} />
               ) : (
                 <button className="btn-primario w-full py-5 text-lg" onClick={() => setCamara(true)}>
-                  <ScanLine className="size-6" /> Escanear el QR del auto
+                  <ScanLine className="size-6" /> Escanear el auto
                 </button>
               )}
+              {noEsta && <MensajeError texto={noEsta} />}
               <Buscador elegir={setAuto} />
               <section>
                 <h2 className="mb-2 font-bold text-slate-900">

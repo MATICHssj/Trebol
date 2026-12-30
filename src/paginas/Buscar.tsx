@@ -342,6 +342,7 @@ export function Buscar() {
                   [
                     ['falta', 'foto', 'Sin foto'],
                     ['falta', 'precio', 'Sin precio'],
+                    ['falta', 'placas', 'Sin placas'],
                     ['dias', '90', 'Más de 90 días'],
                     ['apartado', 'vencido', 'Apartados vencidos'],
                   ] as const

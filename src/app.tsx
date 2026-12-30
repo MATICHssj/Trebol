@@ -106,6 +106,14 @@ function Ficha({ previa }: { previa?: boolean }) {
         </div>
       )}
       <FichaQR key={id} id={id} />
+      {!previa && (
+        <p className="bg-fondo pb-6 text-center text-xs text-slate-500">
+          ¿Trabajas aquí?{' '}
+          <button className="font-semibold text-marca-700 underline" onClick={() => navegar(`/entrar?ir=/carros/${id}`)}>
+            Entra para ver todo de este auto
+          </button>
+        </p>
+      )}
     </>
   );
 }

@@ -6,7 +6,7 @@ export const PERMISOS = [
   {
     clave: 'carros.vender',
     nombre: 'Apartar y vender',
-    detalle: 'Marcar carros como apartados (para qué cliente y hasta cuándo), vendidos o de nuevo disponibles. Vale para nuevos y seminuevos, sea cual sea su línea',
+    detalle: 'Marcar carros como apartados (para qué cliente y hasta cuándo), vendidos o de nuevo disponibles, y poner precio a los de su agencia. Vale para nuevos y seminuevos, sea cual sea su línea',
   },
   { clave: 'carros.mover', nombre: 'Mover carros', detalle: 'Registrar salidas y confirmar llegadas a su propia agencia' },
   { clave: 'caseta.revisar', nombre: 'Revisar salidas en caseta', detalle: 'Escanear cada auto que sale y dejar anotado si tenía registro o se detuvo' },

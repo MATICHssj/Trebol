@@ -43,6 +43,7 @@ export function Citas() {
     [dia, mias, atrasadas],
     30_000,
   );
+  const confirmando = useEnviar();
   const enPrueba = (datos ?? []).filter((x) => x.status === 'en_prueba');
   const lista = (datos ?? []).filter((x) => x.status !== 'en_prueba' && (!atrasadas || (x.status === 'agendada' && Date.parse(x.starts_at) < Date.now())));
   const dias = [...new Set(lista.map((x) => diaMx(x.starts_at)))].sort();
@@ -56,6 +57,7 @@ export function Citas() {
 
   const tarjeta = (x: Cita) => {
     const paso = x.status === 'agendada' && Date.parse(x.starts_at) < Date.now() - 3_600_000;
+    const porConfirmar = x.status === 'agendada' && !!x.to_confirm && !paso;
     const larga = x.status === 'en_prueba' && horasDesde(x.out_at!) * 60 > MINUTOS_PRUEBA;
     return (
       <li key={x.id} className={`tarjeta p-3 ${larga ? 'border-red-200 bg-red-50/50' : x.status === 'en_prueba' ? 'border-sky-200 bg-sky-50/50' : ''}`}>
@@ -67,7 +69,7 @@ export function Citas() {
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
               <b className="min-w-0 truncate text-slate-900">{x.client_name}</b>
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${paso ? 'bg-red-100 text-red-800' : ESTADO[x.status].color}`}>{paso ? '¿Qué pasó?' : ESTADO[x.status].nombre}</span>
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${paso ? 'bg-red-100 text-red-800' : porConfirmar ? 'bg-amber-100 text-amber-900' : ESTADO[x.status].color}`}>{paso ? '¿Qué pasó?' : porConfirmar ? 'Por confirmar' : ESTADO[x.status].nombre}</span>
             </div>
             {x.car_id ? (
               <Link to={`/carros/${x.car_id}`} className="mt-0.5 flex items-center gap-2 text-sm font-medium text-marca-700 hover:underline">
@@ -89,7 +91,7 @@ export function Citas() {
         </div>
         {(x.status === 'agendada' || x.status === 'en_prueba') && (
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
-            <Contacto tel={x.client_phone} mensaje={`Hola ${x.client_name.split(' ')[0]}, te escribo de ${GRUPO.nombre}${x.car_label ? ` por el ${x.car_label}` : ''}.`} />
+            <Contacto tel={x.client_phone} mensaje={`Hola ${x.client_name.split(' ')[0]}, te escribo de ${GRUPO.nombre}${x.car_label ? ` por el ${x.car_label}` : ''}.${porConfirmar ? ` ¿Te queda bien ${diaCercano(diaMx(x.starts_at)).toLowerCase()} a las ${horaMx(x.starts_at)}?` : ''}`} />
             <span className="ml-auto flex flex-wrap gap-1.5">
               {x.status === 'en_prueba' ? (
                 <button className="btn-primario px-3 py-1.5 text-xs" onClick={() => setAccion({ cita: x, que: 'regreso' })}>
@@ -103,7 +105,11 @@ export function Citas() {
                   <button className="btn-secundario px-2.5 py-1.5 text-xs" onClick={() => setAccion({ cita: x, que: paso ? 'no_vino' : 'cancelada' })}>
                     {paso ? <UserX className="size-3.5" /> : <X className="size-3.5" />} {paso ? 'No vino' : 'Cancelar'}
                   </button>
-                  {x.kind === 'prueba' ? (
+                  {porConfirmar ? (
+                    <button className="btn-primario px-3 py-1.5 text-xs" disabled={confirmando.enviando} onClick={() => confirmando.enviar(() => api(`/citas/${x.id}/confirmar`, { method: 'POST' })).then(() => recargar(true))}>
+                      <Check className="size-3.5" /> Ya la confirmé
+                    </button>
+                  ) : x.kind === 'prueba' ? (
                     <button className="btn-primario px-3 py-1.5 text-xs" onClick={() => setAccion({ cita: x, que: 'salir' })}>
                       <Gauge className="size-3.5" /> Sale a prueba
                     </button>
@@ -160,6 +166,7 @@ export function Citas() {
       </div>
 
       {error && <MensajeError texto={error} reintentar={() => recargar()} />}
+      {confirmando.error && <MensajeError texto={confirmando.error} />}
       {cargando && !datos ? (
         <Cargando />
       ) : (

@@ -42,7 +42,7 @@ const valua = (yo: Yo) => yo.permissions.includes('carros.agregar') && yo.area !
 export const SECCIONES: Seccion[] = [
   { a: '/buscar', nombre: 'Inventario', corto: 'Autos', icono: CarFront, grupo: 'autos' },
   { a: '/agencia/mia', nombre: 'Mi agencia', icono: House, grupo: 'autos', activoEn: '/agencia', ve: opera },
-  { a: '/escanear', nombre: 'Escanear QR', corto: 'Escanear', icono: ScanLine, grupo: 'autos' },
+  { a: '/escanear', nombre: 'Escanear auto', corto: 'Escanear', icono: ScanLine, grupo: 'autos' },
   { a: '/movimientos', nombre: 'Traslados', icono: Route, grupo: 'autos', ve: opera },
   { a: '/ubicaciones', nombre: 'Agencias y talleres', icono: IconoMapa, grupo: 'autos', ve: opera },
   { a: '/carros/nuevo', nombre: 'Agregar carro', icono: Plus, grupo: 'autos', ve: tiene('carros.agregar') },

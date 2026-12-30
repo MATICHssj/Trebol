@@ -8,7 +8,8 @@ import { normalizar } from '../../shared/texto';
 import { exigir } from '../auth';
 import type { App } from '../tipos';
 import { ahora, entero, error, nuevoId, texto } from '../util';
-import { camposCarro, textoBusqueda } from './carros';
+import { clavePlacas } from '../../shared/vin';
+import { camposCarro, limpio, textoBusqueda } from './carros';
 
 const MAX_FILAS = 300;
 
@@ -38,12 +39,12 @@ export function montarImportar(carros: Hono<App>) {
     const veCostos = u.permissions.includes('costos.ver');
 
     // Lo que ya está en el inventario con esos VIN, placas o números
-    const claves = (k: string) => JSON.stringify(filas.map((f) => String(f?.[k] ?? '').trim().toUpperCase()).filter(Boolean));
+    const claves = (k: string) => JSON.stringify(filas.map((f) => clavePlacas(String(f?.[k] ?? ''))).filter(Boolean));
     const { results: hay } = await db
       .prepare(
-        `SELECT UPPER(vin) AS vin, UPPER(plates) AS plates, UPPER(stock_number) AS stock, brand, model, year FROM cars
+        `SELECT ${limpio('vin')} AS vin, ${limpio('plates')} AS plates, ${limpio('stock_number')} AS stock, brand, model, year FROM cars
           WHERE deleted_at IS NULL AND delivered_at IS NULL
-            AND (UPPER(vin) IN (SELECT value FROM json_each(?)) OR UPPER(plates) IN (SELECT value FROM json_each(?)) OR UPPER(stock_number) IN (SELECT value FROM json_each(?)))`,
+            AND (${limpio('vin')} IN (SELECT value FROM json_each(?)) OR ${limpio('plates')} IN (SELECT value FROM json_each(?)) OR ${limpio('stock_number')} IN (SELECT value FROM json_each(?)))`,
       )
       .bind(claves('vin'), claves('plates'), claves('stock_number'))
       .all<{ vin: string | null; plates: string | null; stock: string | null; brand: string; model: string; year: number | null }>();
@@ -73,7 +74,7 @@ export function montarImportar(carros: Hono<App>) {
         if (linea) r.errores.push(linea);
         const marca = ag ? motivoNoMarca(d, ag) : null;
         if (marca) r.errores.push(`Un ${d.brand} nuevo no puede ser de ${ag!.name}, que vende ${ag!.brand}.`);
-        for (const [k, v] of [['vin', d.vin], ['placas', d.plates], ['número', d.stock_number?.toUpperCase()]] as const) {
+        for (const [k, v] of [['vin', d.vin], ['placas', clavePlacas(d.plates)], ['número', clavePlacas(d.stock_number)]] as const) {
           if (!v) continue;
           const clave = `${k} ${v}`;
           if (vistos.has(clave)) r.repetido ??= `Con ${k === 'vin' ? 'el mismo VIN' : k === 'placas' ? 'las mismas placas' : 'el mismo número de inventario'} ${vistos.get(clave)}.`;

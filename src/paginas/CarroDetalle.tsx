@@ -41,10 +41,11 @@ import {
 } from 'lucide-react';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { HORAS_DEMORA, motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, motivoNoMarca, type DatosTraslado } from '../../shared/reglas';
+import { HORAS_DEMORA, motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, motivoNoMarca, motivoNoPrecio, type DatosTraslado } from '../../shared/reglas';
 import { ESTADOS_CARRO, type CarroDetalle as TCarro, type EstadoCarro, type Reporte } from '../../shared/tipos';
 import type { Expediente } from '../../shared/tipos';
 import { api, ErrorApi, urlFoto } from '../api';
+import { PieFormulario, useEnviar } from '../apoyo';
 import { DanosAuto, Medidor, PedirAuto } from '../carro/Cuidado';
 import { ModalCliente } from './Prospectos';
 import { AccionesVenta, CostosAuto, EntregaAuto, LugarYLlaves, OrdenesAuto, PapelesAuto, PreparacionAuto, PruebaEnCurso } from '../carro/Secciones';
@@ -65,6 +66,7 @@ const ICONO_EVENTO: Record<string, ReactNode> = {
   ubicacion: <MapPin className="size-3.5" />,
   reporte: <CircleAlert className="size-3.5" />,
   editado: <Pencil className="size-3.5" />,
+  precio: <BadgeDollarSign className="size-3.5" />,
   estado: <Star className="size-3.5" />,
   eliminado: <Trash2 className="size-3.5" />,
   conteo: <ListChecks className="size-3.5" />,
@@ -83,6 +85,7 @@ const ICONO_EVENTO: Record<string, ReactNode> = {
 };
 
 const COLOR_EVENTO: Record<string, string> = {
+  precio: 'bg-exito-100 text-exito-700',
   salida: 'bg-violet-100 text-violet-700',
   llegada: 'bg-exito-100 text-exito-700',
   cancelado: 'bg-amber-100 text-amber-700',
@@ -154,14 +157,25 @@ export function CarroDetalle() {
       ),
     ],
     ['No. inventario', c.stock_number],
-    ['Placas', c.plates],
-    ['VIN', c.vin && <span className="font-mono text-[13px] break-all">{c.vin}</span>],
+    [
+      'Placas',
+      (c.plates || c.plates_photo_id) && (
+        <span className="flex flex-wrap items-center gap-2">
+          {c.plates}
+          {c.plates_photo_id && (
+            <button onClick={() => setFotoGrande(c.plates_photo_id)} aria-label="Ver la foto de las placas">
+              <img src={urlFoto(c.plates_photo_id)} alt="Foto de las placas" className="h-9 w-16 rounded-md object-cover ring-1 ring-slate-200" />
+            </button>
+          )}
+        </span>
+      ),
+    ],
+    ['Número de serie (VIN)', c.vin && <span className="font-mono text-[13px] break-all">{c.vin}</span>],
     ['Año', c.year],
     ['Versión', c.version],
     ['Color', c.color],
     ['Kilometraje', c.mileage !== null ? `${numero(c.mileage)} km` : null],
     ['Transmisión', c.transmission],
-    ['Precio', precio(c.price)],
   ];
   const avisosAbiertos = c.reportes.filter((r) => r.status === 'abierto');
 
@@ -195,6 +209,7 @@ export function CarroDetalle() {
           {c.prueba ? <PruebaEnCurso {...seccion} /> : <TarjetaUbicacion carro={c} abrir={setModal} />}
           <LugarYLlaves carro={c} alCambiar={refrescar} />
           {usa('solicitudes') && <PedirAuto carro={c} alCambiar={refrescar} />}
+          <PrecioAuto carro={c} alCambiar={refrescar} />
           <AvisoVenta carro={c} />
           {usa('preparacion') && <PreparacionAuto {...seccion} />}
           <EntregaAuto {...seccion} />
@@ -214,6 +229,11 @@ export function CarroDetalle() {
                 </div>
               ))}
             </dl>
+            {c.condition === 'seminuevo' && !c.plates && !c.plates_photo_id && (
+              <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
+                <b>Faltan sus placas.</b> {puedeCarro('carros.editar', c.condition) ? <Link to={`/carros/${c.id}/editar`} className="font-semibold underline">Escríbelas o sube su foto</Link> : 'Avísale a un valuador o a tu gerente.'}
+              </p>
+            )}
             <p className="mt-3 flex items-start gap-1.5 text-xs text-slate-500">
               <Eye className="mt-px size-3.5 shrink-0" />
               {c.seen_at ? (
@@ -341,6 +361,68 @@ export function CarroDetalle() {
         </button>
       )}
     </div>
+  );
+}
+
+/** Cuánto cuesta, y quién lo cambió la última vez. Lo pone el asesor, el valuador o un gerente. */
+function PrecioAuto({ carro: c, alCambiar }: { carro: TCarro; alCambiar: () => void }) {
+  const { yo } = useSesion();
+  const { enviando, error, setError, enviar } = useEnviar();
+  const [abierto, setAbierto] = useState(false);
+  const [f, setF] = useState({ precio: '', razon: '' });
+  if (c.status === 'vendido') return null;
+  const motivo = yo ? motivoNoPrecio(yo, c) : 'Inicia sesión';
+  const ultimo = c.historial.find((e) => e.type === 'precio');
+  const oferta = c.sale_price !== null && c.price !== null && c.sale_price < c.price && (!c.promo_until || c.promo_until >= DIA_MX());
+  return (
+    <section className="tarjeta flex flex-wrap items-center justify-between gap-3 p-4">
+      <div className="min-w-0">
+        <h2 className="text-sm font-semibold text-slate-700">Precio</h2>
+        <p className="text-2xl font-extrabold tracking-tight text-slate-900 tabular-nums">
+          {c.price === null ? 'Sin precio' : precio(oferta ? c.sale_price : c.price)}
+          {oferta && <s className="ml-2 text-base font-semibold text-slate-500">{precio(c.price)}</s>}
+        </p>
+        <p className="text-xs text-slate-500">
+          {ultimo ? (
+            <>
+              Lo cambió <EnlacePersona id={ultimo.user_id} nombre={ultimo.user_name} /> {hace(ultimo.created_at)}
+            </>
+          ) : (
+            motivo
+          )}
+        </p>
+      </div>
+      {!motivo && (
+        <button
+          className="btn-secundario"
+          onClick={() => {
+            setError(null);
+            setF({ precio: c.price === null ? '' : String(c.price), razon: '' });
+            setAbierto(true);
+          }}
+        >
+          <BadgeDollarSign className="size-4" /> {c.price === null ? 'Poner precio' : 'Cambiar precio'}
+        </button>
+      )}
+      <Modal titulo={c.price === null ? 'Poner precio' : 'Cambiar precio'} abierto={abierto} cerrar={() => setAbierto(false)}>
+        <form
+          className="space-y-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (await enviar(() => api(`/carros/${c.id}/precio`, { method: 'PUT', body: { price: f.precio, reason: f.razon, antes: c.price } }))) setAbierto(false);
+            alCambiar();
+          }}
+        >
+          <Campo etiqueta="Precio (MXN)">
+            <input className="entrada text-lg font-bold" inputMode="numeric" required maxLength={14} value={f.precio} onChange={(e) => setF({ ...f, precio: e.target.value })} placeholder="Ej. 249900" />
+          </Campo>
+          <Campo etiqueta="¿Por qué? (opcional)" ayuda="Queda en el historial con tu nombre, y se le avisa al gerente.">
+            <input className="entrada" maxLength={200} value={f.razon} onChange={(e) => setF({ ...f, razon: e.target.value })} placeholder="Ej. Se ajustó al mercado" />
+          </Campo>
+          <PieFormulario error={error} enviando={enviando} cancelar={() => setAbierto(false)} boton="Guardar precio" />
+        </form>
+      </Modal>
+    </section>
   );
 }
 

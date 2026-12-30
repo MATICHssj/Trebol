@@ -219,7 +219,7 @@ const web: UserConfig = {
       workbox: {
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [new RegExp(`^${BASE_WEB}(equipo|demo-[a-z0-9-]+)(/|$)`)],
-        globPatterns: ['**/*.{js,css,html,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,png,woff2,wasm}'],
         // El servidor de la demo (con su base de datos) pesa ~1.5 MB: se guarda para usarla sin internet.
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         // Limpiaría también lo guardado por las demos de clientes, que viven dentro de esta misma dirección
@@ -250,7 +250,7 @@ const real: UserConfig = {
         importScripts: ['avisos-sw.js'],
         globIgnores: ['avisos-sw.js'],
         navigateFallbackDenylist: [/^\/api\//],
-        globPatterns: ['**/*.{js,css,html,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,png,woff2,wasm}'],
       },
     }),
   ],

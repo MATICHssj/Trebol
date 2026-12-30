@@ -36,6 +36,7 @@ export function fichaDesdeCarro(c: Carro): CarroPublico | null {
     public_description: c.public_description,
     fotos: [],
     agencia: c.transito ? null : c.agency_name,
+    pide: { info: true, cita: true },
   };
 }
 
@@ -113,6 +114,7 @@ export function fichaDelEnlace(hash: string, id: string): { carro: CarroPublico;
         public_description: null,
         fotos: [],
         agencia: texto(13, 60),
+        pide: { info: true, cita: true },
       },
       marca: marcaDe(texto(14, 40), `#${p[15]}`, `#${p[16]}`, p[17]),
     };
