@@ -43,18 +43,18 @@ const Mas = ({ onClick, children }: { onClick: () => void; children: ReactNode }
   </button>
 );
 
-const puedeUbicar = (p: string[]) => ['carros.mover', 'carros.vender', 'carros.editar'].some((x) => p.includes(x));
+export const puedeUbicar = (p: string[]) => ['carros.mover', 'carros.vender', 'carros.editar'].some((x) => p.includes(x));
 
 // ---------------------------------------------------------------------------
 // Lugar en el patio y llaves
 
-export function LugarYLlaves({ carro: c, alCambiar }: Omit<PropsSeccion, 'exp'>) {
+export function LugarYLlaves({ carro: c, alCambiar, abierto }: Omit<PropsSeccion, 'exp'> & { abierto?: boolean }) {
   const { yo } = useSesion();
   const personas = useDirectorio();
   const { enviando, error, setError, enviar } = useEnviar();
-  const [modal, setModal] = useState<'lugar' | 'llaves' | null>(null);
+  const [modal, setModal] = useState<'lugar' | 'llaves' | null>(abierto && yo && puedeUbicar(yo.permissions) && !c.transito ? 'llaves' : null);
   const [lugar, setLugar] = useState('');
-  const [llaves, setLlaves] = useState({ quien: 'yo', persona: '', sitio: '' });
+  const [llaves, setLlaves] = useState({ quien: yo && c.key_holder_id === yo.id ? 'sitio' : 'yo', persona: '', sitio: c.key_place && !c.key_holder_id ? c.key_place : 'Tablero de llaves' });
   if (!yo || c.delivered_at) return null;
   const puede = puedeUbicar(yo.permissions) && !c.transito;
   const mias = c.key_holder_id === yo.id;
@@ -262,9 +262,9 @@ export function PreparacionAuto({ carro: c, exp, alCambiar }: PropsSeccion) {
   );
 }
 
-export function AccionesVenta({ carro: c, exp, alCambiar }: PropsSeccion) {
+export function AccionesVenta({ carro: c, exp, alCambiar, abierto }: PropsSeccion & { abierto?: boolean }) {
   const { yo, puede, usa } = useSesion();
-  const [modal, setModal] = useState<'cita' | 'ahora' | null>(null);
+  const [modal, setModal] = useState<'cita' | 'ahora' | null>(abierto ? 'cita' : null);
   if (!yo || (!usa('citas') && !usa('cotizaciones')) || c.status === 'vendido' || !(puede('carros.vender') || administraPersonal(yo))) return null;
   const enPatio = !c.transito && !c.prueba && (c.agency_kind === 'agencia' || c.agency_kind === 'bodega') && c.status !== 'taller';
   const proximas = (usa('citas') ? (exp?.citas ?? []) : []).filter((x) => x.status === 'agendada');

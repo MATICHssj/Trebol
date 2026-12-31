@@ -73,6 +73,11 @@ export function Bienvenida({ frase, lugar, meta, children }: { frase: ReactNode;
                 <ScanLine className="size-5" /> Escanear número de serie
               </Link>
             )}
+            {!vigila && (
+              <Link to="/escanear?placas" className={chip}>
+                <Search className="size-4 text-oro-300" /> Por placas
+              </Link>
+            )}
             <Link to={yo.agency_id ? '/agencia/mia' : '/ubicaciones'} className={`${chip} ${vigila ? '' : 'max-md:hidden'}`}>
               <House className="size-4 text-oro-300" /> {lugar}
             </Link>

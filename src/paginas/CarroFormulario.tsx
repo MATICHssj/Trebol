@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { CONDICIONES, ESTADOS_CARRO, TRANSMISIONES, type CarroDetalle } from '../../shared/tipos';
 import { motivoNoLinea } from '../../shared/reglas';
+import { modelosDe } from '../../shared/modelos';
 import { clavePlacas, leerVin, limpiarVin, type RespuestaCodigo } from '../../shared/vin';
 import { api, urlFoto } from '../api';
 import { buscarCodigo } from '../codigos';
@@ -18,10 +19,6 @@ import { agenciaMultimarca } from '../../shared/reglas';
 const MARCAS = [
   'Audi', 'BMW', 'BYD', 'Chevrolet', 'Chirey', 'Dodge', 'Fiat', 'Ford', 'GMC', 'Honda', 'Hyundai', 'JAC', 'Jeep', 'Kia', 'Mazda',
   'Mercedes-Benz', 'MG', 'Mitsubishi', 'Nissan', 'Peugeot', 'RAM', 'Renault', 'SEAT', 'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo',
-];
-const MODELOS_CHEVROLET = [
-  'Aveo', 'Aveo Sedán', 'Aveo Hatchback', 'Onix', 'Groove', 'Tracker', 'Captiva', 'Equinox', 'Equinox EV', 'Blazer', 'Blazer EV',
-  'Traverse', 'Tahoe', 'Suburban', 'Silverado', 'Cheyenne', 'S10 Max', 'Colorado', 'Montana', 'Tornado Van', 'Trax', 'Cavalier', 'Beat', 'Spark',
 ];
 const COLORES = ['Blanco', 'Negro', 'Gris', 'Plata', 'Rojo', 'Azul', 'Verde', 'Beige', 'Café', 'Vino', 'Naranja', 'Amarillo', 'Dorado'];
 
@@ -147,7 +144,7 @@ export function CarroFormulario() {
     if (editando) return;
     const vin = params.get('vin');
     const placas = params.get('placas');
-    if (vin || placas) setF((x) => ({ ...x, vin: vin ?? x.vin, plates: placas ?? x.plates }));
+    if (vin || placas) setF((x) => ({ ...x, vin: vin ?? x.vin, plates: placas ?? x.plates, model: params.get('modelo') ?? x.model }));
     if (vin) revisarVin(vin);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -394,7 +391,7 @@ export function CarroFormulario() {
           <input className="entrada" required list="marcas" value={f.brand} onChange={cambiar('brand')} placeholder={`Ej. ${MARCA_INICIAL || 'Toyota'}`} />
         </Campo>
         <Campo etiqueta="Modelo *">
-          <input className="entrada" required list={f.brand.trim().toLowerCase() === 'chevrolet' ? 'modelos-chevrolet' : undefined} value={f.model} onChange={cambiar('model')} placeholder="Ej. Tracker" />
+          <input className="entrada" required list="modelos" value={f.model} onChange={cambiar('model')} placeholder="Ej. Tracker" />
         </Campo>
         <Campo etiqueta="Versión">
           <input className="entrada" value={f.version} onChange={cambiar('version')} placeholder="Ej. Premier" />
@@ -533,8 +530,8 @@ export function CarroFormulario() {
           <option key={m} value={m} />
         ))}
       </datalist>
-      <datalist id="modelos-chevrolet">
-        {MODELOS_CHEVROLET.map((m) => (
+      <datalist id="modelos">
+        {modelosDe(f.brand).map((m) => (
           <option key={m} value={m} />
         ))}
       </datalist>

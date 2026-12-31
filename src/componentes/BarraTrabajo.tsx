@@ -106,7 +106,7 @@ export function BuscadorGeneral() {
           value={q}
           onFocus={() => setAbierto(true)}
           onChange={(e) => (setQ(e.target.value), setAbierto(true))}
-          placeholder={clientes ? 'Buscar un auto o un cliente' : 'Buscar un auto por modelo, placas o número'}
+          placeholder={clientes ? 'Buscar por placas, modelo o cliente' : 'Buscar por placas, modelo o número'}
           aria-label="Buscar en toda la app"
         />
       </form>

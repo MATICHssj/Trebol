@@ -96,5 +96,18 @@ export interface RespuestaCodigo {
   /** Ya estuvo en el inventario y salió */
   antes: boolean;
   /** Para llenar el alta (solo si no está) */
-  datos: { brand: string | null; model: string | null; version: string | null; transmission: string | null; year: number | null; aviso: string | null } | null;
+  datos: {
+    brand: string | null;
+    model: string | null;
+    version: string | null;
+    transmission: string | null;
+    year: number | null;
+    aviso: string | null;
+    motor: string | null;
+    carroceria: string | null;
+    /** De dónde salió el modelo: de un auto igual que ya se registró o del catálogo público */
+    fuente: 'inventario' | 'catalogo' | null;
+    /** Si no se supo el modelo: los de esa marca, los más probables primero */
+    opciones: string[];
+  } | null;
 }

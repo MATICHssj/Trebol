@@ -1,11 +1,12 @@
-import { CarFront, CirclePlus, LoaderCircle, ScanLine, Search } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { CarFront, CircleCheck, CirclePlus, LoaderCircle, ScanLine } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { digitoVin, limpiarVin, type RespuestaCodigo } from '../../shared/vin';
 import type { Carro } from '../../shared/tipos';
 import { api } from '../api';
 import { buscarCodigo } from '../codigos';
 import { LectorQR } from '../componentes/LectorQR';
+import { PorPlacas } from '../componentes/PorPlacas';
 import { Encabezado, MensajeError } from '../componentes/ui';
 import { DEMO } from '../modo';
 import { useSesion } from '../sesion';
@@ -14,8 +15,11 @@ import { useSesion } from '../sesion';
 export function Escanear() {
   const navegar = useNavigate();
   const { puede } = useSesion();
-  const [texto, setTexto] = useState('');
+  const [params] = useSearchParams();
+  const porPlacas = params.has('placas');
   const [nuevo, setNuevo] = useState<RespuestaCodigo | null>(null);
+  /** El modelo que eligió la persona, si el número de serie no lo dijo */
+  const [modelo, setModelo] = useState('');
   const [buscando, setBuscando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,6 +27,7 @@ export function Escanear() {
     setBuscando(true);
     setError(null);
     setNuevo(null);
+    setModelo('');
     try {
       const r = await buscarCodigo(codigo);
       if (r.carro) navegar(`/carros/${r.carro.id}`);
@@ -33,10 +38,6 @@ export function Escanear() {
     } finally {
       setBuscando(false);
     }
-  }
-  function buscar(e: FormEvent) {
-    e.preventDefault();
-    if (texto.trim()) resolver(texto.trim());
   }
   /** Demo: un auto del inventario, u otro igual que acaba de llegar (mismo modelo, otra serie). */
   async function ejemplo(que: 'esta' | 'llega') {
@@ -49,21 +50,54 @@ export function Escanear() {
   }
 
   const d = nuevo?.datos;
+  const cual = d?.model ?? modelo;
+  const detalles = d
+    ? ([['Marca', d.brand], ['Modelo', cual], ['Año', d.year], ['Versión', d.version], ['Motor', d.motor], ['Carrocería', d.carroceria], ['Transmisión', d.transmission]] as const).filter(([, v]) => v)
+    : [];
+  const alta = nuevo ? new URLSearchParams({ [nuevo.tipo === 'vin' ? 'vin' : 'placas']: nuevo.codigo, ...(modelo ? { modelo } : {}) }) : null;
   return (
     <div className="mx-auto max-w-lg">
-      <Encabezado titulo="Escanear un auto" subtitulo="La etiqueta QR, o el código del número de serie: está en el marco de la puerta del chofer, en el parabrisas o en la factura." />
+      <Encabezado titulo={porPlacas ? 'Buscar por placas' : 'Escanear un auto'} subtitulo={porPlacas ? 'Con unas letras o números basta. Desde aquí le das salida, entrada o lo que haga falta.' : 'La etiqueta QR, o el código del número de serie: está en el marco de la puerta del chofer, en el parabrisas o en la factura.'} />
       {nuevo ? (
         <section className="tarjeta p-5" role="status">
           <p className="flex items-center gap-2 text-sm font-semibold text-marca-700">
             <CarFront className="size-5" /> {nuevo.antes ? 'Ya estuvo en el inventario, pero ahora no está' : 'No está en el inventario'}
           </p>
-          <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">{[d?.brand, d?.model, d?.year].filter(Boolean).join(' ') || (nuevo.tipo === 'vin' ? 'Auto sin identificar' : nuevo.codigo)}</h2>
+          <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">{[d?.brand, cual, d?.year].filter(Boolean).join(' ') || (nuevo.tipo === 'vin' ? 'Auto sin identificar' : nuevo.codigo)}</h2>
           <p className="mt-1 text-sm text-slate-600">
             {nuevo.tipo === 'vin' ? 'Número de serie' : 'Placas'} <span className="font-mono font-semibold break-all text-slate-900">{nuevo.codigo}</span>
           </p>
+          {d?.fuente && (
+            <p className="mt-3 flex items-start gap-2 text-sm font-medium text-exito-700">
+              <CircleCheck className="mt-px size-4 shrink-0" /> {d.fuente === 'inventario' ? 'Identificado por otro auto igual que ya registraron.' : 'Identificado en un catálogo público de números de serie.'}
+            </p>
+          )}
+          {nuevo.tipo === 'vin' && detalles.length > 0 && (
+            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-slate-50 p-3.5">
+              {detalles.map(([k, v]) => (
+                <div key={k} className="min-w-0">
+                  <dt className="text-[13px] text-slate-600">{k}</dt>
+                  <dd className="font-semibold text-slate-900">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {d && !d.model && d.opciones.length > 0 && (
+            <fieldset className="mt-4">
+              <legend className="font-semibold text-slate-900">¿Qué {d.brand} es?</legend>
+              <p className="mt-0.5 text-sm text-slate-600">Este número todavía no se conoce. Elígelo y guarda el auto: los siguientes iguales saldrán solos.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {d.opciones.map((m) => (
+                  <button key={m} type="button" aria-pressed={modelo === m} onClick={() => setModelo(modelo === m ? '' : m)} className={`rounded-full px-3.5 py-2 text-sm font-semibold ring-1 ${modelo === m ? 'bg-marca-800 text-white ring-marca-800' : 'bg-white text-slate-800 ring-slate-300 hover:ring-marca-400'}`}>
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          )}
           {d?.aviso && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{d.aviso}</p>}
           {puede('carros.agregar') ? (
-            <Link to={`/carros/nuevo?${nuevo.tipo === 'vin' ? 'vin' : 'placas'}=${encodeURIComponent(nuevo.codigo)}`} className="btn-primario mt-4 w-full py-3">
+            <Link to={`/carros/nuevo?${alta}`} className="btn-primario mt-4 w-full py-3">
               <CirclePlus className="size-5" /> Agregar este auto
             </Link>
           ) : (
@@ -75,10 +109,16 @@ export function Escanear() {
         </section>
       ) : buscando ? (
         <p className="flex aspect-[4/3] items-center justify-center gap-3 rounded-3xl bg-slate-900 font-semibold text-white" role="status">
-          <LoaderCircle className="size-6 animate-spin" /> Buscando el auto…
+          <LoaderCircle className="size-6 animate-spin" /> Identificando el auto…
         </p>
       ) : (
-        <LectorQR className="aspect-[4/3]" alLeer={(id) => navegar(`/carros/${id}`)} alVin={resolver} />
+        <div className="flex flex-col gap-6">
+          <div className={porPlacas ? 'order-last' : ''}>
+            {porPlacas && <h2 className="mb-2 font-semibold text-slate-900">O escanéalo</h2>}
+            <LectorQR className="aspect-[4/3]" alLeer={(id) => navegar(`/carros/${id}`)} alVin={resolver} />
+          </div>
+          <PorPlacas alEnviar={resolver} enfocar={porPlacas} />
+        </div>
       )}
       {error && (
         <div className="mt-3">
@@ -86,17 +126,6 @@ export function Escanear() {
         </div>
       )}
 
-      <form onSubmit={buscar} className="mt-6">
-        <label className="etiqueta" htmlFor="codigo">
-          ¿No se deja leer? Escribe el número de serie, las placas o el número de inventario
-        </label>
-        <div className="flex gap-2">
-          <input id="codigo" className="entrada uppercase placeholder:normal-case" autoCapitalize="characters" autoCorrect="off" maxLength={60} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ej. ABC-123-D" />
-          <button className="btn-primario shrink-0 px-3" aria-label="Buscar" disabled={buscando}>
-            <Search className="size-4" />
-          </button>
-        </div>
-      </form>
       {DEMO && (
         <div className="mt-5 rounded-2xl bg-slate-100 p-3">
           <p className="text-sm font-semibold text-slate-700">Para la demostración, sin un auto enfrente:</p>
@@ -106,6 +135,9 @@ export function Escanear() {
             </button>
             <button className="btn-secundario" disabled={buscando} onClick={() => ejemplo('llega')}>
               Serie de uno que va llegando
+            </button>
+            <button className="btn-secundario sm:col-span-2" disabled={buscando} onClick={() => resolver('3GNAXKEV5PS100234')}>
+              Serie que nunca se ha registrado
             </button>
           </div>
         </div>

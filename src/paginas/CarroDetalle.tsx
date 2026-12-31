@@ -39,8 +39,8 @@ import {
   ArrowRightLeft,
   Contact,
 } from 'lucide-react';
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { HORAS_DEMORA, motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, motivoNoMarca, motivoNoPrecio, type DatosTraslado } from '../../shared/reglas';
 import { ESTADOS_CARRO, type CarroDetalle as TCarro, type EstadoCarro, type Reporte } from '../../shared/tipos';
 import type { Expediente } from '../../shared/tipos';
@@ -120,8 +120,15 @@ export function CarroDetalle() {
   const { puede, puedeCarro, usa } = useSesion();
   const { datos: c, error, cargando, recargar } = useDatos(() => api<TCarro>(`/carros/${id}`), [id], 20_000);
   const { datos: exp, recargar: recargarExp } = useDatos(() => api<Expediente>(`/carros/${id}/expediente`), [id], 20_000);
-  const [modal, setModal] = useState<ModalAbierto>(null);
-  const [anotarDano, setAnotarDano] = useState(false);
+  // «?hacer=salida» abre el auto con eso listo: así llega quien lo buscó por sus placas
+  const [params, setParams] = useSearchParams();
+  const [hacer] = useState(params.get('hacer'));
+  useEffect(() => {
+    if (params.has('hacer')) setParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const [modal, setModal] = useState<ModalAbierto>(hacer === 'salida' || hacer === 'llegada' ? hacer : null);
+  const [anotarDano, setAnotarDano] = useState(hacer === 'dano');
   const [fotoGrande, setFotoGrande] = useState<string | null>(null);
 
   if (cargando && !c) return <Cargando />;
@@ -207,13 +214,13 @@ export function CarroDetalle() {
         <div className="space-y-4">
           <Galeria carro={c} alCambiar={refrescar} abrir={setFotoGrande} />
           {c.prueba ? <PruebaEnCurso {...seccion} /> : <TarjetaUbicacion carro={c} abrir={setModal} />}
-          <LugarYLlaves carro={c} alCambiar={refrescar} />
+          <LugarYLlaves carro={c} alCambiar={refrescar} abierto={hacer === 'llaves'} />
           {usa('solicitudes') && <PedirAuto carro={c} alCambiar={refrescar} />}
-          <PrecioAuto carro={c} alCambiar={refrescar} />
+          <PrecioAuto carro={c} alCambiar={refrescar} inicial={hacer === 'precio'} />
           <AvisoVenta carro={c} />
           {usa('preparacion') && <PreparacionAuto {...seccion} />}
           <EntregaAuto {...seccion} />
-          <AccionesVenta {...seccion} />
+          <AccionesVenta {...seccion} abierto={hacer === 'cita'} />
           {usa('danos') && <DanosAuto carro={c} alCambiar={refrescar} anotar={anotarDano} setAnotar={setAnotarDano} />}
           <Avisos carro={c} avisos={avisosAbiertos} alCambiar={refrescar} avisar={() => setModal('aviso')} />
           <section className="tarjeta p-4">
@@ -313,10 +320,10 @@ export function CarroDetalle() {
         </div>
       </div>
 
-      <ModalSalida carro={c} abierto={modal === 'salida'} cerrar={cerrar} hecho={hecho} refrescar={refrescar} />
+      <ModalSalida carro={c} abierto={modal === 'salida' && !c.transito && !c.delivered_at && !c.prueba} cerrar={cerrar} hecho={hecho} refrescar={refrescar} />
       <ModalAviso carro={c} abierto={modal === 'aviso'} cerrar={cerrar} hecho={hecho} />
       <ModalConfirmar
-        abierto={modal === 'llegada'}
+        abierto={modal === 'llegada' && !!c.transito}
         cerrar={cerrar}
         hecho={(conDano) => (hecho(), conDano && setAnotarDano(true))}
         conMedidor
@@ -365,11 +372,11 @@ export function CarroDetalle() {
 }
 
 /** Cuánto cuesta, y quién lo cambió la última vez. Lo pone el asesor, el valuador o un gerente. */
-function PrecioAuto({ carro: c, alCambiar }: { carro: TCarro; alCambiar: () => void }) {
+function PrecioAuto({ carro: c, alCambiar, inicial }: { carro: TCarro; alCambiar: () => void; inicial: boolean }) {
   const { yo } = useSesion();
   const { enviando, error, setError, enviar } = useEnviar();
-  const [abierto, setAbierto] = useState(false);
-  const [f, setF] = useState({ precio: '', razon: '' });
+  const [abierto, setAbierto] = useState(inicial && !!yo && !motivoNoPrecio(yo, c));
+  const [f, setF] = useState({ precio: c.price === null ? '' : String(c.price), razon: '' });
   if (c.status === 'vendido') return null;
   const motivo = yo ? motivoNoPrecio(yo, c) : 'Inicia sesión';
   const ultimo = c.historial.find((e) => e.type === 'precio');
