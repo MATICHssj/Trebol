@@ -171,10 +171,10 @@ export function FachadaFondo({ className = '' }: { className?: string }) {
       {/* edificio */}
       <rect x="80" y="70" width="1040" height="220" rx="8" fill="#ffffff" opacity=".09" />
       <rect x="80" y="70" width="1040" height="52" rx="8" fill="#ffffff" opacity=".14" />
-      <g transform="translate(600 96) scale(.42)" opacity=".75" className="max-md:hidden">
+      <g transform="translate(800 96) scale(.42)" opacity=".75" className="max-md:hidden">
         <Emblema color="#ffffff" />
       </g>
-      <text className="max-md:hidden" x="636" y="104" fill="#ffffff" opacity=".7" fontFamily="Inter, system-ui, sans-serif" fontWeight="800" fontSize="22" letterSpacing="2">
+      <text className="max-md:hidden" x="836" y="104" fill="#ffffff" opacity=".7" fontFamily="Inter, system-ui, sans-serif" fontWeight="800" fontSize="22" letterSpacing="2">
         {GRUPO.nombre.toUpperCase()}
       </text>
       {/* ventanales */}

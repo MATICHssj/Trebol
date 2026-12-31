@@ -56,7 +56,7 @@ export const SECCIONES: Seccion[] = [
   { a: '/buscar?estado=por_entregar', nombre: 'Por entregar', icono: PackageCheck, grupo: 'ventas', ve: veClientes },
 
   { a: '/llaves', nombre: 'Llaves y lugares', corto: 'Llaves', icono: KeyRound, grupo: 'patio', ve: opera },
-  { a: '/solicitudes', nombre: 'Pedidos entre agencias', icono: ArrowRightLeft, grupo: 'autos', ve: tiene('carros.mover', 'carros.vender', 'reportes.resolver') },
+  { a: '/solicitudes', nombre: 'Pedidos entre agencias', corto: 'Pedidos', icono: ArrowRightLeft, grupo: 'autos', ve: tiene('carros.mover', 'carros.vender', 'reportes.resolver') },
   { a: '/danos', nombre: 'Golpes y daños', icono: ShieldAlert, grupo: 'patio', ve: opera },
   { a: '/caseta', nombre: 'Caseta', icono: DoorOpen, grupo: 'patio', ve: (yo) => opera(yo) && yo.permissions.includes('caseta.revisar') },
   { a: '/preparacion', nombre: 'Preparación', icono: SprayCan, grupo: 'patio', ve: opera },
@@ -111,3 +111,39 @@ const elegir = (yo: Yo, rutas: string[]) => {
 };
 export const menuDe = (yo: Yo | null) => (yo ? elegir(yo, MENU[tipoMesa(yo)]) : []);
 export const pestanasDe = (yo: Yo | null) => (yo ? elegir(yo, PESTANAS[tipoMesa(yo)]) : []);
+
+/** Lo que cada puesto abre a diario: los iconos grandes del inicio. */
+const ACCESOS: Record<TipoMesa, string[]> = {
+  ventas: ['/buscar', '/prospectos', '/citas', '/cotizaciones', '/avaluos', '/buscar?estado=por_entregar', '/solicitudes', '/guardias'],
+  avaluos: ['/avaluos', '/carros/nuevo', '/buscar', '/preparacion', '/taller', '/papeles', '/llaves', '/guardias'],
+  patio: ['/movimientos', '/llaves', '/conteo/mia', '/buscar', '/preparacion', '/danos', '/etiquetas', '/guardias'],
+  vigilancia: ['/buscar', '/guardias', '/avisos', '/ayuda'],
+  gerencia: ['/buscar', '/prospectos', '/citas', '/ventas', '/rotacion', '/preparacion', '/personal', '/guardias'],
+};
+export const accesosDe = (yo: Yo | null) => (yo ? elegir(yo, ACCESOS[tipoMesa(yo)]) : []);
+
+const COLOR: Record<string, string> = {
+  '/solicitudes': 'bg-violet-700 text-white',
+  '/etiquetas': 'bg-slate-200 text-slate-800',
+  '/buscar': 'bg-marca-700 text-white',
+  '/movimientos': 'bg-violet-100 text-violet-800',
+  '/carros/nuevo': 'bg-exito-500 text-white',
+  '/prospectos': 'bg-exito-600 text-white',
+  '/citas': 'bg-marca-700 text-white',
+  '/cotizaciones': 'bg-marca-100 text-marca-800',
+  '/avaluos': 'bg-oro-100 text-slate-900',
+  '/buscar?estado=por_entregar': 'bg-exito-100 text-exito-800',
+  '/llaves': 'bg-oro-100 text-slate-900',
+  '/danos': 'bg-red-100 text-red-700',
+  '/preparacion': 'bg-violet-100 text-violet-800',
+  '/taller': 'bg-orange-100 text-orange-800',
+  '/papeles': 'bg-slate-200 text-slate-800',
+  '/conteo/mia': 'bg-sky-600 text-white',
+  '/guardias': 'bg-marca-900 text-oro-300',
+  '/personal': 'bg-oro-400 text-marca-950',
+  '/ventas': 'bg-exito-500 text-white',
+  '/rotacion': 'bg-oro-100 text-slate-900',
+  '/ayuda': 'bg-exito-100 text-exito-800',
+  '/avisos': 'bg-marca-100 text-marca-800',
+};
+export const colorDe = (a: string) => COLOR[a] ?? 'bg-marca-100 text-marca-800';

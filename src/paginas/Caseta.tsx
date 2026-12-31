@@ -47,7 +47,7 @@ interface Paso {
 }
 
 /** La salida de la agencia: se escanea el auto y la app dice si puede salir. */
-export function Caseta() {
+export function Caseta({ enInicio }: { enInicio?: boolean }) {
   const { yo } = useSesion();
   const [p, setP] = useSearchParams();
   const agencias = useAgencias().filter((a) => (a.kind === 'agencia' || a.kind === 'bodega') && (yo?.permissions.includes('usuarios.gestionar') || yo?.agencias.includes(a.id)));
@@ -72,7 +72,7 @@ export function Caseta() {
 
   return (
     <div className={auto ? 'mx-auto max-w-2xl' : ''}>
-      <Encabezado titulo="Salida de autos" subtitulo="Escanea el auto, mira si puede salir y firma." />
+      {!enInicio && <Encabezado titulo="Salida de autos" subtitulo="Escanea el auto, mira si puede salir y firma." />}
       {agencias.length > 1 && (
         <select className="entrada mb-4" aria-label="Agencia" value={agencia} onChange={(e) => (setAuto(null), setP({ agencia: e.target.value }, { replace: true }))}>
           {agencias.map((a) => (

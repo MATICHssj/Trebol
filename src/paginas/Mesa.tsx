@@ -1,15 +1,15 @@
 // «Mi panel»: lo primero que ve cada quien al entrar. Una pantalla por tipo de trabajo; en la computadora se trabaja desde aquí y en
 // el celular se revisa rápido. Lo que trae cada una lo decide el servidor (worker/rutas/mesa.ts).
-import { AlertTriangle, ScanLine, Search, Target } from 'lucide-react';
+import { AlertTriangle, BadgeDollarSign, CalendarDays, CarFront, ClipboardCheck, Contact, DoorOpen, Handshake, Hourglass, KeyRound, ListChecks, PackageCheck, Phone, SprayCan, Target, ThumbsUp, Trophy, Truck, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { cerrada, ETAPAS_CLIENTE, type Prospecto } from '../../shared/clientes';
+import type { Prospecto } from '../../shared/clientes';
 import { nombreEtapa } from '../../shared/control';
 import type { AutoMesa, Mesa as DatosMesa, MesaAvaluos, MesaGerencia, MesaPatio, MesaVentas, MesVenta, PasoMesa, PersonaMesa } from '../../shared/mesa';
 import type { Avaluo, Cita } from '../../shared/tipos';
 import { api } from '../api';
 import { Contacto, diaBreve, diaMx, horaMx, PieFormulario, useEnviar } from '../apoyo';
-import { accionesNuevas } from '../componentes/BarraTrabajo';
+import { Bienvenida, ElGrupo } from '../componentes/Inicio';
 import { Embudo } from '../componentes/Embudo';
 import { Pendientes } from '../componentes/Pendientes';
 import { Campo, Cargando, FotoCarro, MensajeError, Modal } from '../componentes/ui';
@@ -24,57 +24,60 @@ export function Mesa() {
   const { datos: d, error, cargando, recargar } = useDatos(() => api<DatosMesa>('/mesa'), [], 30_000);
   if (cargando && !d) return <Cargando />;
   if (!d) return <MensajeError texto={error ?? 'No se pudo abrir tu panel.'} reintentar={() => recargar()} />;
-  if (d.tipo === 'vigilancia') return <Caseta />;
   const lugar = d.tipo === 'gerencia' ? (d.alcance.todas ? 'Todas las agencias' : d.alcance.agencias.map((a) => a.name).join(', ')) : (yo?.agency_name ?? 'Sin agencia asignada');
   return (
-    <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Hola, {yo?.name.split(' ')[0]}</h1>
-          <p className="text-sm text-slate-600">
-            {[d.tipo === 'gerencia' && d.alcance.linea ? d.alcance.linea : null, lugar].filter(Boolean).join(' · ')}
-          </p>
-        </div>
-        <Acciones />
-      </header>
+    <div className="space-y-6">
+      <Bienvenida frase={frase(d)} lugar={d.tipo === 'gerencia' && d.alcance.linea ? `${d.alcance.linea} · ${lugar}` : lugar} />
       {error && <MensajeError texto={error} reintentar={() => recargar()} />}
+      {d.tipo === 'vigilancia' && <Caseta enInicio />}
       {d.tipo === 'ventas' && <DeVentas d={d} recargar={() => recargar(true)} />}
       {d.tipo === 'avaluos' && <DeAvaluos d={d} />}
       {d.tipo === 'patio' && <DePatio d={d} />}
       {d.tipo === 'gerencia' && <DeGerencia d={d} recargar={() => recargar(true)} />}
+      {d.tipo !== 'vigilancia' && <ElGrupo mias={d.tipo === 'gerencia' ? d.agencias : undefined} />}
     </div>
   );
 }
 
-/** En el celular, lo que se puede empezar desde aquí (en la computadora está en la barra de arriba). */
-function Acciones() {
-  const { yo } = useSesion();
-  if (!yo) return null;
-  const clase = 'inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 ring-1 ring-slate-200';
-  return (
-    <div className="-mx-4 flex w-screen gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:hidden">
-      <Link to="/buscar" className={clase}>
-        <Search className="size-4 text-marca-700" /> Buscar auto
-      </Link>
-      <Link to="/escanear" className={clase}>
-        <ScanLine className="size-4 text-marca-700" /> Escanear
-      </Link>
-      {accionesNuevas(yo).map((x) => (
-        <Link key={x.a} to={x.a} className={clase}>
-          <span className="text-marca-700">{x.icono}</span> {x.nombre} {x.nombre === 'Cliente' || x.nombre === 'Auto' || x.nombre === 'Avalúo' ? 'nuevo' : 'nueva'}
-        </Link>
-      ))}
-    </div>
-  );
+/** Cómo viene el día, en una línea. */
+function frase(d: DatosMesa): string {
+  const n = (k: number, uno: string, varios: string) => `${k} ${k === 1 ? uno : varios}`;
+  const hoy = diaMx();
+  if (d.tipo === 'ventas') {
+    const llamar = (d.clientes ?? []).filter((l) => l.next_on && l.next_on <= hoy).length;
+    const citas = (d.citas ?? []).filter((c) => diaMx(c.starts_at) === hoy).length;
+    const falta = d.ventas.meta ? d.ventas.meta - d.ventas.mes : 0;
+    const hay = [llamar && n(llamar, 'cliente por llamar', 'clientes por llamar'), citas && n(citas, 'cita', 'citas')].filter(Boolean).join(' y ');
+    return `${hay ? `Hoy tienes ${hay}.` : 'Hoy vas al corriente.'}${falta > 0 ? ` Te ${falta === 1 ? 'falta 1 auto' : `faltan ${falta} autos`} para tu meta.` : d.ventas.meta ? ' ¡Ya llegaste a tu meta del mes!' : ''}`;
+  }
+  if (d.tipo === 'avaluos') {
+    const k = (d.cola ?? []).filter((v) => v.status === 'revision').length;
+    return k ? `${n(k, 'auto espera', 'autos esperan')} tu oferta.` : 'No hay autos esperando tu oferta.';
+  }
+  if (d.tipo === 'patio') {
+    const hay = [d.llegan.length && `${n(d.llegan.length, 'auto viene', 'autos vienen')} para acá`, d.llevo.length && `tú llevas ${n(d.llevo.length, 'auto', 'autos')}`].filter(Boolean).join(' y ');
+    return hay ? `${hay[0].toUpperCase()}${hay.slice(1)}.` : 'Hoy no hay autos en camino.';
+  }
+  if (d.tipo === 'vigilancia') return 'Escanea el auto, mira si puede salir y firma.';
+  if (!d.ventas) return `Hay ${n(d.cifras.inventario, 'auto', 'autos')} en inventario.`;
+  const falta = d.ventas.meta - d.ventas.mes;
+  return `Tu equipo lleva ${n(d.ventas.mes, 'auto vendido', 'autos vendidos')} este mes.${falta > 0 ? ` ${falta === 1 ? 'Falta 1' : `Faltan ${falta}`} para la meta.` : d.ventas.meta ? ' ¡Meta cumplida!' : ''}`;
 }
 
 // ---------------------------------------------------------------------------
 // Piezas
 
-function Cifra({ nombre, valor, detalle, a, alerta }: { nombre: string; valor: ReactNode; detalle?: ReactNode; a?: string; alerta?: boolean }) {
+function Cifra({ nombre, valor, detalle, a, alerta, icono: I, tono = 'bg-marca-700 text-white' }: { nombre: string; valor: ReactNode; detalle?: ReactNode; a?: string; alerta?: boolean; icono?: LucideIcon; tono?: string }) {
   const dentro = (
     <>
-      <span className="block text-sm font-medium text-slate-600">{nombre}</span>
+      <span className="flex items-start justify-between gap-2 text-sm font-medium text-slate-600">
+        {nombre}
+        {I && (
+          <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${tono}`}>
+            <I className="size-[18px]" />
+          </span>
+        )}
+      </span>
       <span className="mt-0.5 block text-2xl font-extrabold text-slate-900 tabular-nums md:text-3xl">{valor}</span>
       {detalle && (
         <span className={`mt-0.5 flex items-center gap-1 text-[13px] ${alerta ? 'font-semibold text-red-700' : 'text-slate-500'}`}>
@@ -170,7 +173,7 @@ function Agenda({ citas, conAsesor }: { citas: Cita[]; conAsesor?: boolean }) {
     <Bloque titulo="Citas" n={citas.length} a="/citas" ver="Ver agenda">
       {citas.length ? (
         <Lista>
-          {citas.map((x) => {
+          {citas.slice(0, 5).map((x) => {
             const dia = diaMx(x.starts_at);
             const paso = x.status === 'agendada' && Date.parse(x.starts_at) < Date.now() - 3_600_000;
             return (
@@ -268,15 +271,20 @@ function DeVentas({ d, recargar }: { d: MesaVentas; recargar: () => void }) {
     <>
       <Cifras>
         <div className="tarjeta p-3.5 md:p-4">
-          <span className="block text-sm font-medium text-slate-600">Vendiste este mes</span>
+          <span className="flex items-start justify-between gap-2 text-sm font-medium text-slate-600">
+            Vendiste este mes
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-exito-100 text-exito-800">
+              <Trophy className="size-[18px]" />
+            </span>
+          </span>
           <span className="mt-0.5 block text-2xl font-extrabold text-slate-900 tabular-nums md:text-3xl">
             {mes} {meta && <span className="text-base font-semibold text-slate-500">de {meta}</span>}
           </span>
           {meta ? <span className="mt-2 block"><Avance n={mes} meta={meta} /></span> : <span className="mt-0.5 block text-[13px] text-slate-500">Todavía no tienes meta</span>}
         </div>
-        {d.clientes && <Cifra nombre="Por llamar hoy" valor={llamar.length} detalle={tarde ? `${tarde} ${tarde === 1 ? 'atrasado' : 'atrasados'}` : 'Al corriente'} alerta={tarde > 0} a="/prospectos" />}
-        {d.citas && <Cifra nombre="Citas de hoy" valor={citasHoy} detalle={`${d.citas.length} por atender`} a="/citas" />}
-        <Cifra nombre="Apartados tuyos" valor={d.apartados.length} detalle={d.entregas.length ? `${d.entregas.length} por entregar` : 'Nada por entregar'} />
+        {d.clientes && <Cifra icono={Phone} nombre="Por llamar hoy" valor={llamar.length} detalle={tarde ? `${tarde} ${tarde === 1 ? 'atrasado' : 'atrasados'}` : 'Al corriente'} alerta={tarde > 0} a="/prospectos" />}
+        {d.citas && <Cifra icono={CalendarDays} tono="bg-sky-100 text-sky-800" nombre="Citas de hoy" valor={citasHoy} detalle={`${d.citas.length} por atender`} a="/citas" />}
+        <Cifra icono={Handshake} tono="bg-oro-100 text-slate-900" nombre="Apartados tuyos" valor={d.apartados.length} detalle={d.entregas.length ? `${d.entregas.length} por entregar` : 'Nada por entregar'} />
       </Cifras>
       <Columnas
         hoyArriba
@@ -287,7 +295,7 @@ function DeVentas({ d, recargar }: { d: MesaVentas; recargar: () => void }) {
                 {clientes.length ? <Embudo clientes={clientes} hecho={recargar} /> : <Nada>Todavía no sigues a nadie. Toca «Nuevo» y agrega a tu primer cliente.</Nada>}
               </Bloque>
             )}
-            <div className="grid gap-5 lg:grid-cols-2">
+            <div>
               <Bloque titulo="Tus apartados y entregas" n={d.apartados.length + d.entregas.length}>
                 {d.apartados.length + d.entregas.length ? (
                   <Lista>
@@ -302,50 +310,18 @@ function DeVentas({ d, recargar }: { d: MesaVentas; recargar: () => void }) {
                   <Nada>No tienes autos apartados ni por entregar.</Nada>
                 )}
               </Bloque>
-              <Bloque titulo="Lo que has vendido">
-                <PorMes meses={d.ventas.meses} />
-              </Bloque>
-              {d.cotizaciones && (
-                <Bloque titulo="Cotizaciones vigentes" n={d.cotizaciones.length} a="/cotizaciones">
-                  {d.cotizaciones.length ? (
-                    <Lista>
-                      {d.cotizaciones.map((q) => (
-                        <li key={q.id}>
-                          <Link to={`/cotizaciones/${q.id}`} className="flex items-center gap-3 px-3.5 py-2.5 hover:bg-slate-50">
-                            <span className="min-w-0 flex-1">
-                              <b className="block truncate text-[15px] text-slate-900">{q.client_name}</b>
-                              <span className="block truncate text-[13px] text-slate-600">{q.car_label}</span>
-                            </span>
-                            <span className="shrink-0 text-right text-[13px] text-slate-600">
-                              <b className="block text-slate-900">{q.months && q.monthly ? `${precio(q.monthly)} al mes` : precio(q.price)}</b>
-                              vence {diaBreve(q.valid_until).toLowerCase()}
-                            </span>
-                          </Link>
-                        </li>
-                      ))}
-                    </Lista>
-                  ) : (
-                    <Nada>Abre un auto y toca «Cotizar» para hacer una.</Nada>
-                  )}
-                </Bloque>
-              )}
-              {d.avaluos && (
-                <Bloque titulo="Avalúos que pediste" n={d.avaluos.length} a="/avaluos">
-                  {d.avaluos.length ? <Lista>{d.avaluos.map((v) => <FilaAvaluo key={v.id} v={v} />)}</Lista> : <Nada>Ninguno en proceso.</Nada>}
-                </Bloque>
-              )}
             </div>
+            <Pendientes titulo="También te toca" menos={['prospectos', 'citas', 'apartado', 'oferta', 'entregas']} />
           </>
         }
         hoy={
           <>
             {d.clientes && llamar.length > 0 && (
               <Bloque titulo="Llámales hoy" n={llamar.length}>
-                <Lista>{llamar.slice(0, 6).map((l) => <PorLlamar key={l.id} l={l} />)}</Lista>
+                <Lista>{llamar.slice(0, 4).map((l) => <PorLlamar key={l.id} l={l} />)}</Lista>
               </Bloque>
             )}
             {d.citas && <Agenda citas={d.citas} />}
-            <Pendientes titulo="También te toca" menos={['prospectos', 'citas', 'apartado', 'oferta', 'entregas']} />
           </>
         }
       />
@@ -365,10 +341,10 @@ function DeAvaluos({ d }: { d: MesaAvaluos }) {
   return (
     <>
       <Cifras>
-        {d.cola && <Cifra nombre="Por valuar" valor={falta.length} detalle={falta.length ? `El más viejo, ${hace(falta[0].created_at)}` : 'Al corriente'} a="/avaluos" />}
-        {d.cola && <Cifra nombre="Esperan respuesta" valor={espera.length} detalle="Ya tienen oferta" a="/avaluos" />}
-        <Cifra nombre="Aceptados este mes" valor={d.mes.aceptados} detalle={`Ofreciste por ${d.mes.ofrecidos}`} />
-        {d.preparacion && <Cifra nombre="En preparación" valor={d.preparacion.length} detalle={atorados ? `${atorados} ${atorados === 1 ? 'atrasado' : 'atrasados'}` : 'A tiempo'} alerta={atorados > 0} a="/preparacion" />}
+        {d.cola && <Cifra icono={ClipboardCheck} nombre="Por valuar" valor={falta.length} detalle={falta.length ? `El más viejo, ${hace(falta[0].created_at)}` : 'Al corriente'} a="/avaluos" />}
+        {d.cola && <Cifra icono={Hourglass} tono="bg-sky-100 text-sky-800" nombre="Esperan respuesta" valor={espera.length} detalle="Ya tienen oferta" a="/avaluos" />}
+        <Cifra icono={ThumbsUp} tono="bg-exito-100 text-exito-800" nombre="Aceptados este mes" valor={d.mes.aceptados} detalle={`Ofreciste por ${d.mes.ofrecidos}`} />
+        {d.preparacion && <Cifra icono={SprayCan} tono="bg-violet-100 text-violet-800" nombre="En preparación" valor={d.preparacion.length} detalle={atorados ? `${atorados} ${atorados === 1 ? 'atrasado' : 'atrasados'}` : 'A tiempo'} alerta={atorados > 0} a="/preparacion" />}
       </Cifras>
       <Columnas
         trabajo={
@@ -413,34 +389,33 @@ function DeAvaluos({ d }: { d: MesaAvaluos }) {
 // Patio y traslados
 
 function DePatio({ d }: { d: MesaPatio }) {
-  const grupo = (titulo: string, lista: AutoMesa[], abajo: (c: AutoMesa) => string, vacio: string) => (
-    <Bloque titulo={titulo} n={lista.length}>
-      {lista.length ? <Lista>{lista.map((c) => <FilaAuto key={c.id} c={c} abajo={abajo(c)} lado={c.cuando ? (c.cuando.length > 10 ? hace(c.cuando) : diaBreve(c.cuando)) : undefined} />)}</Lista> : <Nada>{vacio}</Nada>}
-    </Bloque>
-  );
+  // Lo que está en cero ya lo dicen los números de arriba
+  const grupo = (titulo: string, lista: AutoMesa[], abajo: (c: AutoMesa) => string) =>
+    lista.length > 0 && (
+      <Bloque titulo={titulo} n={lista.length}>
+        <Lista>{lista.map((c) => <FilaAuto key={c.id} c={c} abajo={abajo(c)} lado={c.cuando ? (c.cuando.length > 10 ? hace(c.cuando) : diaBreve(c.cuando)) : undefined} />)}</Lista>
+      </Bloque>
+    );
   return (
     <>
-      <Link to="/escanear" className="btn-primario w-full py-4 text-lg md:hidden">
-        <ScanLine className="size-6" /> Escanear un auto
-      </Link>
       <Cifras>
-        <Cifra nombre="Los llevas tú" valor={d.llevo.length} detalle="Confirma al llegar" />
-        <Cifra nombre="Vienen para acá" valor={d.llegan.length} detalle="Por recibir" a="/movimientos" />
-        <Cifra nombre="Llaves fuera" valor={d.llaves.length} detalle="Con alguien del equipo" a="/llaves" />
-        <Cifra nombre="Último conteo" valor={d.conteo ? <span className="block first-letter:uppercase">{hace(d.conteo.cuando)}</span> : 'Ninguno'} detalle={d.conteo ? (d.conteo.faltaron ? `Faltaron ${d.conteo.faltaron}` : 'Cuadró completo') : 'Hazlo cada semana'} alerta={!!d.conteo?.faltaron} a="/conteo/mia" />
+        <Cifra icono={Truck} nombre="Los llevas tú" valor={d.llevo.length} detalle="Confirma al llegar" />
+        <Cifra icono={PackageCheck} tono="bg-violet-100 text-violet-800" nombre="Vienen para acá" valor={d.llegan.length} detalle="Por recibir" a="/movimientos" />
+        <Cifra icono={KeyRound} tono="bg-oro-100 text-slate-900" nombre="Llaves fuera" valor={d.llaves.length} detalle="Con alguien del equipo" a="/llaves" />
+        <Cifra icono={ListChecks} tono="bg-sky-100 text-sky-800" nombre="Último conteo" valor={d.conteo ? <span className="block first-letter:uppercase">{hace(d.conteo.cuando)}</span> : 'Ninguno'} detalle={d.conteo ? (d.conteo.faltaron ? `Faltaron ${d.conteo.faltaron}` : 'Cuadró completo') : 'Hazlo cada semana'} alerta={!!d.conteo?.faltaron} a="/conteo/mia" />
       </Cifras>
       <Columnas
         trabajo={
           <>
-            {grupo('Los llevas tú', d.llevo, (c) => `A ${c.agency_name}`, 'No llevas ningún auto. Para mover uno, ábrelo y toca «Registrar salida».')}
-            {grupo('Vienen para acá', d.llegan, (c) => `A ${c.agency_name}${c.nota ? ` · lo trae ${c.nota}` : ''}`, 'Nada viene en camino.')}
-            {d.mandar && grupo('Hay que mandarlos', d.mandar, (c) => `A ${c.agency_name}${c.nota ? ` · ${c.nota}` : ''}`, 'Ninguna agencia espera un auto.')}
+            {grupo('Los llevas tú', d.llevo, (c) => `A ${c.agency_name}`)}
+            {grupo('Vienen para acá', d.llegan, (c) => `A ${c.agency_name}${c.nota ? ` · lo trae ${c.nota}` : ''}`)}
+            {d.mandar && grupo('Hay que mandarlos', d.mandar, (c) => `A ${c.agency_name}${c.nota ? ` · ${c.nota}` : ''}`)}
           </>
         }
         hoy={
           <>
-            {grupo('Quién trae llaves', d.llaves, (c) => c.nota ?? '', 'Todas las llaves están en su lugar.')}
-            {d.preparacion && <EnPreparacion lista={d.preparacion} />}
+            {grupo('Quién trae llaves', d.llaves, (c) => c.nota ?? '')}
+            {!!d.preparacion?.length && <EnPreparacion lista={d.preparacion} />}
             <Pendientes titulo="También te toca" menos={['llevas', 'llegadas', 'solicitudes', 'llaves']} />
           </>
         }
@@ -477,7 +452,7 @@ function Equipo({ d, recargar }: { d: MesaGerencia; recargar: () => void }) {
   const [meta, setMeta] = useState<PersonaMesa | null>(null);
   const [todos, setTodos] = useState(false);
   const asesores = d.equipo.filter((p) => p.role === 'vendedor').sort((a, b) => (b.ventas ?? 0) - (a.ventas ?? 0) || b.clientes - a.clientes);
-  const vista = todos ? asesores : asesores.slice(0, 8);
+  const vista = todos ? asesores : asesores.slice(0, 5);
   const metaDe = (p: PersonaMesa) =>
     p.puede_meta ? (
       <button className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[13px] font-semibold text-marca-700 hover:bg-marca-50" onClick={() => setMeta(p)} aria-label={`Meta de ${p.name}`}>
@@ -559,9 +534,9 @@ function Equipo({ d, recargar }: { d: MesaGerencia; recargar: () => void }) {
                 </li>
               ))}
             </ul>
-            {asesores.length > 8 && (
+            {asesores.length > 5 && (
               <button className="mt-2 text-sm font-semibold text-marca-700" onClick={() => setTodos(!todos)}>
-                {todos ? 'Ver menos' : `Ver a los otros ${asesores.length - 8}`}
+                {todos ? 'Ver menos' : `Ver a los otros ${asesores.length - 5}`}
               </button>
             )}
             {!!d.ventas?.otros && d.ventas.otros > 0 && (
@@ -588,67 +563,26 @@ function Equipo({ d, recargar }: { d: MesaGerencia; recargar: () => void }) {
   );
 }
 
-/** Valuadores, patio, vigilancia y otros gerentes: lo que registraron en 30 días. */
-function Resto({ d }: { d: MesaGerencia }) {
-  const [todos, setTodos] = useState(false);
-  const demas = d.equipo.filter((p) => p.role !== 'vendedor');
-  const hizo = (p: PersonaMesa) =>
-    [
-      p.avaluos && `${p.avaluos} ${p.avaluos === 1 ? 'avalúo' : 'avalúos'}`,
-      p.salidas && `${p.salidas} ${p.salidas === 1 ? 'revisión' : 'revisiones'} en caseta`,
-      p.traslados && `${p.traslados} ${p.traslados === 1 ? 'traslado' : 'traslados'}`,
-    ]
-      .filter(Boolean)
-      .join(' · ') || 'Sin movimientos';
-  if (!demas.length) return null;
-  return (
-        <Bloque titulo="El resto del equipo" n={demas.length}>
-          <Lista>
-            {(todos ? demas : demas.slice(0, 5)).map((p) => (
-              <li key={p.id}>
-                <Link to={`/personas/${p.id}`} className="flex items-center gap-3 px-3.5 py-2.5 hover:bg-slate-50">
-                  <span className="min-w-0 flex-1">
-                    <b className="block truncate text-[15px] text-slate-900">{p.name}</b>
-                    <span className="block truncate text-[13px] text-slate-600">
-                      {p.puesto} · {p.agency_name}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-right text-[13px] text-slate-600">
-                    {hizo(p)}
-                    <span className="block text-slate-500">en 30 días</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </Lista>
-          {demas.length > 5 && (
-            <button className="mt-2 text-sm font-semibold text-marca-700" onClick={() => setTodos(!todos)}>
-              {todos ? 'Ver menos' : `Ver a los otros ${demas.length - 5}`}
-            </button>
-          )}
-        </Bloque>
-  );
-}
-
 function DeGerencia({ d, recargar }: { d: MesaGerencia; recargar: () => void }) {
   const { yo } = useSesion();
   const c = d.cifras;
-  const embudo = ETAPAS_CLIENTE.filter((e) => !cerrada(e.clave)).map((e) => ({ ...e, n: d.embudo?.find((x) => x.etapa === e.clave)?.n ?? 0 }));
-  const max = Math.max(1, ...embudo.map((e) => e.n));
   return (
     <>
       <Cifras>
         {d.ventas && (
           <Cifra
+            icono={BadgeDollarSign}
             nombre={d.alcance.linea ? `${d.alcance.linea} vendidos este mes` : 'Vendidos este mes'}
             valor={<>{d.ventas.mes} {d.ventas.meta > 0 && <span className="text-base font-semibold text-slate-500">de {d.ventas.meta}</span>}</>}
             detalle={precio(d.ventas.monto)}
             a="/ventas"
           />
         )}
-        {d.embudo && <Cifra nombre="Clientes en proceso" valor={c.clientes} detalle={c.atrasados ? `${c.atrasados} sin llamar a tiempo` : 'Todos al corriente'} alerta={c.atrasados > 0} a="/prospectos" />}
-        <Cifra nombre="En inventario" valor={c.inventario} detalle={`${c.apartados} ${c.apartados === 1 ? 'apartado' : 'apartados'}, ${c.por_entregar} por entregar`} a="/buscar" />
+        {d.embudo && <Cifra icono={Contact} tono="bg-sky-100 text-sky-800" nombre="Clientes en proceso" valor={c.clientes} detalle={c.atrasados ? `${c.atrasados} sin llamar a tiempo` : 'Todos al corriente'} alerta={c.atrasados > 0} a="/prospectos" />}
+        <Cifra icono={CarFront} tono="bg-oro-100 text-slate-900" nombre="En inventario" valor={c.inventario} detalle={`${c.apartados} ${c.apartados === 1 ? 'apartado' : 'apartados'}, ${c.por_entregar} por entregar`} a="/buscar" />
         <Cifra
+          icono={DoorOpen}
+          tono="bg-red-100 text-red-700"
           nombre="Salidas sin registro"
           valor={c.sin_registro}
           detalle={c.sin_registro ? 'Esta semana, por la caseta' : 'Ninguna esta semana'}
@@ -661,68 +595,19 @@ function DeGerencia({ d, recargar }: { d: MesaGerencia; recargar: () => void }) 
         trabajo={
           <>
             <Equipo d={d} recargar={recargar} />
-            <div className="grid gap-5 lg:grid-cols-2">
-              {d.embudo && (
-                <Bloque titulo="En qué van los clientes" a="/prospectos">
-                  <ul className="tarjeta space-y-3 p-4">
-                    {embudo.map((e) => (
-                      <li key={e.clave} className="grid grid-cols-[6.5rem_1fr_2rem] items-center gap-2 text-sm">
-                        <span className="text-slate-700">{e.nombre}</span>
-                        <span className="h-3" aria-hidden>
-                          <span className="block h-full rounded-r bg-marca-600" style={{ width: `${(e.n / max) * 100}%` }} />
-                        </span>
-                        <b className="text-right text-slate-900 tabular-nums">{e.n}</b>
-                      </li>
-                    ))}
-                  </ul>
-                </Bloque>
-              )}
+            <div>
               {d.ventas && (
                 <Bloque titulo="Vendidos por mes" a="/ventas" ver="Ver reporte">
                   <PorMes meses={d.ventas.meses} conMonto />
                 </Bloque>
               )}
             </div>
-            {d.agencias.length > 0 && (
-              <Bloque titulo="Por agencia" n={d.agencias.length}>
-                <div className="tarjeta overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="border-b border-slate-200 text-[13px] text-slate-600">
-                      <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:font-semibold">
-                        <th>Agencia</th>
-                        {d.ventas && <th className="text-right">Vendidos</th>}
-                        <th className="text-right">Autos</th>
-                        {d.embudo && <th className="text-right">Sin llamar</th>}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {d.agencias.map((a) => (
-                        <tr key={a.id} className="hover:bg-slate-50 [&>td]:px-3 [&>td]:py-2.5">
-                          <td>
-                            <Link to={`/agencia/${a.id}`} className="font-semibold text-slate-900 hover:underline">
-                              {a.name}
-                            </Link>
-                          </td>
-                          {d.ventas && <td className="text-right font-semibold text-slate-900 tabular-nums">{a.ventas}</td>}
-                          <td className="text-right text-slate-800 tabular-nums">{a.inventario}</td>
-                          {d.embudo && <td className={`text-right tabular-nums ${a.atrasados ? 'font-semibold text-red-700' : 'text-slate-500'}`}>{a.atrasados}</td>}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </Bloque>
-            )}
-            <Resto d={d} />
           </>
         }
         hoy={
           <>
             <Pendientes menos={['prospectos', 'citas']} />
             {d.citas && <Agenda citas={d.citas} conAsesor />}
-            <Bloque titulo="Los que más tardan en venderse" a={yo?.permissions.includes('costos.ver') ? '/rotacion' : '/buscar?agrupar=antiguedad'}>
-              {d.lentos.length ? <Lista>{d.lentos.map((x) => <FilaAuto key={x.id} c={x} abajo={x.agency_name ?? 'En camino'} lado={`${x.dias} días`} />)}</Lista> : <Nada>No hay autos en venta.</Nada>}
-            </Bloque>
           </>
         }
       />

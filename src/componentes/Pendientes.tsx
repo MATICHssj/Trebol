@@ -36,7 +36,7 @@ const ESTILO: Record<Pendiente['nivel'], { tarjeta: string; icono: string }> = {
 };
 
 /** Cuántos se ven antes de «Ver los demás»: lo más urgente va primero */
-const A_LA_VISTA = 4;
+const A_LA_VISTA = 3;
 
 /** Llegadas por confirmar, avisos, cuentas por aprobar, conteos… `menos`: lo que la pantalla ya enseña en otra parte. */
 export function Pendientes({ menos = [], titulo = 'Lo que te toca hoy' }: { menos?: string[]; titulo?: string }) {

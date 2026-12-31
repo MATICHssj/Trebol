@@ -22,12 +22,12 @@ Para cambiar la marca de una copia ya entregada, se edita su archivo y se vuelve
 
 ## Qué hace
 
-- **Mi panel** (`/`): lo primero que ve cada quien es su trabajo, según su puesto (`worker/rutas/mesa.ts`):
-  - **Asesor**: sus ventas y su meta, a quién llamar hoy, sus citas, sus apartados y entregas, cotizaciones, avalúos que pidió y un tablero con sus clientes, que se arrastran de una etapa a otra.
+- **Mi panel** (`/`): una portada con el saludo, cómo viene el día, el botón para escanear un número de serie y los ocho accesos que más usa cada puesto (`src/componentes/Inicio.tsx`); luego su trabajo (`worker/rutas/mesa.ts`) y las agencias del grupo:
+  - **Asesor**: sus ventas y su meta, a quién llamar hoy, sus citas, sus apartados y entregas, y un tablero con sus clientes, que se arrastran de una etapa a otra.
   - **Valuador**: autos por valuar, ofertas sin respuesta, preparación y taller.
   - **Patio**: autos que lleva, los que vienen, los que hay que mandar, llaves fuera y último conteo.
   - **Vigilancia**: escanea, ve si el auto puede salir y firma. La firma y quién se lo llevó quedan guardados.
-  - **Gerentes y Dirección**: ventas, meta y atrasos de cada asesor, embudo de clientes, autos lentos, salidas sin registro y tabla por agencia.
+  - **Gerentes y Dirección**: ventas, meta y atrasos de cada asesor, ventas por mes, salidas sin registro y lo de cada agencia.
 - **Quién ve las ventas**: un asesor, solo las suyas; un gerente de nuevos o de seminuevos, las de su línea y sus agencias; Dirección y gerencia general, todas. Lo aplica el servidor, también en el inventario, la ficha, el registro de actividad y las personas.
 - **Menú por puesto**: ocho opciones o menos; lo demás está en «Más herramientas». En la computadora hay un buscador de autos y clientes y un botón «Nuevo» en todas las pantallas.
 - **Inventario sencillo**: lista agrupada por modelo con buscador, pestañas Todos/Nuevos/Seminuevos con conteos, agencia y, solo si se necesitan, más filtros.
