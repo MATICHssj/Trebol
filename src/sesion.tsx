@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import type { Permiso } from '../shared/permisos';
 import { motivoNoLinea } from '../shared/reglas';
 import { apagarTelefono } from './avisos';
+import { PASSWORD_DEMO, servidorDemo } from './modo';
 import { alExpirarSesion, api, guardarToken, leerToken } from './api';
 
 export interface Yo {
@@ -19,15 +20,27 @@ export interface Yo {
   /** Agencias a las que pertenece */
   agencias: string[];
   usuarios_pendientes: number;
+  /** Módulos que este grupo no usa (Configuración) */
+  apagados: string[];
+  /** Entró con una contraseña temporal: antes de seguir pone la suya */
+  temp_until: string | null;
+  /** Verificación en dos pasos: la tiene encendida, y si su grupo se la pide y le falta */
+  dos_pasos: boolean;
+  falta_dos_pasos: boolean;
 }
 
 interface Sesion {
   yo: Yo | null;
   cargando: boolean;
-  entrar: (email: string, password: string) => Promise<void>;
+  /** «codigo»: la contraseña está bien y falta el código de su celular */
+  entrar: (email: string, password: string, codigo?: string) => Promise<'listo' | 'codigo'>;
+  /** Demostración: cambia de persona de un toque, con su código si lo usa */
+  entrarDemo: (email: string) => Promise<void>;
   salir: () => Promise<void>;
   recargar: () => Promise<void>;
   puede: (p: Permiso) => boolean;
+  /** El grupo usa ese módulo */
+  usa: (modulo: string) => boolean;
   /** Tiene el permiso y el carro es de su línea (nuevos o seminuevos) */
   puedeCarro: (p: Permiso, condicion: string) => boolean;
 }
@@ -62,12 +75,20 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   }, [recargar]);
 
   const entrar = useCallback(
-    async (email: string, password: string) => {
-      const { token } = await api<{ token: string }>('/auth/entrar', { body: { email, password } });
-      guardarToken(token);
+    async (email: string, password: string, codigo?: string) => {
+      const r = await api<{ token?: string }>('/auth/entrar', { body: { email, password, codigo } });
+      if (!r.token) return 'codigo' as const;
+      guardarToken(r.token);
       await recargar();
+      return 'listo' as const;
     },
     [recargar],
+  );
+  const entrarDemo = useCallback(
+    async (email: string) => {
+      await entrar(email, PASSWORD_DEMO, (await servidorDemo()?.codigo(email)) ?? undefined);
+    },
+    [entrar],
   );
 
   const salir = useCallback(async () => {
@@ -78,9 +99,10 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   }, []);
 
   const puede = useCallback((p: Permiso) => !!yo?.permissions.includes(p), [yo]);
+  const usa = useCallback((m: string) => !yo?.apagados.includes(m), [yo]);
   const puedeCarro = useCallback((p: Permiso, condicion: string) => !!yo?.permissions.includes(p) && !motivoNoLinea(yo, condicion), [yo]);
 
-  return <Ctx.Provider value={{ yo, cargando, entrar, salir, recargar, puede, puedeCarro }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ yo, cargando, entrar, entrarDemo, salir, recargar, puede, usa, puedeCarro }}>{children}</Ctx.Provider>;
 }
 
 export function useSesion(): Sesion {

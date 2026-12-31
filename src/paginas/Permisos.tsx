@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Check, Handshake, Layers, MapPinned, Minus, ShieldCheck, Trash2, Truck, Users, Contact, Gauge, MoonStar, Wallet } from 'lucide-react';
+import { ArrowRightLeft, BadgeDollarSign, Check, Handshake, Layers, MapPinned, Minus, ShieldCheck, Trash2, Truck, Users, Contact, Gauge, MoonStar, Wallet } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { PERMISOS, type Permiso } from '../../shared/permisos';
@@ -19,6 +19,9 @@ const ADMINISTRA: Record<Rol, string> = {
   valuador: '—',
   vendedor: '—',
   patio: '—',
+  preparador: '—',
+  taller: '—',
+  caseta: '—',
 };
 
 /** Con qué carros puede hacer lo que sus permisos dicen. */
@@ -29,15 +32,18 @@ const CARROS: Record<Rol, string> = {
   gerente_nuevos: 'Solo nuevos (dar de alta, editar, quitar, publicar)',
   gerente_seminuevos: 'Solo seminuevos (dar de alta, editar, quitar, publicar)',
   valuador: 'Los de su línea, si tiene una',
-  vendedor: 'Aparta y vende de las dos líneas',
+  vendedor: 'Aparta y vende de las dos líneas; agrega autos solo en su agencia',
   patio: 'Mueve cualquiera',
+  preparador: 'Marca lo que ya quedó en los de su agencia',
+  taller: 'Solo los que mandan a su taller',
+  caseta: 'Solo revisa salidas',
 };
 
 const REGLAS: { icono: ReactNode; titulo: string; texto: string }[] = [
   {
     icono: <Users className="size-5" />,
     titulo: 'Cada quien administra a puestos más bajos',
-    texto: 'Dirección › Gerente general › Gerente de agencia › Gerentes de nuevos y de seminuevos › Valuador, Asesor y Patio. Nadie se cambia su propio puesto y siempre debe quedar alguien de Dirección.',
+    texto: 'Dirección › Gerente general › Gerente de agencia › Gerentes de nuevos y de seminuevos › Valuador, Asesor, Patio, Lavado, Taller y Caseta. Nadie se cambia su propio puesto y siempre debe quedar alguien de Dirección.',
   },
   {
     icono: <Layers className="size-5" />,
@@ -48,6 +54,11 @@ const REGLAS: { icono: ReactNode; titulo: string; texto: string }[] = [
     icono: <Handshake className="size-5" />,
     titulo: 'Vender no depende de la línea',
     texto: 'Un asesor de nuevos puede apartar y vender un seminuevo (y al revés): su línea es su área principal, no un límite para vender. Al apartar se anota el cliente y hasta cuándo; al vender, quién lo vendió.',
+  },
+  {
+    icono: <BadgeDollarSign className="size-5" />,
+    titulo: 'Quién pone el precio',
+    texto: 'El asesor, en los autos de su agencia; el valuador y los gerentes, en los de su línea. Cada cambio queda en el historial del auto con nombre, fecha y motivo. Si lo hace un asesor o un valuador, se le avisa al gerente.',
   },
   {
     icono: <Truck className="size-5" />,
@@ -67,7 +78,7 @@ const REGLAS: { icono: ReactNode; titulo: string; texto: string }[] = [
   {
     icono: <MapPinned className="size-5" />,
     titulo: 'Agencias y lugares',
-    texto: 'Una agencia no se desactiva mientras tenga carros, carros en camino hacia ahí, carros suyos en otro lado o personal asignado. Solo se elimina si nunca se usó; si no, se desactiva y su historial se conserva.',
+    texto: 'Si una agencia que se quita todavía tiene autos o personal, todo pasa a otra de una vez; lo hace Dirección o la gerencia general. No se puede mientras haya autos en camino o en prueba de manejo. Su historial se conserva, y solo se elimina para siempre si nunca se usó.',
   },
   {
     icono: <Wallet className="size-5" />,

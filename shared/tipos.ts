@@ -39,6 +39,8 @@ export interface Agencia {
   disponibles?: number;
   en_taller?: number;
   llegando?: number;
+  nuevos?: number;
+  seminuevos?: number;
 }
 
 export interface Usuario {
@@ -103,6 +105,8 @@ export interface Carro {
   home_agency_id: string | null;
   home_agency_name: string | null;
   cover_photo_id: string | null;
+  /** Foto de las placas (solo la ve el personal) */
+  plates_photo_id: string | null;
   created_at: string;
   updated_at: string;
   transito: Transito | null;
@@ -169,6 +173,8 @@ export interface CarroDetalle extends Carro {
   reportes: Reporte[];
   created_by_name: string | null;
   created_by_id: string | null;
+  /** Sus fotos no se borran aunque cumplan el plazo */
+  no_borrar: boolean;
 }
 
 export type EstadoTraslado = 'transito' | 'entregado' | 'cancelado';
@@ -247,6 +253,8 @@ export interface CarroPublico {
   fotos: string[];
   /** Agencia donde está (null si va en camino) */
   agencia: string | null;
+  /** Qué puede pedir quien escanea: que le llamen, o una cita */
+  pide: { info: boolean; cita: boolean };
 }
 
 /** Una línea del registro de actividad: algo que le pasó a un carro, un cambio a una persona o un conteo de patio. */
@@ -276,7 +284,7 @@ export interface Pendiente {
   clave: string;
   /** urgente (rojo), atencion (ámbar), info (azul) */
   nivel: 'urgente' | 'atencion' | 'info';
-  icono: 'llegada' | 'llevas' | 'demora' | 'aviso' | 'cuentas' | 'foto' | 'precio' | 'antiguo' | 'conteo' | 'apartado' | 'cita' | 'prueba' | 'taller' | 'avaluo' | 'entrega' | 'llaves' | 'papeles' | 'guardia';
+  icono: 'llegada' | 'llevas' | 'demora' | 'aviso' | 'cuentas' | 'foto' | 'precio' | 'placas' | 'antiguo' | 'conteo' | 'apartado' | 'cita' | 'prueba' | 'taller' | 'avaluo' | 'entrega' | 'llaves' | 'papeles' | 'guardia' | 'cliente' | 'solicitud';
   titulo: string;
   detalle: string;
   enlace: string;
@@ -341,6 +349,18 @@ export interface OrdenTaller {
   closed_by_name: string | null;
   closed_at: string | null;
   close_notes: string | null;
+  /** Cosas por hacer; las hechas traen quién y cuándo */
+  tasks: TareaTaller[];
+  /** Dónde está el auto ahora y a dónde regresa cuando quede */
+  car_agency_id: string | null;
+  car_place: string | null;
+  car_home: string | null;
+  car_to_agency_id: string | null;
+}
+export interface TareaTaller {
+  n: string;
+  by?: string;
+  at?: string;
 }
 
 export interface Entrega {
@@ -374,6 +394,8 @@ export interface Cita {
   out_at: string | null;
   back_at: string | null;
   result: string | null;
+  /** La pidió el cliente al escanear el auto y falta confirmarla con él */
+  to_confirm: number;
 }
 
 export interface Cotizacion {
@@ -443,6 +465,9 @@ export interface AvaluoDetalle extends Avaluo {
 
 /** Todo lo que se lleva de un auto además de su ficha. */
 export interface Expediente {
+  /** Etapa de preparación en la que va, y desde cuándo está listo si ya la terminó */
+  etapa: { stage: string; entered_at: string } | null;
+  listo_desde: string | null;
   papeles: Papel[];
   ordenes: OrdenTaller[];
   entrega: Entrega | null;
@@ -464,6 +489,8 @@ export interface Venta {
   agency_name: string | null;
   seller_id: string | null;
   seller_name: string | null;
+  /** Línea de quien vendió: si no es la del auto, vendió fuera de su línea */
+  seller_area: string | null;
   client: string | null;
   sold_at: string;
   sold_price: number | null;

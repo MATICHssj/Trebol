@@ -1,5 +1,7 @@
+import { bonosDe, comisionDe, type ReglaComision } from '../shared/comisiones';
 import writeExcelFile, { mapObjectsToDataRows, type Column } from 'write-excel-file/browser';
-import type { Carro, EntradaRegistro, Venta } from '../shared/tipos';
+import type { CierreMes } from '../shared/datos';
+import type { Carro, EntradaRegistro, EstadoCarro, Venta } from '../shared/tipos';
 import { api } from './api';
 import { guardarArchivo } from './descargar';
 import { nombreTipoRegistro } from './nombresRegistro';
@@ -116,7 +118,20 @@ export async function exportarRegistro(filtros: URLSearchParams, titulo: string)
 const dinero = (n: string, w: number, f: (v: Venta) => number | null) => ({ header: encabezado(n), width: w, type: Number, format: '$#,##0', value: (v: Venta) => f(v) ?? undefined });
 
 /** Descarga las ventas del periodo: un renglón por auto y el total por asesor y agencia. */
-export async function exportarVentas(ventas: Venta[], costos: boolean, desde: string, hasta: string) {
+export async function exportarVentas(ventas: Venta[], o: OpcionesVentas, desde: string, hasta: string) {
+  await guardarArchivo(`ventas-${desde}-a-${hasta}.xlsx`, await writeExcelFile(hojasDeVentas(ventas, o)).toBlob());
+}
+
+interface OpcionesVentas {
+  costos: boolean;
+  reglas: ReglaComision[];
+  ve: (parte: string) => boolean;
+  mesDe: (v: Venta) => string;
+}
+function hojasDeVentas(ventas: Venta[], o: OpcionesVentas) {
+  const costos = o.costos && o.ve('c_ganancia');
+  const paga = o.ve('c_comision');
+  const comision = (v: Venta) => comisionDe(o.reglas, v);
   const ganancia = (v: Venta) => (v.sold_price !== null && v.cost !== null ? v.sold_price - v.cost - (v.gastos ?? 0) : null);
   const columnas = [
     { header: encabezado('Fecha'), width: 12, type: Date, format: 'dd/mm/yyyy', value: (v: Venta) => fechaExcel(v.sold_at) ?? undefined },
@@ -125,12 +140,14 @@ export async function exportarVentas(ventas: Venta[], costos: boolean, desde: st
     { header: encabezado('Color'), width: 11, value: (v: Venta) => v.color ?? '' },
     { header: encabezado('Tipo'), width: 11, value: (v: Venta) => (v.condition === 'nuevo' ? 'Nuevo' : 'Seminuevo') },
     { header: encabezado('No. inventario'), width: 14, value: (v: Venta) => v.stock_number ?? '' },
-    { header: encabezado('Agencia'), width: 22, value: (v: Venta) => v.agency_name ?? '' },
+    ...(o.ve('c_agencia') ? [{ header: encabezado('Agencia'), width: 22, value: (v: Venta) => v.agency_name ?? '' }] : []),
     { header: encabezado('Asesor'), width: 20, value: (v: Venta) => v.seller_name ?? '' },
-    { header: encabezado('Cliente'), width: 22, value: (v: Venta) => v.client ?? '' },
+    { header: encabezado('Línea del asesor'), width: 16, value: (v: Venta) => (v.seller_area === 'nuevo' ? 'Nuevos' : v.seller_area ? 'Seminuevos' : 'Las dos') },
+    ...(o.ve('c_cliente') ? [{ header: encabezado('Cliente'), width: 22, value: (v: Venta) => v.client ?? '' }] : []),
     dinero('Vendido en', 14, (v) => v.sold_price),
     ...(costos ? [dinero('Costo', 14, (v) => v.cost), dinero('Gastos', 12, (v) => v.gastos), dinero('Ganancia', 14, ganancia)] : []),
-    { header: encabezado('Días en venderse'), width: 16, type: Number, value: (v: Venta) => v.dias },
+    ...(paga ? [dinero('Comisión', 14, comision)] : []),
+    ...(o.ve('c_dias') ? [{ header: encabezado('Días en venderse'), width: 16, type: Number, value: (v: Venta) => v.dias }] : []),
   ] as Column<Venta>[];
 
   type Total = { nombre: string; ventas: Venta[] };
@@ -140,19 +157,70 @@ export async function exportarVentas(ventas: Venta[], costos: boolean, desde: st
     return [...m].map(([nombre, l]) => ({ nombre, ventas: l })).sort((a, b) => b.ventas.length - a.ventas.length);
   };
   const suma = (l: Venta[], f: (v: Venta) => number | null) => l.reduce((s, v) => s + (f(v) ?? 0), 0);
+  const bonos = bonosDe(o.reglas, ventas, o.mesDe);
   const columnasTotal = (n: string) =>
     [
       { header: encabezado(n), width: 26, value: (t: Total) => t.nombre },
       { header: encabezado('Vendidos'), width: 10, type: Number, value: (t: Total) => t.ventas.length },
       { header: encabezado('Monto'), width: 16, type: Number, format: '$#,##0', value: (t: Total) => suma(t.ventas, (v) => v.sold_price) },
       ...(costos ? [{ header: encabezado('Ganancia'), width: 16, type: Number, format: '$#,##0', value: (t: Total) => suma(t.ventas, ganancia) }] : []),
+      ...(paga ? [{ header: encabezado('Comisión'), width: 14, type: Number, format: '$#,##0', value: (t: Total) => suma(t.ventas, comision) }] : []),
+      ...(paga && n === 'Asesor' ? [{ header: encabezado('Bonos'), width: 12, type: Number, format: '$#,##0', value: (t: Total) => bonos.get(t.ventas[0].seller_id ?? '') ?? 0 }] : []),
       { header: encabezado('Días en promedio'), width: 16, type: Number, value: (t: Total) => Math.round(suma(t.ventas, (v) => v.dias) / t.ventas.length) },
     ] as Column<Total>[];
   const [asesor, agencia] = [columnasTotal('Asesor'), columnasTotal('Agencia')];
-  const blob = await writeExcelFile([
+  return [
     { sheet: 'Ventas', data: mapObjectsToDataRows(ventas, columnas), columns: columnas, dateFormat: 'dd/mm/yyyy' },
     { sheet: 'Por asesor', data: mapObjectsToDataRows(totales((v) => v.seller_name), asesor), columns: asesor },
     { sheet: 'Por agencia', data: mapObjectsToDataRows(totales((v) => v.agency_name), agencia), columns: agencia },
-  ]).toBlob();
-  await guardarArchivo(`ventas-${desde}-a-${hasta}.xlsx`, blob);
+  ];
+}
+
+const texto = <T,>(n: string, w: number, f: (x: T) => string | null) => ({ header: encabezado(n), width: w, value: (x: T) => f(x) ?? '' });
+const cifra = <T,>(n: string, w: number, f: (x: T) => number | null, format = '#,##0') => ({ header: encabezado(n), width: w, type: Number, format, value: (x: T) => f(x) ?? undefined });
+const PESOS = '$#,##0';
+const nombreCondicion = (c: string) => (c === 'nuevo' ? 'Nuevo' : 'Seminuevo');
+
+/** La hoja del mes: resumen por agencia, ventas, comisiones por asesor, inventario y taller. Sin datos de clientes. */
+export async function exportarCierre(c: CierreMes) {
+  const costos = !!c.ve_costos;
+  const ventas = c.ventas.map((v) => ({ ...v, client: null })) as Venta[];
+  const suma = <T,>(l: T[], f: (x: T) => number | null) => l.reduce((s, x) => s + (f(x) ?? 0), 0);
+  type Fila = { nombre: string; v: Venta[]; inv: NonNullable<CierreMes['inventario']>; t: CierreMes['taller'] };
+  const filas: Fila[] = c.agencias
+    .map((a) => ({ nombre: a.name, v: ventas.filter((x) => x.agency_id === a.id), inv: c.inventario?.filter((x) => x.agency_id === a.id) ?? [], t: c.taller.filter((x) => x.agency_id === a.id) }))
+    .filter((f) => f.v.length || f.inv.length || f.t.length);
+  filas.push({ nombre: 'Todas', v: ventas, inv: c.inventario ?? [], t: c.taller });
+  const resumen = [
+    texto<Fila>('Agencia', 26, (f) => f.nombre),
+    cifra<Fila>('Vendidos', 10, (f) => f.v.length),
+    cifra<Fila>('Nuevos', 9, (f) => f.v.filter((x) => x.condition === 'nuevo').length),
+    cifra<Fila>('Seminuevos', 12, (f) => f.v.filter((x) => x.condition !== 'nuevo').length),
+    cifra<Fila>('Monto', 16, (f) => suma(f.v, (x) => x.sold_price), PESOS),
+    ...(costos ? [cifra<Fila>('Ganancia', 16, (f) => suma(f.v, (x) => (x.sold_price !== null && x.cost !== null ? x.sold_price - x.cost - (x.gastos ?? 0) : null)), PESOS)] : []),
+    cifra<Fila>('Comisiones', 14, (f) => suma(f.v, (x) => comisionDe(c.reglas, x)), PESOS),
+    ...(c.inventario ? [cifra<Fila>('En inventario', 14, (f) => f.inv.length), cifra<Fila>('Más de 45 días', 15, (f) => f.inv.filter((x) => x.dias > 45).length)] : []),
+    cifra<Fila>('En taller', 10, (f) => f.t.length),
+    ...(costos ? [cifra<Fila>('Gasto en taller', 15, (f) => suma(f.t, (x) => x.costo), PESOS)] : []),
+  ] as Column<Fila>[];
+  type Auto = Fila['inv'][number];
+  const inventario = [
+    texto<Auto>('Auto', 28, (x) => x.label), texto<Auto>('Versión', 18, (x) => x.version), texto<Auto>('Color', 11, (x) => x.color), texto<Auto>('Tipo', 11, (x) => nombreCondicion(x.condition)),
+    texto<Auto>('No. inventario', 14, (x) => x.stock_number), texto<Auto>('Placas', 12, (x) => x.plates), texto<Auto>('Agencia', 24, (x) => x.agency_name), texto<Auto>('Estado', 12, (x) => nombreEstado(x.status as EstadoCarro)),
+    cifra<Auto>('Precio', 14, (x) => x.price, PESOS), cifra<Auto>('Días sin venderse', 17, (x) => x.dias),
+  ] as Column<Auto>[];
+  type Orden = CierreMes['taller'][number];
+  const taller = [
+    texto<Orden>('Auto', 28, (x) => x.label), texto<Orden>('Taller', 24, (x) => x.taller), texto<Orden>('Trabajo', 44, (x) => x.work), texto<Orden>('Estado', 12, (x) => (x.cerrada ? 'Terminado' : 'Sigue abierto')),
+    { header: encabezado('Entró'), width: 12, type: Date, format: 'dd/mm/yyyy', value: (x: Orden) => fechaExcel(x.abierta) ?? undefined },
+    { header: encabezado('Salió'), width: 12, type: Date, format: 'dd/mm/yyyy', value: (x: Orden) => fechaExcel(x.cerrada) ?? undefined },
+    ...(costos ? [cifra<Orden>('Costo', 13, (x) => x.costo, PESOS)] : []),
+  ] as Column<Orden>[];
+  const hojas = [
+    { sheet: 'Resumen', data: mapObjectsToDataRows(filas, resumen), columns: resumen },
+    ...hojasDeVentas(ventas, { costos, reglas: c.reglas, ve: (p) => p !== 'c_cliente', mesDe: () => c.mes }).filter((h) => h.sheet !== 'Por agencia').map((h) => (h.sheet === 'Por asesor' ? { ...h, sheet: 'Comisiones' } : h)),
+    ...(c.inventario ? [{ sheet: 'Inventario', data: mapObjectsToDataRows(c.inventario, inventario), columns: inventario }] : []),
+    { sheet: 'Taller', data: mapObjectsToDataRows(c.taller, taller), columns: taller, dateFormat: 'dd/mm/yyyy' },
+  ];
+  await guardarArchivo(`mes-${c.mes}.xlsx`, await writeExcelFile(hojas).toBlob());
 }

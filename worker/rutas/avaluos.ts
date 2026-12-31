@@ -2,15 +2,19 @@
 import { Hono } from 'hono';
 import { PUNTOS_AVALUO, type PuntosAvaluo } from '../../shared/operacion';
 import { motivoNoLinea } from '../../shared/reglas';
+import { administraPersonal } from '../../shared/roles';
 import type { Avaluo, AvaluoDetalle, EstadoAvaluo, Foto } from '../../shared/tipos';
 import { misAgencias, veClientes } from '../alcance';
+import { modulosApagados } from '../ajustes';
 import { requiereSesion } from '../auth';
 import { avisar, personalDe } from '../avisos';
 import type { App, UsuarioSesion } from '../tipos';
 import { ahora, entero, error, fmtPrecio, nuevoId, texto } from '../util';
-import { agenciaResponsable, claveR2, etiqueta, evento, MAX_FOTO, textoBusqueda, TIPOS_FOTO } from './carros';
+import { avisarBuscados } from './prospectos';
+import { clavePlacas, limpiarVin } from '../../shared/vin';
+import { agenciaResponsable, buscarRepetido, claveR2, etiqueta, evento, MAX_FOTO, textoBusqueda, TIPOS_FOTO, empezarPreparacion } from './carros';
 
-const SELECT = `
+export const SELECT = `
   SELECT v.id, v.agency_id, a.name AS agency_name, v.client_name, v.client_phone, v.brand, v.model, v.version, v.year, v.color, v.mileage, v.transmission,
          v.plates, v.vin, v.points, v.notes, v.repairs, v.offer, v.status, v.created_by, cu.name AS created_by_name, v.created_at, v.updated_at,
          ou.name AS offered_by_name, v.offered_at, xu.name AS closed_by_name, v.closed_at, v.close_notes, v.car_id,
@@ -22,8 +26,8 @@ const SELECT = `
     LEFT JOIN users xu ON xu.id = v.closed_by
     LEFT JOIN cars c ON c.id = v.car_id AND c.deleted_at IS NULL`;
 
-type Fila = Omit<Avaluo, 'points'> & { points: string };
-function aAvaluo(f: Fila): Avaluo {
+export type FilaAvaluo = Omit<Avaluo, 'points'> & { points: string };
+export function aAvaluo(f: FilaAvaluo): Avaluo {
   let points: PuntosAvaluo = {};
   try {
     points = JSON.parse(f.points) as PuntosAvaluo;
@@ -36,6 +40,9 @@ function aAvaluo(f: Fila): Avaluo {
 /** Revisar y ofrecer es de quien da de alta seminuevos (valuador o gerente). */
 export const puedeValuar = (u: UsuarioSesion) => u.permissions.includes('carros.agregar') && !motivoNoLinea(u, 'seminuevo');
 
+/** Los de toda la agencia los ven valuadores y gerentes; un asesor, los que pidió. */
+const veTodos = (u: UsuarioSesion) => puedeValuar(u) || administraPersonal(u);
+
 export const avaluos = new Hono<App>();
 avaluos.use('*', requiereSesion);
 avaluos.use('*', async (c, next) => {
@@ -44,22 +51,22 @@ avaluos.use('*', async (c, next) => {
 });
 
 async function buscar(c: { env: { DB: D1Database }; var: { user: UsuarioSesion } }, id: string): Promise<Avaluo> {
-  const f = await c.env.DB.prepare(`${SELECT} WHERE v.id = ?`).bind(id).first<Fila>();
+  const f = await c.env.DB.prepare(`${SELECT} WHERE v.id = ?`).bind(id).first<FilaAvaluo>();
   if (!f) error(404, 'No se encontró ese avalúo');
   const u = c.var.user;
-  if (f.created_by !== u.id && !(await misAgencias(c.env.DB, u)).includes(f.agency_id)) error(403, 'Ese avalúo es de otra agencia.');
+  if (f.created_by !== u.id && !(veTodos(u) && (await misAgencias(c.env.DB, u)).includes(f.agency_id))) error(403, 'Ese avalúo lo lleva otra persona.');
   return aAvaluo(f);
 }
 
 avaluos.get('/', async (c) => {
-  const mias = await misAgencias(c.env.DB, c.var.user);
+  const mias = veTodos(c.var.user) ? await misAgencias(c.env.DB, c.var.user) : [];
   const abiertos = c.req.query('estado') !== 'cerrados';
   const { results } = await c.env.DB.prepare(
     `${SELECT} WHERE v.status ${abiertos ? 'IN' : 'NOT IN'} ('revision', 'ofrecido') AND (v.created_by = ? OR v.agency_id IN (SELECT value FROM json_each(?)))
       ORDER BY v.updated_at DESC LIMIT 200`,
   )
     .bind(c.var.user.id, JSON.stringify(mias))
-    .all<Fila>();
+    .all<FilaAvaluo>();
   return c.json(results.map(aAvaluo));
 });
 
@@ -92,7 +99,7 @@ function datos(b: Record<string, unknown>) {
     mileage: entero(b.mileage, 'El kilometraje', 0, 3_000_000),
     transmission: texto(b.transmission, 30),
     plates: texto(b.plates, 20)?.toUpperCase() ?? null,
-    vin: texto(b.vin, 40)?.toUpperCase() ?? null,
+    vin: limpiarVin(texto(b.vin, 40)) || null,
   };
 }
 
@@ -197,13 +204,12 @@ avaluos.post('/:id/respuesta', async (c) => {
   if (v.status !== 'ofrecido' || !v.offer) error(409, 'Todavía no hay una oferta del valuador.');
   // El cliente aceptó lo que se veía en pantalla: si la oferta cambió, hay que volver a preguntarle
   if (typeof b.offer === 'number' && b.offer !== v.offer) error(409, `La oferta cambió a ${fmtPrecio(v.offer)}. Confírmala con el cliente.`);
-  if (v.vin || v.plates) {
-    const dup = await db
-      .prepare('SELECT brand, model, year FROM cars WHERE deleted_at IS NULL AND delivered_at IS NULL AND ((? IS NOT NULL AND vin = ?) OR (? IS NOT NULL AND plates = ?)) LIMIT 1')
-      .bind(v.vin, v.vin, v.plates, v.plates)
-      .first<{ brand: string; model: string; year: number | null }>();
-    if (dup) error(409, `Ya hay un auto en el inventario con ese VIN o esas placas: ${etiqueta(dup)}.`);
-  }
+  // Todo seminuevo entra con sus placas
+  const placas = v.plates ?? texto(b.plates, 20)?.toUpperCase() ?? null;
+  if (clavePlacas(placas).length < 4) error(400, 'Escribe las placas del auto para que entre al inventario.');
+  v.plates = placas;
+  const dup = await buscarRepetido(db, v.vin, v.plates);
+  if (dup) error(409, `Ya hay un auto en el inventario con ese VIN o esas placas: ${etiqueta(dup)}.`);
   await agenciaResponsable(db, v.agency_id);
   const carId = nuevoId();
   const carro = {
@@ -234,6 +240,7 @@ avaluos.post('/:id/respuesta', async (c) => {
       .prepare('UPDATE appraisals SET status = ?, closed_by = ?, closed_at = ?, close_notes = ?, car_id = ?, updated_at = ? WHERE id = ?')
       .bind(estado, u.id, t, notas, carId, t, v.id),
     evento(db, carId, u.id, 'creado', `Entró al inventario: un cliente lo dejó a cuenta en ${v.agency_name} (lo valuó ${v.offered_by_name ?? 'el valuador'}).`),
+    ...((await modulosApagados(db)).includes('preparacion') ? [] : [empezarPreparacion(db, carId, u.id, t)]),
   ];
   try {
     await db.batch(pasar);
@@ -247,6 +254,7 @@ avaluos.post('/:id/respuesta', async (c) => {
     body: 'El cliente aceptó la oferta. Falta ponerle precio y juntar sus papeles.',
     link: `/carros/${carId}`,
   });
+  await avisarBuscados(c, [carId]);
   return c.json({ ok: true, car_id: carId });
 });
 

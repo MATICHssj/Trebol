@@ -1,6 +1,8 @@
 // Avisos a cada persona: aparecen en la campana de la app y, si activó los avisos en su teléfono, como notificación.
+import { HORAS_LLAVES, MODULO_DE_AVISO } from '../shared/control';
 import { DIAS_AVISO_PAPEL, hora12, MINUTOS_PRUEBA, PAPELES } from '../shared/operacion';
 import type { Permiso } from '../shared/permisos';
+import { modulosApagados } from './ajustes';
 import { enviarPush, pushConfigurado, type Suscripcion } from './push';
 import type { Env } from './tipos';
 import { ahora, hoyMexico, nuevoId } from './util';
@@ -84,6 +86,7 @@ export async function personalDe(db: D1Database, agencia: string | null, permiso
   return results.map((r) => r.id);
 }
 
+const dejarAviso = avisar;
 const nombre = (r: { brand: string; model: string; year: number | null }) => `${r.brand} ${r.model}${r.year ? ` ${r.year}` : ''}`;
 const HORA = new Intl.DateTimeFormat('es-MX', { timeZone: 'America/Mexico_City', hour: 'numeric', minute: '2-digit' });
 
@@ -94,9 +97,35 @@ const HORA = new Intl.DateTimeFormat('es-MX', { timeZone: 'America/Mexico_City',
 export async function recordatorios(env: Env, o: { siempre?: boolean } = {}) {
   const db = env.DB;
   const c: Contexto = { env };
+  // Los módulos apagados no mandan recordatorios
+  const apagados = await modulosApagados(db);
+  const avisar = async (x: Contexto, para: (string | null | undefined)[], a: NuevoAviso) => {
+    if (!apagados.includes(MODULO_DE_AVISO[a.kind] ?? '')) await dejarAviso(x, para, a);
+  };
   const ya = Date.now();
   const iso = (ms: number) => new Date(ya + ms).toISOString();
   type Fila = { id: string; brand: string; model: string; year: number | null } & Record<string, string | null>;
+
+  // Llaves que alguien trae desde hace horas y no está usando
+  const { results: llaves } = await db
+    .prepare(
+      `SELECT c.id, c.brand, c.model, c.year, c.key_holder_id, c.key_at FROM cars c
+        WHERE c.deleted_at IS NULL AND c.delivered_at IS NULL AND c.transit_id IS NULL AND c.key_holder_id IS NOT NULL AND c.key_at <= ?
+          AND NOT EXISTS (SELECT 1 FROM appointments p WHERE p.car_id = c.id AND p.status = 'en_prueba')
+          AND NOT EXISTS (SELECT 1 FROM notices n WHERE n.dedupe = 'llaves-' || c.id || '-' || c.key_at)
+        LIMIT 60`,
+    )
+    .bind(iso(-HORAS_LLAVES * 3_600_000))
+    .all<Fila>();
+  for (const k of llaves) {
+    await avisar(c, [k.key_holder_id], {
+      kind: 'llaves',
+      title: `Traes las llaves del ${nombre(k)}`,
+      body: `Las tomaste hace más de ${HORAS_LLAVES} horas. Regrésalas al tablero o anota quién las tiene.`,
+      link: '/llaves?de=mias',
+      dedupe: `llaves-${k.id}-${k.key_at}`,
+    });
+  }
 
   // Pruebas de manejo que ya se tardaron
   const { results: largas } = await db
@@ -141,6 +170,20 @@ export async function recordatorios(env: Env, o: { siempre?: boolean } = {}) {
   const hora = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Mexico_City', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
   if (!o.siempre && (hora < 9 || hora >= 20)) return;
   const hoy = hoyMexico();
+
+  const { results: porBuscar } = await db
+    .prepare('SELECT l.seller_id, COUNT(*) AS n, MIN(l.client_name) AS client_name FROM leads l WHERE l.closed_at IS NULL AND l.next_on <= ? GROUP BY l.seller_id')
+    .bind(hoy)
+    .all<{ seller_id: string; n: number; client_name: string }>();
+  for (const x of porBuscar) {
+    await avisar(c, [x.seller_id], {
+      kind: 'seguimiento',
+      title: x.n === 1 ? `Hoy toca buscar a ${x.client_name}` : `Hoy toca buscar a ${x.n} clientes`,
+      body: 'Llámales y anota qué te dijeron.',
+      link: '/prospectos',
+      dedupe: `seguimiento-${hoy}`,
+    });
+  }
 
   const { results: apartados } = await db
     .prepare(
@@ -219,5 +262,6 @@ export async function recordatorios(env: Env, o: { siempre?: boolean } = {}) {
   }
 
   // Los avisos viejos ya leídos se borran para no llenar la base
+  await db.prepare('DELETE FROM login_tries WHERE started_at < ?').bind(iso(-86_400_000)).run();
   await db.prepare('DELETE FROM notices WHERE created_at < ?').bind(iso(-60 * 86_400_000)).run();
 }

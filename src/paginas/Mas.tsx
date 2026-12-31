@@ -1,6 +1,7 @@
 import { Bell, ChevronRight, Download, FileSpreadsheet, LoaderCircle, LogOut, User } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { nombreRol } from '../../shared/roles';
 import { Encabezado, MensajeError } from '../componentes/ui';
 import { GRUPOS, seccionesDe } from '../secciones';
 import { useSesion } from '../sesion';
@@ -48,7 +49,7 @@ export function Mas() {
 
   return (
     <div className="space-y-4">
-      <Encabezado titulo={yo?.name ?? 'Más'} subtitulo={yo?.agency_name ?? 'Sin agencia asignada'} />
+      <Encabezado titulo={yo?.name ?? 'Más'} subtitulo={[nombreRol(yo?.role), yo?.agency_name ?? 'Sin agencia asignada'].join(' · ')} />
       {GRUPOS.filter((g) => g.clave !== 'cuenta').map((g) => {
         const lista = seccionesDe(yo).filter((x) => x.grupo === g.clave);
         if (!lista.length) return null;

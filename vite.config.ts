@@ -32,6 +32,8 @@ async function logoDe(id: string): Promise<string | null> {
 
 const TONOS = variablesDeColor(CLIENTE.color, CLIENTE.acento);
 const DESCRIPCION = CLIENTE.aviso ?? `${PRODUCTO.lema}: la app del personal de ${CLIENTE.nombre}.`;
+// En la vista previa del enlace debe quedar claro que es una demostración
+const TITULO = CLIENTE.aviso ? `${CLIENTE.nombre} (demostración)` : CLIENTE.nombre;
 const icono = (o: { tam?: number; completo?: boolean; escala?: number } = {}) =>
   iconoSvg({ emblema: CLIENTE.emblema, nombre: CLIENTE.nombre, fondo: TONOS['--color-marca-700'], ...o });
 
@@ -45,7 +47,12 @@ const commit = (process.env.GITHUB_SHA ?? '').slice(0, 7) || (() => {
 })();
 
 // Dirección de la versión web beta: el sitio gratuito de GitHub Pages, sin dominio propio
-const BASE_WEB = process.env.BASE_WEB ?? '/Trebol/';
+const RAIZ_WEB = process.env.BASE_WEB ?? '/Trebol/';
+// Demo de un cliente con su propia dirección dentro del mismo sitio: SUBSITIO=demo-<id> (siempre «demo-…»; ver build:web:trebol)
+const SUBSITIO = process.env.SUBSITIO ?? '';
+if (SUBSITIO && !/^demo-[a-z0-9-]+$/.test(SUBSITIO)) throw new Error('SUBSITIO debe ser como «demo-trebol»');
+const BASE_WEB = SUBSITIO ? `${RAIZ_WEB}${SUBSITIO}/` : RAIZ_WEB;
+const SALIDA_WEB = path.join('dist-web', SUBSITIO);
 const ORIGEN = process.env.SITIO_ORIGEN ?? 'https://matichssj.github.io';
 const SITIO = `${ORIGEN}${BASE_WEB}`;
 
@@ -67,8 +74,8 @@ function cliente(o: { base: string; iconos: boolean; publicada?: boolean; avisos
         { tag: 'meta', attrs: { name: 'robots', content: 'noindex, nofollow' } },
         ...(o.publicada
           ? [
-              ['og:site_name', CLIENTE.nombre],
-              ['og:title', CLIENTE.nombre],
+              ['og:site_name', TITULO],
+              ['og:title', TITULO],
               ['og:description', DESCRIPCION],
               ['og:image', `${SITIO}icono-512.png`],
               ['og:type', 'website'],
@@ -93,6 +100,8 @@ function cliente(o: { base: string; iconos: boolean; publicada?: boolean; avisos
         this.emitFile({ type: 'asset', fileName, source: await sharp(Buffer.from(icono(ajustes))).png().toBuffer() });
       }
       if (o.avisos) this.emitFile({ type: 'asset', fileName: 'avisos-sw.js', source: fs.readFileSync('src/avisos-sw.js', 'utf8') });
+      // Cloudflare: nadie mete la app dentro de otra página, y siempre por conexión segura
+      this.emitFile({ type: 'asset', fileName: '_headers', source: '/*\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  Referrer-Policy: strict-origin-when-cross-origin\n  Strict-Transport-Security: max-age=31536000\n' });
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: 'User-agent: *\nDisallow: /\n' });
     },
   };
@@ -149,11 +158,21 @@ function paginasWeb(): Plugin {
   return {
     name: 'paginas-web',
     closeBundle() {
-      const salida = path.resolve('dist-web');
+      const salida = path.resolve(SALIDA_WEB);
       const inicio = path.join(salida, 'index.html');
       if (!fs.existsSync(inicio)) return;
       const html = fs.readFileSync(inicio, 'utf8');
-      const mudanza = `<script>(function(){var v=${JSON.stringify(`${BASE_WEB}equipo/`)},p=location.pathname;if(p.indexOf(v)===0)location.replace(${JSON.stringify(BASE_WEB)}+p.slice(v.length)+location.search+location.hash)})()</script>`;
+      // Demos de clientes: 404.html es uno para todo el sitio, así que sus direcciones internas se pasan a su propio inicio
+      if (SUBSITIO) {
+        const volver = '<script>(function(){var r=new URLSearchParams(location.search).get("ir");if(r!==null)history.replaceState(null,"",location.pathname+r.replace(/^\\/+/,"")+location.hash)})()</script>';
+        const propio = html.replace('<head>', `<head>\n    ${volver}`);
+        fs.writeFileSync(inicio, propio);
+        fs.mkdirSync(path.join(salida, 'instalar'), { recursive: true });
+        fs.writeFileSync(path.join(salida, 'instalar', 'index.html'), propio);
+        return;
+      }
+      const deCliente = `<script>(function(){var m=location.pathname.slice(${RAIZ_WEB.length}).match(/^(demo-[a-z0-9-]+)\\/(.+)$/);if(m)location.replace(${JSON.stringify(RAIZ_WEB)}+m[1]+"/?ir="+encodeURIComponent(m[2]+location.search)+location.hash)})()</script>`;
+      const mudanza = `${deCliente}<script>(function(){var v=${JSON.stringify(`${BASE_WEB}equipo/`)},p=location.pathname;if(p.indexOf(v)===0)location.replace(${JSON.stringify(BASE_WEB)}+p.slice(v.length)+location.search+location.hash)})()</script>`;
       fs.writeFileSync(path.join(salida, '404.html'), html.replace('<head>', `<head>\n    ${mudanza}`));
       // La página de instalar es la que más se comparte: que exista de verdad (responde 200, también en vistas previas)
       fs.mkdirSync(path.join(salida, 'instalar'), { recursive: true });
@@ -201,16 +220,19 @@ const web: UserConfig = {
       manifest: manifiesto(BASE_WEB),
       workbox: {
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [new RegExp(`^${BASE_WEB}equipo/`)],
-        globPatterns: ['**/*.{js,css,html,png,woff2}'],
+        navigateFallbackDenylist: [new RegExp(`^${BASE_WEB}(equipo|demo-[a-z0-9-]+)(/|$)`)],
+        globPatterns: ['**/*.{js,css,html,png,woff2,wasm}'],
         // El servidor de la demo (con su base de datos) pesa ~1.5 MB: se guarda para usarla sin internet.
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-        cleanupOutdatedCaches: true,
+        // La demo se actualiza sola al abrirla: quien recibió el link siempre ve la última
+        skipWaiting: true,
+        // Limpiaría también lo guardado por las demos de clientes, que viven dentro de esta misma dirección
+        cleanupOutdatedCaches: false,
       },
     }),
     paginasWeb(),
   ],
-  build: { outDir: 'dist-web', emptyOutDir: true, chunkSizeWarningLimit: 4000 },
+  build: { outDir: SALIDA_WEB, emptyOutDir: true, chunkSizeWarningLimit: 4000 },
 };
 
 // `vite build`: la versión real, en Cloudflare (worker/ + D1).
@@ -220,7 +242,7 @@ const real: UserConfig = {
     react(),
     tailwindcss(),
     cliente({ base: '/', iconos: true, avisos: true }),
-    cloudflare(),
+    cloudflare(process.env.WRANGLER_CONFIG ? { configPath: process.env.WRANGLER_CONFIG } : {}),
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,
@@ -232,7 +254,7 @@ const real: UserConfig = {
         importScripts: ['avisos-sw.js'],
         globIgnores: ['avisos-sw.js'],
         navigateFallbackDenylist: [/^\/api\//],
-        globPatterns: ['**/*.{js,css,html,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,png,woff2,wasm}'],
       },
     }),
   ],

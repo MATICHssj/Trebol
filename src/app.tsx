@@ -8,11 +8,11 @@ import { Buscar } from './paginas/Buscar';
 import { CarroDetalle } from './paginas/CarroDetalle';
 import { CarroFormulario } from './paginas/CarroFormulario';
 import { Cuenta } from './paginas/Cuenta';
-import { Entrar, Registro } from './paginas/Acceso';
+import { Entrar, PonerContrasena, PonerDosPasos, Registro } from './paginas/Acceso';
 import { Instalar, PantallaInstalar } from './paginas/Instalar';
 import { Mas } from './paginas/Mas';
 import { Inicio } from './paginas/Inicio';
-import { Portada } from './paginas/Portada';
+import { Mesa } from './paginas/Mesa';
 import { Movimientos } from './paginas/Movimientos';
 import { UbicacionFormulario } from './paginas/UbicacionFormulario';
 import { Ubicaciones } from './paginas/Ubicaciones';
@@ -30,6 +30,17 @@ import { Cotizar } from './paginas/Cotizar';
 import { Guardias } from './paginas/Guardias';
 import { Importar } from './paginas/Importar';
 import { Llaves } from './paginas/Llaves';
+import { Caseta } from './paginas/Caseta';
+import { Configuracion } from './paginas/Configuracion';
+import { Preparacion } from './paginas/Preparacion';
+import { Resultados } from './paginas/Resultados';
+import { Rotacion } from './paginas/Rotacion';
+import { Ayuda } from './paginas/Ayuda';
+import { Danos } from './paginas/Danos';
+import { Datos } from './paginas/Datos';
+import { Privacidad } from './paginas/Privacidad';
+import { ProspectoPagina, Prospectos } from './paginas/Prospectos';
+import { Solicitudes } from './paginas/Solicitudes';
 import { Papeles } from './paginas/Papeles';
 import { Taller } from './paginas/Taller';
 import { Ventas } from './paginas/Ventas';
@@ -95,6 +106,14 @@ function Ficha({ previa }: { previa?: boolean }) {
         </div>
       )}
       <FichaQR key={id} id={id} />
+      {!previa && (
+        <p className="bg-fondo pb-6 text-center text-xs text-slate-500">
+          ¿Trabajas aquí?{' '}
+          <button className="font-semibold text-marca-700 underline" onClick={() => navegar(`/entrar?ir=/carros/${id}`)}>
+            Entra para ver todo de este auto
+          </button>
+        </p>
+      )}
     </>
   );
 }
@@ -111,10 +130,13 @@ function Aplicacion() {
         <Route path="/c/:id" element={<Ficha />} />
         {/* Instalar la app no pide entrar: se puede compartir el enlace */}
         <Route path="/instalar" element={<PantallaInstalar />} />
+        <Route path="/privacidad" element={<Privacidad />} />
         <Route path="*" element={<Entrar />} />
       </Routes>
     );
   }
+  if (yo.temp_until) return <PonerContrasena />;
+  if (yo.falta_dos_pasos) return <PonerDosPasos />;
 
   return (
     <ProveedorApartado>
@@ -122,9 +144,10 @@ function Aplicacion() {
       <Route path="/c/:id" element={<RedireccionQR />} />
       <Route path="/registro" element={<Navigate to="/" replace />} />
       <Route path="/entrar" element={<DespuesDeEntrar />} />
+      <Route path="/privacidad" element={<Privacidad />} />
       <Route path="/ficha/:id" element={<Ficha previa />} />
       <Route element={<Marco />}>
-        <Route index element={<Portada />} />
+        <Route index element={<Mesa />} />
         <Route path="buscar" element={<Buscar />} />
         <Route path="agencia" element={<Inicio />} />
         <Route path="agencia/:id" element={<IrAAgencia />} />
@@ -140,10 +163,21 @@ function Aplicacion() {
         <Route path="cotizaciones/:id" element={<CotizacionHoja />} />
         <Route path="avaluos" element={<Avaluos />} />
         <Route path="avaluos/:id" element={<AvaluoPagina />} />
+        <Route path="prospectos" element={<Prospectos />} />
+        <Route path="prospectos/:id" element={<ProspectoPagina />} />
+        <Route path="solicitudes" element={<Solicitudes />} />
+        <Route path="danos" element={<Danos />} />
+        <Route path="datos" element={<Datos />} />
+        <Route path="ayuda" element={<Ayuda />} />
         <Route path="taller" element={<Taller />} />
         <Route path="papeles" element={<Papeles />} />
         <Route path="llaves" element={<Llaves />} />
         <Route path="guardias" element={<Guardias />} />
+        <Route path="caseta" element={<Caseta />} />
+        <Route path="preparacion" element={<Preparacion />} />
+        <Route path="rotacion" element={<Rotacion />} />
+        <Route path="resultados" element={<Resultados />} />
+        <Route path="configuracion" element={<Configuracion />} />
         <Route path="ventas" element={<Ventas />} />
         <Route path="avisos" element={<Avisos />} />
         <Route path="escanear" element={<Suspense fallback={<Cargando />}><Escanear /></Suspense>} />

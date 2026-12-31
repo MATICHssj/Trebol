@@ -141,7 +141,7 @@ function dondeEsta(c: Carro): ReactNode {
 }
 
 function ApartadoAgencia({ id, tipo }: { id: string; tipo: '' | Condicion }) {
-  const { yo, puede } = useSesion();
+  const { yo, puede, usa } = useSesion();
   const { datos: d, error, cargando, recargar } = useDatos(
     () => api<DatosApartado>(`/espacio?agencia=${id}${tipo ? `&tipo=${tipo}` : ''}`),
     [id, tipo],
@@ -207,7 +207,7 @@ function ApartadoAgencia({ id, tipo }: { id: string; tipo: '' | Condicion }) {
         </div>
       </section>
 
-      <DeGuardiaHoy agencia={a.id} nombre={a.name} enlace />
+      {usa('guardias') && <DeGuardiaHoy agencia={a.id} nombre={a.name} enlace />}
       {/* Conteo de patio y registro de la agencia */}
       <div className="grid gap-2 sm:grid-cols-2">
         <Link
@@ -381,7 +381,7 @@ function ApartadoAgencia({ id, tipo }: { id: string; tipo: '' | Condicion }) {
         </Seccion>
       )}
 
-      {puede('carros.agregar') && (
+      {(puede('carros.agregar') || (puede('carros.vender') && yo?.agencias.includes(a.id))) && (
         <Link
           to={`/carros/nuevo?agencia=${a.id}${tipo ? `&tipo=${tipo}` : ''}`}
           className="fixed right-4 bottom-24 z-30 grid size-14 place-items-center rounded-2xl bg-marca-800 text-white shadow-lg shadow-marca-900/30 md:static md:inline-flex md:size-auto md:gap-2 md:px-4 md:py-2.5 md:text-sm md:font-semibold"

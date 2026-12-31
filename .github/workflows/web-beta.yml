@@ -32,9 +32,13 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
-      # Un solo sitio: la app del personal en la raíz y, en /c/…, la ficha que abre el QR de cada auto
+      # Un solo sitio: la app del personal en la raíz y, en /c/…, la ficha que abre el QR de cada auto.
+      # En /demo-trebol/ y /demo-dalton/ van las propuestas para cada grupo, con su aviso de que no son sitios oficiales (después de la raíz, que vacía la carpeta)
       - name: Construir la versión web
-        run: SITIO_ORIGEN="https://${GITHUB_REPOSITORY_OWNER,,}.github.io" npm run build:web
+        run: |
+          SITIO_ORIGEN="https://${GITHUB_REPOSITORY_OWNER,,}.github.io" npm run build:web
+          SITIO_ORIGEN="https://${GITHUB_REPOSITORY_OWNER,,}.github.io" npm run build:web:trebol
+          SITIO_ORIGEN="https://${GITHUB_REPOSITORY_OWNER,,}.github.io" npm run build:web:dalton
         env:
           BASE_WEB: /${{ github.event.repository.name }}/
 

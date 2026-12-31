@@ -1,6 +1,9 @@
 import { Hono } from 'hono';
+import { alcanceTotal } from '../../shared/roles';
+import { sinVenta } from '../alcance';
 import { exigir, requiereSesion } from '../auth';
 import type { App } from '../tipos';
+import { error } from '../util';
 import { aCarro, SELECT_CARRO } from './carros';
 
 export const resumen = new Hono<App>();
@@ -8,6 +11,7 @@ resumen.use('/resumen', requiereSesion);
 resumen.use('/exportar', requiereSesion);
 
 resumen.get('/resumen', async (c) => {
+  if (!alcanceTotal(c.var.user)) error(403, 'El resumen de todo el grupo es de Dirección y la gerencia general. Lo tuyo está en tu panel.');
   const db = c.env.DB;
   // Opcional: solo nuevos o solo seminuevos
   const tipo = c.req.query('tipo');
@@ -129,5 +133,5 @@ resumen.get('/exportar', async (c) => {
         ORDER BY m.started_at DESC LIMIT 5000`,
     ),
   ]);
-  return c.json({ carros: carrosRes.results.map((f) => aCarro(f as never)), movimientos: movs.results });
+  return c.json({ carros: carrosRes.results.map((f) => sinVenta(c.var.user, aCarro(f as never))), movimientos: movs.results });
 });

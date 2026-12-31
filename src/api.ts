@@ -90,6 +90,7 @@ export async function api<T = unknown>(
   return datos as T;
 }
 
-export function urlFoto(id: string): string {
-  return DEMO ? (servidorDemo()?.urlFoto(id) ?? '') : `/api/fotos/${id}`;
+/** `chica`: la de las listas, que pesa unas ocho veces menos. */
+export function urlFoto(id: string, chica = false): string {
+  return DEMO ? (servidorDemo()?.urlFoto(id) ?? '') : `/api/fotos/${id}${chica ? '?chica=1' : ''}`;
 }

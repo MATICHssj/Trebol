@@ -40,7 +40,7 @@ export function montarOperacion(carros: Hono<App>) {
     const mias = clientes ? await misAgencias(db, u) : [];
     const costos = !motivoNoCostos(u, carro);
     const nada = db.prepare('SELECT 1 WHERE 0');
-    const [papeles, ordenes, entrega, citas, cotizaciones, costo, gastos] = await db.batch<Record<string, unknown>>([
+    const [papeles, ordenes, entrega, citas, cotizaciones, costo, gastos, etapa] = await db.batch<Record<string, unknown>>([
       db
         .prepare('SELECT p.kind, p.status, p.expires_on, p.note, p.updated_at, u.name AS updated_by_name FROM car_papers p LEFT JOIN users u ON u.id = p.updated_by WHERE p.car_id = ?')
         .bind(id),
@@ -70,9 +70,13 @@ export function montarOperacion(carros: Hono<App>) {
             )
             .bind(id)
         : nada,
+      db.prepare('SELECT c.ready_at, s.stage, s.entered_at FROM cars c LEFT JOIN prep_steps s ON s.car_id = c.id AND s.left_at IS NULL WHERE c.id = ?').bind(id),
     ]);
+    const p = etapa.results[0] as { ready_at: string | null; stage: string | null; entered_at: string };
     const e = entrega.results[0];
     const r: Expediente = {
+      etapa: p.stage ? { stage: p.stage, entered_at: p.entered_at } : null,
+      listo_desde: p.ready_at,
       papeles: papeles.results as unknown as Papel[],
       ordenes: ordenes.results.map((o) => aOrden(o, u)),
       entrega: e ? { ...(e as unknown as Entrega), items: leerItems(e.items as string) } : null,

@@ -1,12 +1,16 @@
-import { CarFront, LogOut, Map as IconoMapa, Menu, Route, Sparkles, Wifi, WifiOff } from 'lucide-react';
+import { CLIENTE } from '../grupo';
+import { ChevronDown, LayoutDashboard, LayoutGrid, LogOut, Menu, WifiOff } from 'lucide-react';
+import { nombreRol } from '../../shared/roles';
+import { USUARIOS_DEMO } from '../demo/datos';
 import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { DEMO, servidorDemo, WEB } from '../modo';
+import { DEMO, servidorDemo } from '../modo';
 import { BannerInstalar } from '../paginas/Instalar';
 import { useSesion } from '../sesion';
 import { useAvisos, useConsultaAvisos } from '../avisos';
-import { GRUPOS, seccionesDe } from '../secciones';
+import { GRUPOS, menuDe, pestanasDe, seccionesDe, type Seccion } from '../secciones';
 import { AvisoNuevo, Campana } from './Avisos';
+import { BotonNuevo, BuscadorGeneral, useMenu } from './BarraTrabajo';
 import { Emblema, Logo } from './Marca';
 import { useConfirmar } from './ui';
 import { empezarRecorrido } from '../demo/Recorrido';
@@ -67,96 +71,143 @@ function Pestana({ a, icono, children, punto }: { a: string; icono: ReactNode; c
 
 /** Barra de la demostración: quién eres, cambiar de persona y reiniciar los datos. */
 function BarraDemo() {
-  const { yo, salir } = useSesion();
+  const { yo, salir, entrarDemo } = useSesion();
   const navegar = useNavigate();
   const { preguntar, dialogo } = useConfirmar();
-  const [reiniciando, setReiniciando] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const { caja, abierto, setAbierto } = useMenu<HTMLDivElement>();
   const sinSenal = useSinSenal();
   async function reiniciar() {
+    setAbierto(false);
     if (!(await preguntar('Reiniciar la demostración', 'Se borran los cambios que hiciste y vuelven los datos de ejemplo.', 'Reiniciar', true))) return;
-    setReiniciando(true);
+    setOcupado(true);
     simularSinSenal(false);
     vaciarPendientes();
     await servidorDemo()?.reiniciar();
     await salir();
     navegar('/');
   }
+  async function verComo(email: string) {
+    setOcupado(true);
+    try {
+      await entrarDemo(email);
+      navegar('/');
+    } finally {
+      setOcupado(false);
+    }
+  }
   return (
-    <div className="no-imprimir flex flex-wrap items-center gap-x-3 gap-y-1 bg-marca-950 px-4 py-2 text-[13px] text-white md:px-8">
+    <div className="no-imprimir flex items-center gap-x-3 bg-marca-950 px-4 py-1.5 text-[13px] text-white md:px-6">
       {dialogo}
-      <span className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${WEB ? 'bg-oro-400 text-marca-950' : 'bg-exito-500'}`}>{WEB ? 'BETA' : 'DEMO'}</span>
-      <span className="text-white/75">
-        {WEB && 'Datos de ejemplo · '}Entraste como <b className="text-white">{yo?.name}</b>
+      <span className="min-w-0 flex-1 leading-tight text-white/75 md:flex-none">
+        Datos de ejemplo{CLIENTE.aviso && ' · Propuesta, no es un sitio oficial'}
       </span>
-      <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">
-        <button
-          type="button"
-          onClick={() => simularSinSenal(!sinSenal)}
-          aria-pressed={sinSenal}
-          className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-semibold ${sinSenal ? 'bg-amber-400 text-marca-950' : 'text-white/85 ring-1 ring-white/30 hover:bg-white/10'}`}
-          title="Para probar qué pasa cuando no hay internet en el patio"
-        >
-          {sinSenal ? <WifiOff className="size-3.5" /> : <Wifi className="size-3.5" />}
-          {sinSenal ? 'Sin señal (simulado)' : 'Simular sin señal'}
-        </button>
-        <button onClick={empezarRecorrido} className="font-semibold text-oro-300 underline-offset-2 hover:underline">
-          Recorrido guiado
-        </button>
-        <button onClick={() => salir().then(() => navegar('/'))} className="font-semibold underline-offset-2 hover:underline">
-          Cambiar de persona
-        </button>
-        <button onClick={reiniciar} disabled={reiniciando} className="text-white/75 underline-offset-2 hover:text-white hover:underline">
-          {reiniciando ? 'Reiniciando…' : 'Reiniciar datos'}
-        </button>
+      <span className="flex shrink-0 items-center gap-2 md:ml-auto">
+        {sinSenal && (
+          <button type="button" onClick={() => simularSinSenal(false)} className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-2.5 py-1 font-semibold text-marca-950">
+            <WifiOff className="size-3.5" /> Sin señal (simulado)
+          </button>
+        )}
+        <label className="hidden items-center gap-2 text-white/75 md:flex">
+          Ver como
+          <select className="max-w-72 rounded-lg bg-white/10 px-2 py-1 font-semibold text-white [&>option]:text-slate-900" value={yo?.email} disabled={ocupado} onChange={(e) => verComo(e.target.value)}>
+            {USUARIOS_DEMO.filter((u) => u.status === 'activo').map((u) => (
+              <option key={u.email} value={u.email}>
+                {u.name}: {u.puesto}
+              </option>
+            ))}
+            {!USUARIOS_DEMO.some((u) => u.email === yo?.email) && <option value={yo?.email}>{yo?.name}</option>}
+          </select>
+        </label>
+        <span className="relative" ref={caja}>
+          <button type="button" aria-expanded={abierto} aria-haspopup="menu" onClick={() => setAbierto(!abierto)} className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 font-semibold hover:bg-white/20">
+            Demo <ChevronDown className="size-3.5" />
+          </button>
+          {abierto && (
+            <span role="menu" className="absolute right-0 z-50 mt-1 block w-56 overflow-hidden rounded-xl bg-white py-1 text-sm text-slate-800 shadow-xl ring-1 ring-slate-200 [&>button]:block [&>button]:w-full [&>button]:px-4 [&>button]:py-2.5 [&>button]:text-left [&>button:hover]:bg-slate-50">
+              <button role="menuitem" onClick={() => (setAbierto(false), empezarRecorrido())}>Recorrido guiado</button>
+              <button role="menuitem" onClick={() => salir().then(() => navegar('/'))}>Cambiar de persona</button>
+              <button role="menuitem" onClick={() => (setAbierto(false), simularSinSenal(!sinSenal))}>{sinSenal ? 'Volver a tener señal' : 'Simular sin señal'}</button>
+              <button role="menuitem" onClick={reiniciar} disabled={ocupado}>Reiniciar datos</button>
+            </span>
+          )}
+        </span>
       </span>
     </div>
   );
 }
 
+const TODO_ABIERTO = 'menu.todo';
+
 export function Marco() {
   const { yo, salir } = useSesion();
   const { sin_leer } = useAvisos();
   useConsultaAvisos(yo?.id);
-  const ubicacion = useLocation();
+  const { pathname, search } = useLocation();
   const pendientes = yo?.usuarios_pendientes ?? 0;
-  const enImpresion = ubicacion.pathname.endsWith('/etiqueta');
+  const enImpresion = pathname.endsWith('/etiqueta');
+  const menu = menuDe(yo);
+  const otras = seccionesDe(yo).filter((x) => !menu.includes(x));
+  // Se abre solo cuando la pantalla actual está ahí adentro
+  const aqui = `${pathname}${search}`;
+  const actualEsOtra = otras.some((x) => (x.activoEn ? pathname.startsWith(x.activoEn) : x.a === aqui || x.a === pathname));
+  const [todo, setTodo] = useState(() => localStorage.getItem(TODO_ABIERTO) === '1');
+  const verTodo = todo || actualEsOtra;
+  const extra = (a: string) => (a === '/personal' ? <Insignia n={pendientes} /> : a === '/avisos' ? <Insignia n={sin_leer} /> : undefined);
+  const enlace = (x: Seccion) => (
+    <EnlaceLateral key={x.a} a={x.a} activoEn={x.activoEn} icono={<x.icono className="size-[18px] shrink-0" />} extra={extra(x.a)}>
+      {x.nombre}
+    </EnlaceLateral>
+  );
+  const ancho = ['/', '/prospectos', '/ventas'].includes(pathname) ? 'max-w-[1400px]' : 'max-w-5xl';
 
   return (
     <div className="min-h-dvh md:flex">
       {/* Barra lateral (computadora) */}
-      <aside className="no-imprimir sticky top-0 hidden h-dvh w-64 shrink-0 flex-col overflow-hidden bg-marca-900 p-4 md:flex">
+      <aside className="no-imprimir sticky top-0 hidden h-dvh w-60 shrink-0 flex-col overflow-hidden bg-marca-900 p-4 md:flex">
         <svg viewBox="-50 -50 100 100" className="pointer-events-none absolute -right-16 -bottom-14 size-64 opacity-[0.07]" aria-hidden>
           <Emblema color="#fff" />
         </svg>
-        <div className="mb-4 flex items-center justify-between gap-1 px-1">
+        <div className="mb-5 px-1">
           <Logo claro />
-          <Campana className="shrink-0" />
         </div>
-        <nav className="relative -mx-2 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-3 [scrollbar-color:rgba(255,255,255,.25)_transparent] [scrollbar-width:thin]">
-          <EnlaceLateral a="/" icono={<Sparkles className="size-[18px]" />}>
-            Inicio
+        <nav aria-label="Menú" className="relative -mx-2 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-3 [scrollbar-color:rgba(255,255,255,.25)_transparent] [scrollbar-width:thin]">
+          <EnlaceLateral a="/" icono={<LayoutDashboard className="size-[18px]" />}>
+            Mi panel
           </EnlaceLateral>
-          {GRUPOS.map((g) => {
-            const lista = seccionesDe(yo).filter((x) => x.grupo === g.clave);
-            if (!lista.length) return null;
-            return (
-              <div key={g.clave} className="mt-3 flex flex-col gap-0.5">
-                <div className="px-3 pb-1 text-[11px] font-semibold text-white/55">{g.nombre}</div>
-                {lista.map((x) => (
-                  <EnlaceLateral key={x.a} a={x.a} activoEn={x.activoEn} icono={<x.icono className="size-[18px] shrink-0" />} extra={x.a === '/personal' ? <Insignia n={pendientes} /> : x.a === '/avisos' ? <Insignia n={sin_leer} /> : undefined}>
-                    {x.nombre}
-                  </EnlaceLateral>
-                ))}
-              </div>
-            );
-          })}
+          {menu.map(enlace)}
+          {otras.length > 0 && (
+            <button
+              type="button"
+              aria-expanded={verTodo}
+              className="mt-3 flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-white/80 hover:bg-white/10 hover:text-white"
+              onClick={() => {
+                localStorage.setItem(TODO_ABIERTO, todo ? '0' : '1');
+                setTodo(!todo);
+              }}
+            >
+              <LayoutGrid className="size-[18px]" /> Más herramientas <ChevronDown className={`ml-auto size-4 transition ${verTodo ? 'rotate-180' : ''}`} />
+            </button>
+          )}
+          {verTodo &&
+            GRUPOS.map((g) => {
+              const lista = otras.filter((x) => x.grupo === g.clave);
+              if (!lista.length) return null;
+              return (
+                <div key={g.clave} className="mt-2 flex flex-col gap-0.5">
+                  <div className="px-3 pb-1 text-xs font-semibold text-white/60">{g.nombre}</div>
+                  {lista.map(enlace)}
+                </div>
+              );
+            })}
         </nav>
         <div className="relative rounded-xl bg-white/10 p-3 text-white">
           <NavLink to={yo ? `/personas/${yo.id}` : '/cuenta'} className="block truncate text-sm font-semibold hover:underline">
             {yo?.name}
           </NavLink>
-          <div className="truncate text-xs text-white/70">{yo?.agency_name ?? 'Sin agencia asignada'}</div>
-          <button onClick={salir} className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-white/80 hover:text-white">
+          <div className="truncate text-xs text-white/75">{nombreRol(yo?.role)}</div>
+          <div className="truncate text-xs text-white/75">{yo?.agency_name ?? 'Sin agencia asignada'}</div>
+          <button onClick={salir} className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-white/85 hover:text-white">
             <LogOut className="size-3.5" /> Cerrar sesión
           </button>
         </div>
@@ -168,41 +219,36 @@ export function Marco() {
           <header className="no-imprimir pt-seguro sticky top-0 z-30 bg-marca-800 md:hidden">
             <div className="flex h-14 items-center justify-between px-4">
               <Logo chico claro />
-              <span className="flex items-center gap-1">
-              {WEB ? (
-                <span className="rounded-full bg-oro-400 px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-marca-950 uppercase">Beta</span>
-              ) : (
-                !DEMO && <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white uppercase">Prueba</span>
-              )}
-                <Campana className="-mr-2" />
-              </span>
+              <Campana className="-mr-2" />
             </div>
           </header>
         )}
         {DEMO && <BarraDemo />}
+        {/* Buscar y crear desde cualquier pantalla (computadora) */}
+        <div className="no-imprimir sticky top-0 z-30 hidden items-center gap-3 border-b border-slate-200 bg-white px-8 py-2.5 md:flex">
+          <BuscadorGeneral key={yo?.id} />
+          <BotonNuevo />
+          <Campana className="shrink-0 text-slate-700! hover:bg-slate-100!" />
+        </div>
         <AvisoNuevo />
         <BannerInstalar />
         <AvisoPendientes />
 
         {/* Al cambiar de persona (demo) se vuelve a abrir la pantalla con sus datos y permisos */}
-        <main key={yo?.id} className="mx-auto w-full max-w-5xl px-4 pt-4 pb-28 md:px-8 md:pt-8 md:pb-12">
+        <main key={yo?.id} className={`mx-auto w-full ${ancho} px-4 pt-4 pb-28 md:px-8 md:pt-6 md:pb-12`}>
           <Outlet />
         </main>
 
         {/* Pestañas inferiores (celular) */}
-        <nav className="no-imprimir pb-seguro fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white/95 backdrop-blur md:hidden">
-          <Pestana a="/" icono={<Sparkles className="size-5" />}>
-            Inicio
+        <nav aria-label="Pestañas" className="no-imprimir pb-seguro fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white/95 backdrop-blur md:hidden">
+          <Pestana a="/" icono={<LayoutDashboard className="size-5" />}>
+            Mi panel
           </Pestana>
-          <Pestana a="/buscar" icono={<CarFront className="size-5" />}>
-            Inventario
-          </Pestana>
-          <Pestana a="/ubicaciones" icono={<IconoMapa className="size-5" />}>
-            Mapa
-          </Pestana>
-          <Pestana a="/movimientos" icono={<Route className="size-5" />}>
-            Movimientos
-          </Pestana>
+          {pestanasDe(yo).map((x) => (
+            <Pestana key={x.a} a={x.a} icono={<x.icono className="size-5" />}>
+              {x.corto ?? x.nombre}
+            </Pestana>
+          ))}
           <Pestana a="/mas" icono={<Menu className="size-5" />} punto={pendientes > 0}>
             Más
           </Pestana>

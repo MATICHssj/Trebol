@@ -5,9 +5,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api, simularSinSenal } from '../api';
 import { vaciarPendientes } from '../pendientes';
-import { PASSWORD_DEMO, servidorDemo } from '../modo';
+import { servidorDemo } from '../modo';
 import { useSesion } from '../sesion';
-import { conLugares } from './datos';
+import { conNombres, UNA_MARCA } from './datos';
 
 interface Paso {
   titulo: string;
@@ -24,51 +24,59 @@ interface Paso {
   subruta?: string;
 }
 
-// {toyota1}, {semi2}… son los lugares de los datos de ejemplo, con el nombre que les pone cada cliente
+// {toyota1}, {semi2}… son los lugares de los datos de ejemplo y {Sienna}, {Prius}… sus autos nuevos, con el nombre que les pone cada cliente
 const PASOS: Paso[] = [
   {
-    titulo: 'Todas las agencias en una pantalla',
+    titulo: 'El panel de la gerencia',
     persona: 'fernanda@demo.mx',
     ruta: '/',
     texto:
-      'Fernanda es la gerente general. Al entrar ve lo que le toca hoy, cada agencia con sus nuevos y seminuevos, lo que está en taller y lo que va en camino. Los lugares, las personas y los autos son de ejemplo.',
-    haz: 'Baja a «Nuestras agencias» y toca la marca Toyota para filtrar.',
+      'Cada quien entra a su propio panel. Fernanda es la gerente general: ve cada agencia en un renglón, con lo que vendió contra su meta, sus autos y lo que hay que revisar. Los lugares, las personas y los autos son de ejemplo.',
+    haz: 'Mira «Tus agencias este mes». Más abajo están los que vendieron fuera de su línea.',
   },
   {
-    titulo: '¿Dónde está la Sienna?',
-    ruta: '/buscar?q=sienna',
+    titulo: '¿Dónde está la {Sienna}?',
+    ruta: '/buscar?q={Sienna}',
     texto:
       'Cualquiera busca por modelo, color, placas, VIN o número de inventario. Ya no hay que preguntar por WhatsApp: la app dice dónde está el auto, de qué agencia es y si va en camino.',
-    haz: 'Toca la Sienna para abrir su ficha.',
+    haz: 'Toca la {Sienna} para abrir su ficha.',
   },
   {
     titulo: 'Un auto en camino',
-    carro: 'sienna',
+    carro: '{Sienna}',
     texto:
       'Karla, de {toyota2}, registró la salida, y Juan Carlos la va manejando a {toyota1} para que la vea un cliente. Queda «en camino» hasta que alguien de {toyota1} confirme que llegó. Quien la lleva no puede confirmar su propia entrega.',
   },
   {
     titulo: 'Nadie lleva dos autos a la vez',
     persona: 'ricardo@demo.mx',
-    carro: 'corolla cross',
+    carro: '{Corolla Cross}',
     texto:
-      'Ricardo, gerente de {toyota1}, quiere mandar la Corolla Cross a {toyota2} con Juan Carlos. La app no lo deja, porque Juan Carlos ya aparece llevando la Sienna. Así no se registran movimientos imposibles.',
+      'Ricardo, gerente de {toyota1}, quiere mandar la {Corolla Cross} a {toyota2} con Juan Carlos. La app no lo deja, porque Juan Carlos ya aparece llevando la {Sienna}. Así no se registran movimientos imposibles.',
     haz: 'Toca «Registrar salida», elige {toyota2} y como chofer a Juan Carlos Ruelas. Luego cierra la ventana.',
   },
   {
     titulo: 'Confirmar la llegada',
     persona: 'ricardo@demo.mx',
-    carro: 'sienna',
+    carro: '{Sienna}',
     texto:
-      'La Sienna llegó. Ricardo es de {toyota1}, así que él confirma. Desde ese momento todos ven que está ahí, y el historial guarda quién la sacó, quién la llevó, quién la recibió y cuánto tardó.',
+      'La {Sienna} llegó. Ricardo es de {toyota1}, así que él confirma. Desde ese momento todos ven que está ahí, y el historial guarda quién la sacó, quién la llevó, quién la recibió y cuánto tardó.',
     haz: 'Toca «Confirmar llegada» y baja al historial.',
   },
-  {
+  // Si todas venden la misma marca, no hay regla de marcas que enseñar
+  UNA_MARCA ? {
+    titulo: 'De visita o traspaso',
+    persona: 'ricardo@demo.mx',
+    carro: '{Corolla Cross}',
+    texto:
+      'Un auto puede ir a otra agencia solo de visita, para exhibición o prueba de manejo, y sigue siendo de la suya. O puede ir como traspaso: al llegar pasa a ser de la otra agencia. La app siempre dice dónde está y de quién es.',
+    haz: 'Toca «Registrar salida», elige {kia} y enseña la opción de traspaso. Luego cierra la ventana.',
+  } : {
     titulo: 'Cada marca con sus nuevos',
     persona: 'ricardo@demo.mx',
-    carro: 'corolla cross',
+    carro: '{Corolla Cross}',
     texto:
-      'Si el grupo vende varias marcas, un Toyota nuevo puede ir de visita a una agencia Kia, para exhibición o prueba de manejo, pero no traspasarse: sigue siendo de su agencia Toyota. Los seminuevos sí se traspasan libres entre agencias.',
+      'Si el grupo vende varias marcas, un {marca:toyota1} nuevo puede ir de visita a una agencia {marca:kia}, para exhibición o prueba de manejo, pero no traspasarse: sigue siendo de su agencia {marca:toyota1}. Los seminuevos sí se traspasan libres entre agencias.',
     haz: 'Toca «Registrar salida» y elige {kia}: no aparece la opción de traspaso, y la app explica por qué.',
   },
   {
@@ -89,10 +97,10 @@ const PASOS: Paso[] = [
   {
     titulo: 'Sin señal en el patio',
     persona: 'juan@demo.mx',
-    carro: 'yaris',
+    carro: '{Yaris Sedán}',
     texto:
       'En los patios y talleres a veces no hay señal. Si eso pasa, la salida o la llegada se guarda en el teléfono y se envía sola al regresar la señal. Si mientras tanto alguien más movió ese auto, la app lo avisa y no guarda nada encima.',
-    haz: 'Arriba, en la barra de la demo, activa «Simular sin señal». Registra la salida del Yaris a {toyota2} y después desactiva «Simular sin señal».',
+    haz: 'Arriba, en la barra de la demo, toca «Demo» y activa «Simular sin señal». Registra la salida del {Yaris Sedán} a {toyota2} y después desactiva «Simular sin señal».',
   },
   {
     titulo: 'Llaves y lugar de cada auto',
@@ -100,15 +108,47 @@ const PASOS: Paso[] = [
     ruta: '/llaves',
     texto:
       'Ya no se pierde tiempo buscando llaves: la app dice quién las trae en este momento, desde cuándo, y en qué fila y cajón está el auto. Al salir a un traslado o a una prueba de manejo, las llaves pasan solas a quien lo lleva.',
-    haz: 'Escribe «Corolla Cross» en el buscador para ver quién trae sus llaves.',
+    haz: 'Escribe «{Corolla Cross}» en el buscador para ver quién trae sus llaves.',
+  },
+  {
+    titulo: 'Sin registro, no sale',
+    persona: 'tomas@demo.mx',
+    ruta: '/caseta',
+    texto:
+      'Tomás cuida la salida de {toyota1}. Escanea el auto y ve en verde si tiene registro, o en rojo si no. Así nadie se salta la app: si no registró la salida, no pasa. Para dejarlo salir tiene que firmar, y queda escrito quién se lo llevó. Si un gerente autoriza la excepción, también queda y se le avisa.',
+    haz: 'Escribe «{Prius}» en el buscador y tócalo: sale en rojo porque nadie registró su salida.',
+  },
+  {
+    titulo: 'Un golpe, y quién traía el auto',
+    persona: 'juan@demo.mx',
+    carro: 'rio',
+    texto:
+      'Si alguien ve un rayón o un golpe, lo anota con foto desde la ficha. La app guarda quién llevó el auto la última vez y le avisa al gerente. No señala culpables: da por dónde empezar a preguntar. Al salir y al llegar también se anotan el kilometraje y la gasolina.',
+    haz: 'Baja a «Golpes y daños» y toca «Anotar uno».',
+  },
+  {
+    titulo: 'Un auto que va llegando',
+    persona: 'ivan@demo.mx',
+    ruta: '/escanear',
+    texto:
+      'Iván escanea el número de serie que viene en la puerta del auto. Si ya está en el inventario, se abre su ficha con todo. Si no, la app dice qué auto es. Cuando nadie conoce ese número, él elige el modelo una vez y los siguientes iguales salen solos. Un seminuevo no se guarda sin sus placas, escritas o en foto, y la app no deja dar de alta dos veces el mismo.',
+    haz: 'Toca «Serie de uno que va llegando» y luego «Agregar este auto». Después escribe unas placas, como «JKT», y dale salida desde ahí.',
+  },
+  {
+    titulo: 'Seminuevos listos más rápido',
+    persona: 'roberto@demo.mx',
+    ruta: '/',
+    texto:
+      'Un auto que no está listo no se vende. Roberto lava y prepara los autos en la agencia. Solo ve los que le tocan, en qué etapa van y cuáles van atrasados. Cuando un auto queda listo, la app les avisa a los vendedores.',
+    haz: 'En un auto toca «Ya quedó». Pasa solo a la siguiente etapa.',
   },
   {
     titulo: 'El taller, con fecha prometida',
-    persona: 'alejandra@demo.mx',
-    ruta: '/taller',
+    persona: 'ramon@demo.mx',
+    ruta: '/',
     texto:
-      'Cada orden dice qué se le va a hacer al auto, en qué taller, cuánto cuesta y para cuándo lo prometieron. Si el taller se atrasa, la app lo avisa. Al terminar, el costo se suma solo a los gastos de ese auto.',
-    haz: 'La RAV4 va un día tarde. Toca «Ya quedó» y anota cuánto costó.',
+      'Ramón trabaja en el taller. Ve qué autos tiene, cuáles vienen, qué hacerle a cada uno, para cuándo y a qué agencia regresa. No ve ventas ni clientes. Si se atrasa, la app le avisa a quien mandó el auto.',
+    haz: 'La RAV4 va un día tarde. Marca lo que falta y toca «Ya quedó».',
   },
   {
     titulo: 'Papeles, gastos y ganancia',
@@ -127,17 +167,42 @@ const PASOS: Paso[] = [
     haz: 'Abre el Vento 2018, marca los ocho puntos y pon la oferta.',
   },
   {
+    titulo: 'El panel de un vendedor',
+    persona: 'luis@demo.mx',
+    ruta: '/',
+    texto:
+      'Luis ve lo suyo y nada más: cuánto lleva vendido, a quién llamar hoy, sus citas, sus apartados y en qué va cada cliente. No ve cuánto vende la agencia. Si un cliente busca un auto que no hay, la app avisa en cuanto entra uno en cualquier agencia. Dos asesores no pueden llevar el mismo teléfono.',
+    haz: 'En la computadora, arrastra a un cliente a otra columna. Luego abre a Gabriela Santos: ya hay un auto como el que busca. Toca «Anotar qué pasó».',
+  },
+  {
+    titulo: 'Pedirle un auto a otra agencia',
+    persona: 'alejandra@demo.mx',
+    ruta: '/solicitudes',
+    texto:
+      'Luis pidió un auto que está en la agencia de Alejandra. Ella responde aquí, sin llamadas ni mensajes perdidos, y Luis se entera al momento. Cuando el auto sale, el pedido se cierra solo.',
+    haz: 'Toca «Sí, lo mandamos».',
+  },
+  {
     titulo: 'Citas y pruebas de manejo',
     persona: 'luis@demo.mx',
     ruta: '/citas',
     texto:
       'Luis ve quién viene, a qué hora y a ver qué auto. Para salir a una prueba de manejo tiene que confirmar que revisó la licencia. Mientras el auto anda afuera nadie lo puede mover ni vender, y si tarda más de una hora se avisa al gerente.',
-    haz: 'Toca «Ya regresó» en la RAV4 y anota qué le pareció al cliente.',
+    haz: 'Toca «Ya regresó» en la {RAV4} y anota qué le pareció al cliente.',
+  },
+  {
+    titulo: 'El cliente pide su cita con el QR',
+    persona: 'luis@demo.mx',
+    carro: '{Yaris Sedán}',
+    subruta: '/ficha',
+    texto:
+      'Esto ve un cliente que escanea el auto: fotos, precio y características, nada interno. Desde ahí pide una cita, una prueba de manejo o que le llamen. Le llega en ese momento a un asesor de esa agencia, y la cita queda «Por confirmar» hasta que habla con él.',
+    haz: 'Baja, llena los datos y toca «Agendar cita». Luego toca «Volver» arriba y entra a «Citas» para verla.',
   },
   {
     titulo: 'Cotización con crédito',
     persona: 'luis@demo.mx',
-    carro: 'corolla cross',
+    carro: '{Corolla Cross}',
     subruta: '/cotizar',
     texto:
       'Con el cliente enfrente, Luis mueve el enganche y el plazo, y la mensualidad cambia al momento. Al final sale una hoja con el nombre y los colores del grupo para mandarla por WhatsApp o imprimirla. La tasa y la comisión las pone la gerencia; aquí son de ejemplo.',
@@ -172,7 +237,7 @@ const PASOS: Paso[] = [
     persona: 'fernanda@demo.mx',
     ruta: '/permisos',
     texto:
-      'Hay puestos con jerarquía: dirección, gerentes, valuadores, asesores y patio. Un gerente de nuevos no edita seminuevos, y un asesor de nuevos sí puede apartar y vender un seminuevo. Cada quien administra solo a quien está debajo de su puesto.',
+      'Hay puestos con jerarquía: dirección, gerentes, valuadores, asesores, patio y caseta. Un gerente de nuevos no edita seminuevos, y un asesor de nuevos sí puede apartar y vender un seminuevo. Un asesor solo ve sus ventas; el gerente de seminuevos, las de seminuevos, y el de nuevos, las de nuevos. Cada quien administra solo a quien está debajo de su puesto.',
   },
   {
     titulo: 'Todo queda registrado',
@@ -185,8 +250,40 @@ const PASOS: Paso[] = [
     persona: 'fernanda@demo.mx',
     ruta: '/ventas',
     texto:
-      'Ventas por mes, por agencia y por asesor, la ganancia y cuántos días tarda en venderse cada auto, comparado con el periodo anterior. Un gerente solo ve lo de sus agencias. Se descarga en Excel.',
-    haz: 'Cambia entre «3 meses» y «6 meses», y elige una agencia.',
+      'Ventas por mes, por agencia y por asesor, la ganancia y cuántos días tarda en venderse cada auto, comparado con el periodo anterior. Cada gerente pone cómo se pagan las comisiones y elige qué quiere ver. Solo ve lo de sus agencias.',
+    haz: 'Baja a «Comisiones» y toca «Cambiar comisiones». Luego toca «Personalizar».',
+  },
+  {
+    titulo: 'Lo que cuesta un auto parado',
+    persona: 'fernanda@demo.mx',
+    ruta: '/rotacion',
+    texto:
+      'Cada día que un auto no se vende cuesta intereses y gastos. La app lo calcula auto por auto, explica de dónde sale la cuenta y dice qué conviene hacer según los días que lleva. La tasa y los gastos son de ejemplo: cada grupo pone los suyos.',
+    haz: 'Toca «Más de 90 días» para ver esos autos y la recomendación.',
+  },
+  {
+    titulo: '¿De verdad sirve?',
+    persona: 'fernanda@demo.mx',
+    ruta: '/resultados',
+    texto:
+      'Al terminar la prueba no hay que adivinar: aquí se ve cuánta gente la usa, qué parte de las salidas tuvo registro, si los conteos cuadran y cuánto tiempo se ahorra buscando autos. Estas cifras son de ejemplo; las reales las mide tu propia gente.',
+    haz: 'Toca «Medir» para enseñar el cronómetro.',
+  },
+  {
+    titulo: 'A la medida de cada grupo',
+    persona: 'fernanda@demo.mx',
+    ruta: '/configuracion',
+    texto:
+      'Se puede empezar solo con ubicación, traslados, llaves, conteos y caseta, y prender lo demás cuando la gente ya le agarró el modo. Lo apagado desaparece para todos y no se borra nada.',
+    haz: 'Toca «Solo lo básico, para empezar», mira cómo se acorta el menú y luego «Prender todo».',
+  },
+  {
+    titulo: 'Tus datos son tuyos',
+    persona: 'admin@demo.mx',
+    ruta: '/datos',
+    texto:
+      'El día 1 de cada mes la app hace sola un Excel con ventas, comisiones, inventario y taller de cada agencia. Las fotos de autos ya entregados se borran al cumplir su plazo, con aviso antes, para que no se llene. Dirección ve quién entró y desde qué equipo, y entra con un código de su celular además de su contraseña.',
+    haz: 'Baja el Excel del último mes y luego toca «Fotos» y «Accesos».',
   },
   {
     titulo: 'Subir todo el inventario de una vez',
@@ -199,10 +296,10 @@ const PASOS: Paso[] = [
   {
     titulo: 'Un QR en cada auto',
     persona: 'fernanda@demo.mx',
-    carro: 'corolla cross',
+    carro: '{Corolla Cross}',
     subruta: '/etiqueta',
     texto:
-      'Cada auto lleva su etiqueta en el parabrisas. Si un visitante la escanea con su celular, ve la información de ese auto y nada más: ni placas, ni VIN, ni notas, ni otros autos. No instala nada ni crea una cuenta. Al personal, el mismo código le abre la ficha interna.',
+      'Cada auto lleva su etiqueta en el parabrisas. Si un visitante la escanea con su celular, ve la información de ese auto y puede pedir una cita: ni placas, ni VIN, ni notas, ni otros autos. No instala nada ni crea una cuenta. Al personal, el mismo código le abre la ficha interna.',
     haz: 'Escanea el código de la pantalla con tu celular. Si no tienes otro a la mano, toca «Ver la página que abre».',
   },
   {
@@ -210,15 +307,15 @@ const PASOS: Paso[] = [
     persona: 'fernanda@demo.mx',
     ruta: '/ubicaciones',
     texto:
-      'El grupo maneja sus propios lugares: agrega una agencia, un patio o un taller cuando abre, cambia sus datos y lo quita cuando cierra. Si todavía tiene autos o personal, la app dice qué falta mover antes de quitarlo. Su historial se conserva.',
-    haz: 'Toca «Agregar», ponle nombre, toca el mapa y guarda. Después ábrela con «Editar o quitar».',
+      'El grupo maneja sus propios lugares: agrega una agencia, un patio o un taller cuando abre, le cambia el nombre o los datos y lo quita cuando cierra. Si todavía tiene autos o personal, los pasa todos a otra agencia de una vez. Su historial se conserva.',
+    haz: 'Toca «Agregar», ponle nombre, toca el mapa y guarda. Después toca «Cambiar nombre o datos» para ponerle otro.',
   },
   {
     titulo: 'Cómo se pondría en marcha',
     persona: 'fernanda@demo.mx',
     ruta: '/personal',
     texto:
-      '1) Recibes la app lista, con tu nombre, tu logo, tus colores y tus datos aparte. 2) Das de alta tus agencias, talleres y personal. 3) Se cargan los autos y se imprimen las etiquetas. 4) Prueba de dos semanas en una agencia antes de abrirla a todas.',
+      '1) Recibes la app lista, con tu nombre, tu logo, tus colores y tus datos aparte. 2) Das de alta tus agencias, talleres y personal. 3) Se cargan los autos y se imprimen las etiquetas. 4) Una semana antes se mide cuánto tardan hoy en encontrar un auto. 5) Se prueba en una sola agencia, con lo básico y metas por escrito, antes de abrirla a todas.',
   },
 ];
 
@@ -251,7 +348,7 @@ function guardarPaso(i: number | null) {
 }
 
 export function Recorrido() {
-  const { yo, entrar } = useSesion();
+  const { yo, entrarDemo } = useSesion();
   const navegar = useNavigate();
   const [paso, setPaso] = useState<number | null>(leerPaso);
   const [chico, setChico] = useState(false);
@@ -278,14 +375,14 @@ export function Recorrido() {
         }
         // La persona del paso (o, si el paso no dice, la del paso anterior más cercano)
         const persona = p.persona ?? PASOS.slice(0, i).reverse().find((x) => x.persona)?.persona;
-        if (persona && (reiniciar || yo?.email !== persona)) await entrar(persona, PASSWORD_DEMO);
+        if (persona && (reiniciar || yo?.email !== persona)) await entrarDemo(persona);
         if (p.carro) {
-          const lista = await api<{ id: string; delivered_at: string | null }[]>(`/carros?estado=todos&q=${encodeURIComponent(p.carro)}`);
+          const lista = await api<{ id: string; delivered_at: string | null }[]>(`/carros?estado=todos&q=${encodeURIComponent(conNombres(p.carro))}`);
           // Primero los que siguen en la agencia (hay vendidos del mismo modelo)
           const c = lista.find((x) => !x.delivered_at) ?? lista[0];
-          navegar(c ? `/carros/${c.id}${p.subruta ?? ''}` : `/buscar?q=${encodeURIComponent(p.carro)}`);
+          navegar(c ? `/carros/${c.id}${p.subruta ?? ''}` : `/buscar?q=${encodeURIComponent(conNombres(p.carro))}`);
         } else if (p.ruta) {
-          navegar(p.ruta);
+          navegar(conNombres(p.ruta));
         }
         window.scrollTo({ top: 0 });
       } catch (e) {
@@ -294,7 +391,7 @@ export function Recorrido() {
         setPreparando(false);
       }
     },
-    [entrar, navegar, yo?.email],
+    [entrarDemo, navegar, yo?.email],
   );
 
   useEffect(() => {
@@ -375,7 +472,7 @@ export function Recorrido() {
                   className={`flex w-full gap-2 rounded-lg px-2 py-1.5 text-left text-sm ${i === paso ? 'bg-marca-50 font-bold text-marca-900' : 'text-slate-700 hover:bg-slate-50'}`}
                   onClick={() => ir(i)}
                 >
-                  <span className="w-5 shrink-0 text-right text-slate-400 tabular-nums">{i + 1}</span> {x.titulo}
+                  <span className="w-5 shrink-0 text-right text-slate-400 tabular-nums">{i + 1}</span> {conNombres(x.titulo)}
                 </button>
               </li>
             ))}
@@ -383,11 +480,11 @@ export function Recorrido() {
         )}
         {!lista && !chico && (
           <div className="max-h-[38dvh] overflow-y-auto px-4 pt-3 pb-2 md:max-h-none">
-            <h2 className="text-base leading-snug font-extrabold text-slate-900">{p.titulo}</h2>
-            <p className="mt-1 text-sm leading-relaxed text-slate-600">{conLugares(p.texto)}</p>
+            <h2 className="text-base leading-snug font-extrabold text-slate-900">{conNombres(p.titulo)}</h2>
+            <p className="mt-1 text-sm leading-relaxed text-slate-600">{conNombres(p.texto)}</p>
             {p.haz && (
               <p className="mt-2 rounded-xl bg-oro-100 px-3 py-2 text-sm text-slate-800">
-                <b>Muéstralo:</b> {conLugares(p.haz)}
+                <b>Muéstralo:</b> {conNombres(p.haz)}
               </p>
             )}
             {error && <p className="mt-2 text-sm text-red-700">{error}</p>}

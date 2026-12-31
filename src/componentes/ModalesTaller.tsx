@@ -16,7 +16,7 @@ export function ModalOrden({ abierto, cerrar, hecho, carro, orden }: { abierto: 
     setError(null);
     setF(
       orden
-        ? { taller: orden.agency_id ?? 'otro', nombre: orden.agency_id ? '' : orden.shop, work: orden.work, estimate: orden.estimate?.toString() ?? '', promised: orden.promised_on ?? '', marcar: false }
+        ? { taller: orden.agency_id ?? 'otro', nombre: orden.agency_id ? '' : orden.shop, work: orden.tasks.map((x) => x.n).join('\n'), estimate: orden.estimate?.toString() ?? '', promised: orden.promised_on ?? '', marcar: false }
         : { taller: '', nombre: '', work: '', estimate: '', promised: '', marcar: true },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -31,8 +31,8 @@ export function ModalOrden({ abierto, cerrar, hecho, carro, orden }: { abierto: 
     <Modal titulo={orden ? 'Cambiar la orden' : 'Nueva orden de taller'} abierto={abierto} cerrar={cerrar}>
       <form onSubmit={guardar} className="space-y-3">
         <p className="rounded-xl bg-slate-50 p-3 text-sm font-semibold text-slate-900">{orden?.car_label ?? carro?.titulo}</p>
-        <Campo etiqueta="¿Qué se le va a hacer? *">
-          <textarea className="entrada" rows={3} required value={f.work} onChange={(e) => setF({ ...f, work: e.target.value })} placeholder="Ej. Cambio de balatas y pulir faros" maxLength={600} />
+        <Campo etiqueta="¿Qué se le va a hacer? *" ayuda="Una cosa por renglón. El taller las va marcando.">
+          <textarea className="entrada" rows={3} required value={f.work} onChange={(e) => setF({ ...f, work: e.target.value })} placeholder={'Cambiar balatas\nPulir faros'} maxLength={600} />
         </Campo>
         <Campo etiqueta="¿En qué taller? *">
           <select className="entrada" required value={f.taller} onChange={(e) => setF({ ...f, taller: e.target.value })}>
@@ -93,6 +93,9 @@ export function ModalCerrarOrden({ orden, cerrar, hecho, cancelada }: { orden: O
   return (
     <Modal titulo={cancelada ? 'Cancelar la orden' : 'El taller ya terminó'} abierto={!!orden} cerrar={cerrar}>
       <form onSubmit={guardar} className="space-y-3">
+        {!cancelada && orden && orden.tasks.length > 1 && orden.tasks.some((x) => !x.at) && (
+          <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950 ring-1 ring-amber-200">El taller no ha marcado: {orden.tasks.filter((x) => !x.at).map((x) => x.n).join(', ')}.</p>
+        )}
         <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">
           <b className="block text-slate-900">{orden?.car_label}</b>
           {orden?.work}

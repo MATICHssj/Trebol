@@ -1,6 +1,7 @@
 import { Key, KeyRound, Search, User } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { HORAS_LLAVES } from '../../shared/control';
 import type { Carro } from '../../shared/tipos';
 import { normalizar } from '../../shared/texto';
 import { api } from '../api';
@@ -8,7 +9,7 @@ import { useEnviar } from '../apoyo';
 import { Cargando, EnlacePersona, Encabezado, FotoCarro, MensajeError, Vacio } from '../componentes/ui';
 import { useAgencias } from '../datos';
 import { useSesion } from '../sesion';
-import { hace, tituloCarro, useDatos } from '../util';
+import { hace, horasDesde, tituloCarro, useDatos } from '../util';
 
 /** Dónde están las llaves de cada auto, y en qué cajón está estacionado. */
 export function Llaves() {
@@ -103,7 +104,7 @@ export function Llaves() {
                         </span>
                         <span className="block truncate text-xs text-slate-500">
                           {c.transito ? `En camino a ${c.transito.to_agency_name}` : c.prueba ? 'En prueba de manejo' : c.agency_name}
-                          {c.key_holder_id && c.key_at ? ` · desde ${hace(c.key_at)}` : !c.transito && c.key_place ? ` · ${c.key_place}` : ''}
+                          {c.key_holder_id && c.key_at && !c.transito && !c.prueba && horasDesde(c.key_at) > HORAS_LLAVES ? <b className="text-red-700"> · {hace(c.key_at)}: pídelas</b> : c.key_holder_id && c.key_at ? ` · desde ${hace(c.key_at)}` : !c.transito && c.key_place ? ` · ${c.key_place}` : ''}
                         </span>
                       </span>
                       <span className={`shrink-0 rounded-lg px-2 py-1 text-xs font-bold ${c.spot ? 'bg-marca-50 text-marca-800' : 'text-slate-300'}`}>{c.spot ?? 'Sin lugar'}</span>

@@ -6,17 +6,256 @@
   "color": "#1a355b",
   "acento": "#ea7666",
   "emblema": "estrella",
-  "aviso": "Propuesta de demostración con datos de ejemplo. No es un sitio oficial de Grupo Dalton.",
-  "mapa": { "base": "gdl", "centro": [20.665, -103.39], "zona": "zona metropolitana de Guadalajara" },
+  "aviso": "Propuesta de demostración con datos de ejemplo. No es un sitio oficial de Grupo Dalton ni de las marcas que vende.",
+  "mapa": {
+    "base": "gdl",
+    "centro": [
+      20.665,
+      -103.39
+    ],
+    "zona": "zona metropolitana de Guadalajara"
+  },
   "lugares": {
-    "toyota1": { "name": "Toyota López Mateos", "lat": 20.6418, "lng": -103.412, "address": "Zona Av. López Mateos Sur, Zapopan" },
-    "toyota2": { "name": "Toyota Patria", "lat": 20.7105, "lng": -103.4085, "address": "Zona Av. Patria, Zapopan" },
-    "honda": { "name": "Honda Colomos", "lat": 20.702, "lng": -103.3905, "address": "Zona Av. Américas, Colomos Providencia, Guadalajara" },
-    "kia": { "name": "Kia Plaza del Sol", "lat": 20.652, "lng": -103.4015, "address": "Zona Av. López Mateos Sur (Plaza del Sol), Zapopan" },
-    "semi1": { "name": "Seminuevos Servidor Público", "lat": 20.674, "lng": -103.444, "address": "Zona Av. Servidor Público, Zapopan" },
-    "semi2": { "name": "Seminuevos Centro Magno", "lat": 20.6748, "lng": -103.3872, "address": "Zona Av. Vallarta (Centro Magno), Guadalajara" },
-    "patio": { "lat": 20.615, "lng": -103.335, "address": "Zona Tlaquepaque (lugar de ejemplo)" },
-    "hojalateria": { "lat": 20.718, "lng": -103.37, "address": "Zona norte de Guadalajara (lugar de ejemplo)" },
-    "suspension": { "lat": 20.636, "lng": -103.35, "address": "Zona Tlaquepaque (lugar de ejemplo)" }
-  }
+    "toyota1": {
+      "name": "Toyota López Mateos",
+      "lat": 20.6425,
+      "lng": -103.4085,
+      "address": "Av. López Mateos Sur, Zapopan",
+      "notes": "Nuevos y tomas a cuenta. Punto aproximado en el mapa."
+    },
+    "toyota2": {
+      "name": "Toyota Patria",
+      "lat": 20.7105,
+      "lng": -103.4085,
+      "address": "Zona Av. Patria, Zapopan",
+      "notes": "Nuevos y tomas a cuenta. Punto aproximado en el mapa."
+    },
+    "honda": {
+      "name": "Honda Colomos",
+      "lat": 20.7065,
+      "lng": -103.3785,
+      "address": "Av. de las Américas 1819, Colomos Providencia, Guadalajara",
+      "notes": "Nuevos y tomas a cuenta. Punto aproximado en el mapa."
+    },
+    "kia": {
+      "name": "Kia López Mateos",
+      "lat": 20.6275,
+      "lng": -103.4195,
+      "address": "Av. López Mateos Sur 4251, Loma Bonita, Zapopan",
+      "notes": "Nuevos y tomas a cuenta. Punto aproximado en el mapa."
+    },
+    "semi1": {
+      "name": "Seminuevos Servidor Público",
+      "lat": 20.674,
+      "lng": -103.444,
+      "address": "Zona Av. Servidor Público, Zapopan"
+    },
+    "semi2": {
+      "name": "Seminuevos Centro Magno",
+      "lat": 20.6748,
+      "lng": -103.3872,
+      "address": "Zona Av. Vallarta (Centro Magno), Guadalajara"
+    },
+    "patio": {
+      "lat": 20.615,
+      "lng": -103.335,
+      "address": "Zona Tlaquepaque (lugar de ejemplo)"
+    },
+    "hojalateria": {
+      "lat": 20.718,
+      "lng": -103.37,
+      "address": "Zona norte de Guadalajara (lugar de ejemplo)"
+    },
+    "suspension": {
+      "lat": 20.636,
+      "lng": -103.35,
+      "address": "Zona Tlaquepaque (lugar de ejemplo)"
+    }
+  },
+  "agencias": [
+    {
+      "clave": "byd",
+      "name": "BYD López Mateos",
+      "brand": "BYD",
+      "address": "Av. López Mateos Sur 3750, Loma Bonita, Zapopan",
+      "notes": "Nuevos y tomas a cuenta. Punto aproximado en el mapa.",
+      "lat": 20.6365,
+      "lng": -103.4135,
+      "asesor": "Renata Ugalde",
+      "autos": [
+        {
+          "model": "Dolphin Mini",
+          "version": "Plus",
+          "color": "Verde",
+          "price": 399900,
+          "transmission": "Automática"
+        },
+        {
+          "model": "King",
+          "version": "GS híbrido enchufable",
+          "color": "Gris",
+          "price": 499900,
+          "transmission": "Automática"
+        },
+        {
+          "model": "Song Plus",
+          "version": "Híbrido enchufable",
+          "color": "Blanco",
+          "price": 699900,
+          "transmission": "Automática"
+        },
+        {
+          "model": "Shark",
+          "version": "GS híbrido enchufable",
+          "color": "Azul",
+          "price": 969900,
+          "transmission": "Automática"
+        }
+      ]
+    },
+    {
+      "clave": "hyundai",
+      "name": "Hyundai Country",
+      "brand": "Hyundai",
+      "address": "Av. de las Américas 1819, Colomos Providencia, Guadalajara",
+      "notes": "Nuevos y tomas a cuenta. Punto aproximado en el mapa.",
+      "lat": 20.7035,
+      "lng": -103.3765,
+      "asesor": "Emilio Cervantes",
+      "autos": [
+        {
+          "model": "Creta",
+          "version": "Limited",
+          "color": "Rojo",
+          "price": 519900,
+          "transmission": "Automática"
+        },
+        {
+          "model": "Tucson",
+          "version": "Limited",
+          "color": "Negro",
+          "price": 699900,
+          "transmission": "Automática"
+        },
+        {
+          "model": "Grand i10",
+          "version": "GLS",
+          "color": "Blanco",
+          "price": 299900,
+          "transmission": "Automática"
+        }
+      ]
+    },
+    {
+      "clave": "chirey",
+      "name": "Chirey López Mateos",
+      "brand": "Chirey",
+      "address": "Av. López Mateos Sur 4320, Loma Bonita, Zapopan",
+      "notes": "Nuevos y tomas a cuenta. Punto aproximado en el mapa.",
+      "lat": 20.6215,
+      "lng": -103.4245,
+      "asesor": "Norma Escobedo",
+      "autos": [
+        {
+          "model": "Tiggo 4 Pro",
+          "version": "Premium",
+          "color": "Plata",
+          "price": 419900,
+          "transmission": "Automática"
+        },
+        {
+          "model": "Tiggo 7 Pro",
+          "version": "Premium",
+          "color": "Gris",
+          "price": 519900,
+          "transmission": "Automática"
+        },
+        {
+          "model": "Tiggo 8 Pro",
+          "version": "Max",
+          "color": "Negro",
+          "price": 699900,
+          "transmission": "Automática"
+        }
+      ]
+    },
+    {
+      "clave": "omoda",
+      "name": "Omoda Jaecoo Country",
+      "brand": "Omoda Jaecoo",
+      "address": "Av. de las Américas 915, Italia Providencia, Guadalajara",
+      "notes": "Nuevos y tomas a cuenta. Punto aproximado en el mapa.",
+      "lat": 20.6905,
+      "lng": -103.3745,
+      "asesor": "Gerardo Pineda",
+      "autos": [
+        {
+          "model": "Omoda C5",
+          "version": "Premium",
+          "color": "Blanco",
+          "price": 459900,
+          "transmission": "Automática"
+        },
+        {
+          "model": "Jaecoo 7",
+          "version": "Prestige",
+          "color": "Verde",
+          "price": 629900,
+          "transmission": "Automática"
+        }
+      ]
+    },
+    {
+      "clave": "gac",
+      "name": "GAC Galerías",
+      "brand": "GAC",
+      "address": "Av. Vallarta 5574, Jardines Vallarta, Zapopan",
+      "notes": "Nuevos y tomas a cuenta. Punto aproximado en el mapa.",
+      "lat": 20.6805,
+      "lng": -103.4265,
+      "asesor": "Lorena Macías",
+      "autos": [
+        {
+          "model": "GS3 Emzoom",
+          "version": "GL",
+          "color": "Rojo",
+          "price": 429900,
+          "transmission": "Automática"
+        },
+        {
+          "model": "GS8",
+          "version": "GT",
+          "color": "Negro",
+          "price": 799900,
+          "transmission": "Automática"
+        }
+      ]
+    },
+    {
+      "clave": "kiacountry",
+      "name": "Kia Country",
+      "brand": "Kia",
+      "address": "Av. de las Américas 899, Italia Providencia, Guadalajara",
+      "notes": "Nuevos y tomas a cuenta. Punto aproximado en el mapa.",
+      "lat": 20.688,
+      "lng": -103.3725,
+      "asesor": "Iván Orozco",
+      "autos": [
+        {
+          "model": "K3",
+          "version": "GT-Line",
+          "color": "Gris",
+          "price": 429900,
+          "transmission": "Automática"
+        },
+        {
+          "model": "Telluride",
+          "version": "SX",
+          "color": "Blanco",
+          "price": 1199900,
+          "transmission": "Automática"
+        }
+      ]
+    }
+  ]
 }

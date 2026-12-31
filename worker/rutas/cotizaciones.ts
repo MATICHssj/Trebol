@@ -1,13 +1,14 @@
 // Cotizaciones con crédito: el servidor hace la cuenta con las condiciones que puso Dirección.
 import { Hono } from 'hono';
 import { calcularCredito, CREDITO_INICIAL, type AjustesCredito } from '../../shared/operacion';
-import { alcanceTotal } from '../../shared/roles';
+import { administraPersonal, alcanceTotal, esLinea } from '../../shared/roles';
 import type { Cotizacion } from '../../shared/tipos';
 import { misAgencias, veClientes } from '../alcance';
 import { requiereSesion } from '../auth';
 import type { App } from '../tipos';
 import { ahora, entero, error, fmtPrecio, hoyMexico, nuevoId, texto } from '../util';
-import { buscarCarro, evento, precioVigente } from './carros';
+import { buscarCarro, evento, precioVigente, etiqueta } from './carros';
+import { seguirCliente } from './prospectos';
 
 export const cotizaciones = new Hono<App>();
 cotizaciones.use('*', requiereSesion);
@@ -60,10 +61,11 @@ cotizaciones.put('/ajustes', async (c) => {
 
 cotizaciones.get('/', async (c) => {
   const mias = await misAgencias(c.env.DB, c.var.user);
+  const linea = esLinea(c.var.user.area) ? c.var.user.area : null;
   const { results } = await c.env.DB.prepare(
-    `${SELECT} WHERE q.created_by = ? OR c.home_agency_id IN (SELECT value FROM json_each(?)) ORDER BY q.created_at DESC LIMIT 200`,
+    `${SELECT} WHERE q.created_by = ? OR (c.home_agency_id IN (SELECT value FROM json_each(?)) AND (? IS NULL OR c.condition = ?)) ORDER BY q.created_at DESC LIMIT 200`,
   )
-    .bind(c.var.user.id, JSON.stringify(c.req.query('de') === 'mias' ? [] : mias))
+    .bind(c.var.user.id, JSON.stringify(c.req.query('de') === 'mias' || !administraPersonal(c.var.user) ? [] : mias), linea, linea)
     .all<Cotizacion>();
   return c.json(results);
 });
@@ -72,7 +74,8 @@ cotizaciones.get('/:id', async (c) => {
   const q = await c.env.DB.prepare(`${SELECT} WHERE q.id = ?`).bind(c.req.param('id')).first<Cotizacion>();
   if (!q) error(404, 'No se encontró esa cotización');
   const u = c.var.user;
-  if (q.created_by !== u.id && !(await misAgencias(c.env.DB, u)).includes(q.agency_id ?? '')) error(403, 'Esa cotización es de otra agencia.');
+  const jefe = administraPersonal(u) && (await misAgencias(c.env.DB, u)).includes(q.agency_id ?? '') && (!esLinea(u.area) || u.area === q.car_condition);
+  if (q.created_by !== u.id && !jefe) error(403, 'Esa cotización la hizo otra persona. La ven ella y su gerente.');
   return c.json(q);
 });
 
@@ -117,6 +120,10 @@ cotizaciones.post('/', async (c) => {
       )
       .bind(id, carro.id, cliente, texto(b.client_phone, 30), precio, r.enganche, plazo, a.tasa, a.comision, r.mensualidad, hasta, u.id, ahora()),
     evento(db, carro.id, u.id, 'cotizacion', plazo ? `Hizo una cotización a ${plazo} meses.` : 'Hizo una cotización de contado.'),
+    ...(await seguirCliente(db, {
+      nombre: cliente, tel: texto(b.client_phone, 30), asesor: u.id, carro: carro.id, etapa: 'negociando', quien: u.id, sigue: hoyMexico(),
+      mensaje: `Se le cotizó el ${etiqueta(carro)}: ${plazo ? `${plazo} meses de ${fmtPrecio(r.mensualidad)}` : `de contado, ${fmtPrecio(precio)}`}.`,
+    })),
   ]);
   return c.json({ id }, 201);
 });

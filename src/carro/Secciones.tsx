@@ -1,16 +1,19 @@
 // Lo que se lleva de cada auto además de su ficha: lugar y llaves, prueba de manejo, cotizar y agendar, entrega,
 // papeles, taller, costos y ganancia.
-import { CalendarPlus, Calculator, Check, ChevronRight, CircleAlert, CircleCheck, Clock, FileText, Gauge, Key, LoaderCircle, PackageCheck, ParkingSquare, Pencil, Plus, Trash2, Undo2, Wallet, Wrench } from 'lucide-react';
+import { CalendarPlus, Calculator, Check, ChevronRight, CircleAlert, CircleCheck, Clock, FileText, Gauge, Key, LoaderCircle, PackageCheck, ParkingSquare, Pencil, Plus, Sparkles, Trash2, Undo2, Wallet, Wrench } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { diasEntre, DIAS_AVISO_PAPEL, ENTREGA, ESTADOS_PAPEL, GASTOS, MINUTOS_PRUEBA, nombreGasto, papelesDe, type EstadoPapel, type TipoPapel } from '../../shared/operacion';
+import { nombreEtapa } from '../../shared/control';
 import { administraPersonal } from '../../shared/roles';
 import type { CarroDetalle, Expediente, OrdenTaller, Papel } from '../../shared/tipos';
+import { preparaAutos } from '../../shared/mesa';
 import { api } from '../api';
 import { Contacto, diaCercano, diaCorto, diaMx, horaMx, Opciones, PieFormulario, useEnviar } from '../apoyo';
 import { ModalCerrarOrden, ModalOrden } from '../componentes/ModalesTaller';
 import { ModalCita } from '../componentes/ModalCita';
 import { Campo, EnlacePersona, MensajeError, Modal, useConfirmar } from '../componentes/ui';
+import { ModalEtapa } from '../paginas/Preparacion';
 import { useDirectorio } from '../datos';
 import { useSesion } from '../sesion';
 import { fecha, hace, horasDesde, precio, tituloCarro } from '../util';
@@ -41,18 +44,18 @@ const Mas = ({ onClick, children }: { onClick: () => void; children: ReactNode }
   </button>
 );
 
-const puedeUbicar = (p: string[]) => ['carros.mover', 'carros.vender', 'carros.editar'].some((x) => p.includes(x));
+export const puedeUbicar = (p: string[]) => ['carros.mover', 'carros.vender', 'carros.editar'].some((x) => p.includes(x));
 
 // ---------------------------------------------------------------------------
 // Lugar en el patio y llaves
 
-export function LugarYLlaves({ carro: c, alCambiar }: Omit<PropsSeccion, 'exp'>) {
+export function LugarYLlaves({ carro: c, alCambiar, abierto }: Omit<PropsSeccion, 'exp'> & { abierto?: boolean }) {
   const { yo } = useSesion();
   const personas = useDirectorio();
   const { enviando, error, setError, enviar } = useEnviar();
-  const [modal, setModal] = useState<'lugar' | 'llaves' | null>(null);
+  const [modal, setModal] = useState<'lugar' | 'llaves' | null>(abierto && yo && puedeUbicar(yo.permissions) && !c.transito ? 'llaves' : null);
   const [lugar, setLugar] = useState('');
-  const [llaves, setLlaves] = useState({ quien: 'yo', persona: '', sitio: '' });
+  const [llaves, setLlaves] = useState({ quien: yo && c.key_holder_id === yo.id ? 'sitio' : 'yo', persona: '', sitio: c.key_place && !c.key_holder_id ? c.key_place : 'Tablero de llaves' });
   if (!yo || c.delivered_at) return null;
   const puede = puedeUbicar(yo.permissions) && !c.transito;
   const mias = c.key_holder_id === yo.id;
@@ -231,27 +234,56 @@ export function PruebaEnCurso({ carro: c, exp, alCambiar }: PropsSeccion) {
 // ---------------------------------------------------------------------------
 // Cotizar, agendar y probar
 
-export function AccionesVenta({ carro: c, exp, alCambiar }: PropsSeccion) {
-  const { yo, puede } = useSesion();
-  const [modal, setModal] = useState<'cita' | 'ahora' | null>(null);
-  if (!yo || c.status === 'vendido' || !(puede('carros.vender') || administraPersonal(yo))) return null;
+// ---------------------------------------------------------------------------
+// Preparación para la venta
+
+export function PreparacionAuto({ carro: c, exp, alCambiar }: PropsSeccion) {
+  const { yo } = useSesion();
+  const [abierto, setAbierto] = useState(false);
+  if (!yo || !exp || c.delivered_at || (!exp.etapa && (c.condition !== 'seminuevo' || c.status === 'vendido'))) return null;
+  const puede = preparaAutos(yo);
+  if (!exp.etapa && !puede) return null;
+  return (
+    <section className="tarjeta flex items-center gap-3 p-3">
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-violet-100 text-violet-700">
+        <Sparkles className="size-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs font-medium text-slate-500">Preparación</span>
+        <b className="block truncate text-[15px] text-slate-900">{exp.etapa ? `En ${nombreEtapa(exp.etapa.stage).toLowerCase()}` : exp.listo_desde ? 'Listo para venderse' : 'No está en preparación'}</b>
+        {(exp.etapa || exp.listo_desde) && <span className="block text-xs text-slate-500">desde {hace(exp.etapa?.entered_at ?? exp.listo_desde!)}</span>}
+      </span>
+      {puede && (
+        <button className="btn-secundario shrink-0 px-3 py-2 text-sm" onClick={() => setAbierto(true)}>
+          {exp.etapa ? 'Cambiar etapa' : 'Preparar'}
+        </button>
+      )}
+      {abierto && <ModalEtapa id={c.id} auto={tituloCarro(c)} actual={exp.etapa?.stage ?? null} cerrar={() => setAbierto(false)} hecho={() => (setAbierto(false), alCambiar())} />}
+    </section>
+  );
+}
+
+export function AccionesVenta({ carro: c, exp, alCambiar, abierto }: PropsSeccion & { abierto?: boolean }) {
+  const { yo, puede, usa } = useSesion();
+  const [modal, setModal] = useState<'cita' | 'ahora' | null>(abierto ? 'cita' : null);
+  if (!yo || (!usa('citas') && !usa('cotizaciones')) || c.status === 'vendido' || !(puede('carros.vender') || administraPersonal(yo))) return null;
   const enPatio = !c.transito && !c.prueba && (c.agency_kind === 'agencia' || c.agency_kind === 'bodega') && c.status !== 'taller';
-  const proximas = (exp?.citas ?? []).filter((x) => x.status === 'agendada');
+  const proximas = (usa('citas') ? (exp?.citas ?? []) : []).filter((x) => x.status === 'agendada');
   const boton = 'flex flex-col items-center gap-1.5 rounded-2xl bg-white p-3 text-center text-[13px] leading-tight font-semibold text-slate-800 ring-1 ring-slate-200 transition hover:shadow-md disabled:opacity-40';
   return (
     <section aria-label="Vender este auto">
-      <div className="grid grid-cols-3 gap-2">
-        <Link to={`/carros/${c.id}/cotizar`} className={boton}>
+      <div className="grid grid-flow-col auto-cols-fr gap-2">
+        {usa('cotizaciones') && <Link to={`/carros/${c.id}/cotizar`} className={boton}>
           <Calculator className="size-5 text-marca-700" /> Cotizar
-        </Link>
-        <button className={boton} onClick={() => setModal('cita')}>
+        </Link>}
+        {usa('citas') && <button className={boton} onClick={() => setModal('cita')}>
           <CalendarPlus className="size-5 text-marca-700" /> Agendar cita
-        </button>
-        <button className={boton} disabled={!enPatio} onClick={() => setModal('ahora')} title={enPatio ? undefined : 'El auto no está en una agencia en este momento'}>
+        </button>}
+        {usa('citas') && <button className={boton} disabled={!enPatio} onClick={() => setModal('ahora')} title={enPatio ? undefined : 'El auto no está en una agencia en este momento'}>
           <Gauge className="size-5 text-marca-700" /> Prueba de manejo
-        </button>
+        </button>}
       </div>
-      {(proximas.length > 0 || !!exp?.cotizaciones.length) && (
+      {(proximas.length > 0 || (usa('cotizaciones') && !!exp?.cotizaciones.length)) && (
         <ul className="tarjeta mt-2 divide-y divide-slate-100 overflow-hidden text-sm">
           {proximas.map((x) => (
             <li key={x.id}>
@@ -266,7 +298,7 @@ export function AccionesVenta({ carro: c, exp, alCambiar }: PropsSeccion) {
               </Link>
             </li>
           ))}
-          {exp?.cotizaciones.slice(0, 4).map((q) => (
+          {usa('cotizaciones') && exp?.cotizaciones.slice(0, 4).map((q) => (
             <li key={q.id}>
               <Link to={`/cotizaciones/${q.id}`} className="flex items-center gap-2 px-3.5 py-2.5 hover:bg-slate-50">
                 <Calculator className="size-4 shrink-0 text-slate-400" />

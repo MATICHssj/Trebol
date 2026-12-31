@@ -1,10 +1,18 @@
+import { TANQUE } from '../../shared/clientes';
+import { avisarBuscados } from './prospectos';
 import { Hono } from 'hono';
-import { motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, motivoNoLinea, motivoNoMarca } from '../../shared/reglas';
+import { motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, motivoNoLinea, motivoNoMarca, motivoNoPrecio, agregaAutos, motivoNoAlta, motivoNoFotos } from '../../shared/reglas';
+import { administraPersonal, alcanceTotal } from '../../shared/roles';
+import { clavePlacas, limpiarVin, vinDeTexto, type RespuestaCodigo } from '../../shared/vin';
 import { normalizar } from '../../shared/texto';
 import { CONDICIONES, ESTADOS_CARRO, type Carro, type Condicion, type EstadoCarro } from '../../shared/tipos';
-import { exigir, requiereSesion } from '../auth';
+import { modulosApagados } from '../ajustes';
+import { eventoSinVenta, filtroEntregados, sinVenta, veVenta } from '../alcance';
+import { exigir, requiereSesion, sesionDeFotos } from '../auth';
 import { avisar, personalDe } from '../avisos';
-import type { App } from '../tipos';
+import { borrarArchivos, claveMini, claveR2 } from '../fotos';
+import type { App, Env, UsuarioSesion } from '../tipos';
+import { datosDeVin } from '../vin';
 import { ahora, hoyMexico, entero, error, fechaOpcional, fmtNumero, fmtPrecio, haceTexto, momentoRegistrado, notaSinSenal, nuevoId, texto } from '../util';
 
 export const carros = new Hono<App>();
@@ -14,7 +22,7 @@ export const movimientos = new Hono<App>();
 export const altasBajas = new Hono<App>();
 
 export const MAX_FOTO = 1_800_000; // bytes; D1 permite valores de hasta ~2 MB
-export const claveR2 = (id: string) => `fotos/${id}`;
+export { claveR2 };
 const MAX_FOTOS_POR_CARRO = 12;
 export const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -27,7 +35,7 @@ export const SELECT_CARRO = `
          c.home_agency_id, ha.name AS home_agency_name,
          c.published, c.sale_price, c.promo_text, c.promo_until, c.public_description,
          a.kind AS agency_kind, a.lat AS agency_lat, a.lng AS agency_lng,
-         c.cover_photo_id, c.created_at, c.updated_at, c.created_by,
+         c.cover_photo_id, (SELECT pp.id FROM plate_photos pp WHERE pp.car_id = c.id) AS plates_photo_id, c.created_at, c.updated_at, c.created_by,
          c.seen_at, vu.name AS seen_by_name, va.name AS seen_agency_name,
          c.reserved_by, ru.name AS reserved_by_name, c.reserved_for, c.reserved_until, c.sold_by, so.name AS sold_by_name, c.sold_at,
          c.sold_price, c.delivered_at, c.spot, c.key_holder_id, kh.name AS key_holder_name, c.key_place, c.key_at,
@@ -165,11 +173,15 @@ export async function agenciaResponsable(db: D1Database, id: string, carro?: { c
   return a.name;
 }
 
-export function evento(db: D1Database, carId: string, userId: string, type: string, message: string) {
+export function evento(db: D1Database, carId: string, userId: string | null, type: string, message: string) {
   return db
     .prepare('INSERT INTO car_events (id, car_id, user_id, type, message, created_at) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(nuevoId(), carId, userId, type, message, ahora());
 }
+
+/** Entra a la primera etapa de preparación. */
+export const empezarPreparacion = (db: D1Database, carId: string, userId: string, t: string, etapa = 'recepcion') =>
+  db.prepare('INSERT INTO prep_steps (id, car_id, stage, entered_at, entered_by) VALUES (?, ?, ?, ?, ?)').bind(nuevoId(), carId, etapa, t, userId);
 
 /** Ejecuta un lote atómico y convierte los choques con las reglas de la base en mensajes claros. */
 export async function lote(db: D1Database, sentencias: D1PreparedStatement[], explicar: (tipo: 'carro' | 'chofer' | 'cerrado' | 'reporte') => Promise<never>) {
@@ -230,6 +242,64 @@ function condicionValida(v: unknown): Condicion {
   return s as Condicion;
 }
 
+/** Placas en mayúsculas; un guion o «N/A» no son placas. */
+function placas(v: unknown): string | null {
+  const p = texto(v, 20)?.toUpperCase() ?? null;
+  return clavePlacas(p).length >= 4 ? p : null;
+}
+
+/** Condición SQL: el auto (alias c) no tiene placas escritas ni su foto. */
+export const SIN_PLACAS = "c.condition = 'seminuevo' AND c.plates IS NULL AND NOT EXISTS (SELECT 1 FROM plate_photos pp WHERE pp.car_id = c.id)";
+
+type Repetido = { id: string; vin: string | null; plates: string | null; brand: string; model: string; year: number | null; color: string | null; agency_name: string | null };
+/** El auto que ya está en el inventario con ese VIN o esas placas, como sea que se hayan escrito. */
+export async function buscarRepetido(db: D1Database, vin: string | null, plates: string | null, menos = ''): Promise<Repetido | null> {
+  const v = limpiarVin(vin);
+  const p = clavePlacas(plates);
+  if (!v && !p) return null;
+  return db
+    .prepare(
+      `SELECT c.id, c.vin, c.plates, c.brand, c.model, c.year, c.color, a.name AS agency_name FROM cars c LEFT JOIN agencies a ON a.id = c.agency_id
+        WHERE c.deleted_at IS NULL AND c.delivered_at IS NULL AND c.id != ?3 AND ((?1 != '' AND ${limpio('c.vin')} = ?1) OR (?2 != '' AND ${limpio('c.plates')} = ?2))
+        ORDER BY (${limpio('c.vin')} = ?1) DESC LIMIT 1`,
+    )
+    .bind(v, p, menos)
+    .first<Repetido>();
+}
+/** Un VIN o unas placas sin espacios, guiones ni puntos, para comparar en SQL. */
+export const limpio = (campo: string) => `REPLACE(REPLACE(REPLACE(UPPER(COALESCE(${campo}, '')), '-', ''), ' ', ''), '.', '')`;
+const motivoRepetido = (r: Repetido, vin: string | null) =>
+  `Ya hay un auto con ${vin && limpiarVin(r.vin) === limpiarVin(vin) ? 'ese número de serie' : 'esas placas'}: ${etiqueta(r)}${r.agency_name ? `, en ${r.agency_name}` : ''}. Es el mismo auto: abre su ficha en vez de darlo de alta otra vez.`;
+
+/** Foto que llega dentro de un formulario, en base64. */
+function fotoDeTexto(v: unknown): ArrayBuffer | null {
+  if (typeof v !== 'string' || !v) return null;
+  if (v.length > MAX_FOTO * 1.4) error(413, 'La foto es demasiado grande');
+  let b: Uint8Array;
+  try {
+    b = Uint8Array.from(atob(v), (x) => x.charCodeAt(0));
+  } catch {
+    error(400, 'La foto de las placas no se pudo leer');
+  }
+  if (b[0] !== 0xff || b[1] !== 0xd8) error(415, 'La foto de las placas debe ser JPG');
+  return b.buffer as ArrayBuffer;
+}
+
+/** Guarda la foto de las placas (una por auto: la nueva reemplaza a la anterior). */
+async function guardarFotoPlacas(env: Env, carId: string, datos: ArrayBuffer, mime: string, quien: string) {
+  const id = nuevoId(24);
+  if (env.FOTOS) await env.FOTOS.put(claveR2(id), datos, { httpMetadata: { contentType: mime } });
+  return {
+    id,
+    sentencias: [
+      env.DB.prepare('DELETE FROM plate_photos WHERE car_id = ?').bind(carId),
+      env.DB
+        .prepare('INSERT INTO plate_photos (id, car_id, mime, data, size, created_by, created_at, r2) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(id, carId, mime, env.FOTOS ? new ArrayBuffer(0) : datos, datos.byteLength, quien, ahora(), env.FOTOS ? 1 : 0),
+    ],
+  };
+}
+
 /** Lee y valida los campos editables de un carro. */
 export function camposCarro(b: Record<string, unknown>) {
   const brand = texto(b.brand, 60);
@@ -239,8 +309,8 @@ export function camposCarro(b: Record<string, unknown>) {
   const year = entero(b.year, 'El año', 1950, new Date().getFullYear() + 2);
   return {
     stock_number: texto(b.stock_number, 40),
-    vin: texto(b.vin, 40)?.toUpperCase() ?? null,
-    plates: texto(b.plates, 20)?.toUpperCase() ?? null,
+    vin: limpiarVin(texto(b.vin, 40)) || null,
+    plates: placas(b.plates),
     brand,
     model,
     version: texto(b.version, 80),
@@ -275,18 +345,26 @@ const ETIQUETAS: Record<string, string> = {
 
 fotosPublicas.get('/:id', async (c) => {
   const id = c.req.param('id');
-  const f = await c.env.DB.prepare('SELECT mime, data, r2 FROM photos WHERE id = ?1 UNION ALL SELECT mime, data, r2 FROM appraisal_photos WHERE id = ?1')
+  // ?chica=1: la versión de las listas, si la hay
+  const chica = c.req.query('chica') === '1';
+  const f = await c.env.DB.prepare(
+    `SELECT mime, data, r2, 0 AS privada, mini, mini_size, only_mini FROM photos WHERE id = ?1
+     UNION ALL SELECT mime, data, r2, 1, NULL, 0, 0 FROM appraisal_photos WHERE id = ?1
+     UNION ALL SELECT mime, data, r2, 1, NULL, 0, 0 FROM damage_photos WHERE id = ?1
+     UNION ALL SELECT mime, data, r2, 1, NULL, 0, 0 FROM plate_photos WHERE id = ?1`,
+  )
     .bind(id)
-    .first<{ mime: string; data: ArrayBuffer | number[]; r2: number }>();
-  if (!f) return c.text('No encontrada', 404);
-  const cabeceras = { 'Content-Type': f.mime, 'Cache-Control': 'public, max-age=31536000, immutable' };
+    .first<{ mime: string; data: ArrayBuffer | number[]; r2: number; privada: number; mini: ArrayBuffer | number[] | null; mini_size: number; only_mini: number }>();
+  // Placas, golpes y avalúos: solo el personal con su sesión abierta. Se contesta igual que si no existiera.
+  if (!f || (f.privada && !(await sesionDeFotos(c)))) return c.text('No encontrada', 404);
+  const cabeceras = { 'Content-Type': f.mime, 'Cache-Control': f.privada ? 'private, max-age=3600' : f.mini_size || f.only_mini ? 'public, max-age=31536000, immutable' : 'public, max-age=86400' };
+  const conMini = f.only_mini || (chica && f.mini_size > 0);
   if (f.r2) {
-    const archivo = await c.env.FOTOS?.get(claveR2(id));
+    const archivo = await c.env.FOTOS?.get(conMini ? claveMini(id) : claveR2(id));
     if (!archivo) return c.text('No encontrada', 404);
     return new Response(archivo.body, { headers: cabeceras });
   }
-  const bytes = f.data instanceof ArrayBuffer ? new Uint8Array(f.data) : new Uint8Array(f.data);
-  return new Response(bytes, { headers: cabeceras });
+  return new Response(new Uint8Array(conMini && f.mini ? f.mini : f.data), { headers: cabeceras });
 });
 
 // ---------------------------------------------------------------------------
@@ -296,6 +374,31 @@ carros.use('*', requiereSesion);
 reportes.use('*', requiereSesion);
 movimientos.use('*', requiereSesion);
 altasBajas.use('*', requiereSesion);
+
+/** ¿Este auto ya está? Con lo que leyó la cámara o se escribió: VIN, placas o número de inventario. */
+carros.get('/por-codigo', async (c) => {
+  const db = c.env.DB;
+  const leido = texto(c.req.query('q'), 200);
+  if (!leido) error(400, 'Escanea o escribe el número de serie o las placas');
+  const vin = vinDeTexto(leido);
+  const clave = vin ?? clavePlacas(leido);
+  // Las placas de México tienen de 5 a 7 letras y números mezclados
+  const tipo = vin ? 'vin' : /^(?=.*\d)(?=.*[A-Z])[A-Z0-9]{5,7}$/.test(clave) ? 'placas' : 'otro';
+  const r =
+    (await buscarRepetido(db, vin, vin ? null : clave)) ??
+    (vin
+      ? null
+      : await db
+          .prepare(
+            `SELECT c.id, c.vin, c.plates, c.brand, c.model, c.year, c.color, a.name AS agency_name FROM cars c LEFT JOIN agencies a ON a.id = c.agency_id
+              WHERE c.deleted_at IS NULL AND c.delivered_at IS NULL AND ${limpio('c.stock_number')} = ? LIMIT 1`,
+          )
+          .bind(clave)
+          .first<Repetido>());
+  if (r) return c.json({ tipo, codigo: vin ?? leido.toUpperCase(), carro: { id: r.id, label: etiqueta(r), color: r.color, agency_name: r.agency_name, plates: r.plates, vin: r.vin }, antes: false, datos: null } satisfies RespuestaCodigo);
+  const antes = tipo !== 'otro' && !!(await db.prepare(`SELECT 1 FROM cars c WHERE ${limpio(vin ? 'c.vin' : 'c.plates')} = ? LIMIT 1`).bind(clave).first());
+  return c.json({ tipo, codigo: vin ?? leido.toUpperCase(), carro: null, antes, datos: vin ? await datosDeVin(db, vin) : null } satisfies RespuestaCodigo);
+});
 
 carros.get('/', async (c) => {
   const q = c.req.query('q') ?? '';
@@ -337,6 +440,7 @@ carros.get('/', async (c) => {
   const falta = c.req.query('falta');
   if (falta === 'foto') where.push('c.cover_photo_id IS NULL');
   if (falta === 'precio') where.push('c.price IS NULL');
+  if (falta === 'placas') where.push(SIN_PLACAS);
   // Apartados cuya fecha ya pasó
   if (c.req.query('apartado') === 'vencido') {
     where.push("c.status = 'apartado' AND c.reserved_until IS NOT NULL AND c.reserved_until < ?");
@@ -360,13 +464,23 @@ carros.get('/', async (c) => {
     params.push(estadoValido(estado));
   }
 
+  const entregados = filtroEntregados(c.var.user);
+  where.push(entregados.sql);
+  params.push(...entregados.params);
+
+  // Placas, VIN o número de inventario: primero el que coincide exacto, luego el que empieza (o el VIN que termina) así
+  const junto = tokens.join('').toUpperCase();
+  const codigo = /^[A-Z0-9]{3,17}$/.test(junto) && /\d|^[A-Z]{3}$/.test(junto) ? junto : '';
+  const SOLO = (col: string) => `UPPER(REPLACE(REPLACE(COALESCE(${col}, ''), '-', ''), ' ', ''))`;
+
   const { results } = await c.env.DB.prepare(
     `${SELECT_CARRO} WHERE ${where.join(' AND ')}
-      ORDER BY (c.transit_id IS NOT NULL) DESC, c.updated_at DESC LIMIT ?`,
+      ORDER BY (c.delivered_at IS NOT NULL),${codigo ? ` CASE WHEN ? IN (${SOLO('c.plates')}, ${SOLO('c.vin')}, ${SOLO('c.stock_number')}) THEN 0 WHEN ${SOLO('c.plates')} LIKE ? OR ${SOLO('c.vin')} LIKE ? THEN 1 ELSE 2 END,` : ''}
+               (c.transit_id IS NOT NULL) DESC, c.updated_at DESC LIMIT ?`,
   )
-    .bind(...params, Math.min(Math.max(Number(c.req.query('limite')) || 300, 1), 1000))
+    .bind(...params, ...(codigo ? [codigo, `${codigo}%`, `%${codigo}`] : []), Math.min(Math.max(Number(c.req.query('limite')) || 300, 1), 1000))
     .all<FilaCarro>();
-  return c.json(results.map(aCarro));
+  return c.json(results.map((f) => sinVenta(c.var.user, aCarro(f))));
 });
 
 carros.get('/:id', async (c) => {
@@ -396,13 +510,16 @@ carros.get('/:id', async (c) => {
       ? c.env.DB.prepare('SELECT name FROM users WHERE id = ?').bind(f.created_by).first<{ name: string }>()
       : null,
   ]);
+  const guarda = await c.env.DB.prepare('SELECT keep_files FROM cars WHERE id = ?').bind(id).first<{ keep_files: number }>();
+  const ve = veVenta(c.var.user, f);
   return c.json({
-    ...aCarro(f),
+    ...sinVenta(c.var.user, aCarro(f)),
     fotos: fotos.results,
-    historial: historial.results,
+    historial: (historial.results as { type: string; message: string; user_id: string }[]).map((e) => eventoSinVenta(c.var.user, ve, e)),
     reportes: avisos.results,
     created_by_name: creador?.name ?? null,
     created_by_id: f.created_by,
+    no_borrar: !!guarda?.keep_files,
   });
 });
 
@@ -412,36 +529,50 @@ export function exigirLinea(c: { var: { user: { area: string | null } } }, condi
   if (m) error(403, m);
 }
 
+/** Subir fotos: quien agrega o edita autos de esa línea, o el asesor al auto que él mismo agregó. */
+function exigirFotos(u: UsuarioSesion, carro: FilaCarro) {
+  const m = motivoNoFotos(u, { condition: carro.condition, created_by_id: carro.created_by });
+  if (m) error(403, m);
+}
+
 carros.post('/', async (c) => {
-  exigir(c, 'carros.agregar');
+  const u = c.var.user;
+  if (!agregaAutos(u.permissions)) error(403, 'Los autos los agregan los asesores, los valuadores y los gerentes.');
   const b = await c.req.json<Record<string, unknown>>();
   const campos = camposCarro(b);
-  exigirLinea(c, campos.condition, 'dar de alta');
   const agencyId = texto(b.agency_id, 40);
   if (!agencyId) error(400, 'Elige en qué agencia está el carro');
   const agencia = await nombreAgencia(c.env.DB, agencyId);
   const lugar = await c.env.DB.prepare('SELECT kind FROM agencies WHERE id = ?').bind(agencyId).first<{ kind: string }>();
   const homeId = texto(b.home_agency_id, 40) ?? (lugar?.kind === 'agencia' || lugar?.kind === 'bodega' ? agencyId : c.var.user.agency_id);
   if (!homeId) error(400, 'Elige de qué agencia es el carro');
+  const no = motivoNoAlta(u, { condition: campos.condition, agency_id: agencyId, home_agency_id: homeId });
+  if (no) error(403, no);
+  const esAsesor = !u.permissions.includes('carros.agregar');
+  // Apartar y vender llevan cliente y fecha: un asesor lo hace desde la ficha
+  if (esAsesor && campos.status !== 'disponible') error(400, 'Agrégalo como disponible. Después lo apartas o lo vendes desde su ficha.');
   await agenciaResponsable(c.env.DB, homeId, campos);
 
-  // Aviso de duplicados: mismo VIN o mismas placas ya en el inventario.
-  if (campos.vin || campos.plates) {
-    const dup = await c.env.DB.prepare(
-      `SELECT brand, model, year FROM cars WHERE deleted_at IS NULL AND delivered_at IS NULL AND ((? IS NOT NULL AND vin = ?) OR (? IS NOT NULL AND plates = ?)) LIMIT 1`,
-    )
-      .bind(campos.vin, campos.vin, campos.plates, campos.plates)
-      .first<{ brand: string; model: string; year: number | null }>();
-    if (dup) error(409, `Ya existe un carro con ese VIN o esas placas: ${etiqueta(dup)}. Búscalo antes de darlo de alta otra vez.`);
+  // El mismo VIN o las mismas placas son el mismo auto
+  const dup = await buscarRepetido(c.env.DB, campos.vin, campos.plates);
+  if (dup) error(409, motivoRepetido(dup, campos.vin));
+  // Para saber que es ese auto: sus placas, escritas o en foto. Un nuevo puede no tenerlas todavía, y entonces va su VIN.
+  const foto = fotoDeTexto(b.plates_photo);
+  if (!campos.plates && !foto) {
+    if (campos.condition === 'seminuevo') error(400, 'Escribe las placas o toma una foto de ellas. Sin eso no se puede dar de alta un seminuevo.');
+    if (b.sin_placas !== true) error(400, 'Escribe las placas, toma una foto de ellas o marca que todavía no tiene.');
+    if (!campos.vin) error(400, 'Si todavía no tiene placas, escribe o escanea su número de serie.');
   }
 
   const id = nuevoId();
   const t = ahora();
-  await c.env.DB.batch([
+  const fp = foto && (await guardarFotoPlacas(c.env, id, foto, 'image/jpeg', c.var.user.id));
+  const alta = [
     c.env.DB.prepare(
       `INSERT INTO cars (id, stock_number, vin, plates, brand, model, version, year, color, mileage, transmission,
                          price, status, condition, notes, agency_id, home_agency_id, search_text, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+        WHERE NOT EXISTS (SELECT 1 FROM cars o WHERE o.deleted_at IS NULL AND o.delivered_at IS NULL AND ((? != '' AND ${limpio('o.vin')} = ?) OR (? != '' AND ${limpio('o.plates')} = ?)))`,
     ).bind(
       id,
       campos.stock_number,
@@ -464,9 +595,34 @@ carros.post('/', async (c) => {
       c.var.user.id,
       t,
       t,
+      ...[limpiarVin(campos.vin), clavePlacas(campos.plates)].flatMap((x) => [x, x]),
     ),
     evento(c.env.DB, id, c.var.user.id, 'creado', `Dio de alta el carro (${NOMBRE_CONDICION[campos.condition].toLowerCase()}) en ${agencia}.`),
-  ]);
+    // Un seminuevo recién llegado empieza su preparación (si la agencia la usa)
+    ...(campos.condition === 'seminuevo' && b.listo !== true && (campos.status === 'disponible' || campos.status === 'taller') && !(await modulosApagados(c.env.DB)).includes('preparacion')
+      ? [empezarPreparacion(c.env.DB, id, c.var.user.id, t)]
+      : []),
+    ...(fp ? fp.sentencias : []),
+  ];
+  try {
+    await c.env.DB.batch(alta);
+  } catch (e) {
+    if (fp) await c.env.FOTOS?.delete(claveR2(fp.id)).catch(() => {});
+    // Dos personas dando de alta el mismo auto a la vez: la segunda no se inserta y su historial falla completo
+    const otro = /FOREIGN KEY/i.test(String((e as Error)?.message ?? e)) ? await buscarRepetido(c.env.DB, campos.vin, campos.plates) : null;
+    if (otro) error(409, motivoRepetido(otro, campos.vin));
+    throw e;
+  }
+  await avisarBuscados(c, [id]);
+  // Lo que agrega un asesor lo revisa quien valúa o su gerente
+  if (esAsesor) {
+    await avisar(c, await personalDe(c.env.DB, homeId, 'carros.agregar', { linea: campos.condition, menos: u.id }), {
+      kind: 'foto',
+      title: `${u.name} agregó el ${etiqueta(campos)}`,
+      body: `Está en ${agencia}. Revisa que sus datos y su precio estén bien.`,
+      link: `/carros/${id}`,
+    });
+  }
   return c.json({ id }, 201);
 });
 
@@ -483,6 +639,12 @@ carros.put('/:id', async (c) => {
     if (m) error(403, m);
     noVenderEnMovimiento(antes, campos.status);
   }
+
+  if (campos.vin !== antes.vin || campos.plates !== antes.plates) {
+    const dup = await buscarRepetido(c.env.DB, campos.vin !== antes.vin ? campos.vin : null, campos.plates !== antes.plates ? campos.plates : null, id);
+    if (dup) error(409, motivoRepetido(dup, campos.vin));
+  }
+  if (campos.condition === 'seminuevo' && antes.plates && !campos.plates && !antes.plates_photo_id) error(400, 'No se pueden borrar las placas de un seminuevo. Si están mal, escribe las correctas o sube su foto.');
 
   const cambios: string[] = [];
   for (const [k, v] of Object.entries(campos)) {
@@ -668,7 +830,9 @@ carros.post('/:id/estado', async (c) => {
     db.prepare('UPDATE cars SET status = ?, updated_at = ? WHERE id = ?').bind(nuevo, ahora(), id),
     ...datosVenta(db, antes, nuevo, c.var.user.id, { cliente, hasta, vendedor, precio: precioVenta }),
     evento(db, id, c.var.user.id, tipo, mensaje),
+    ...(nuevo === 'vendido' ? [db.prepare("UPDATE car_requests SET status = 'cancelada', answer = 'El auto se vendió' WHERE car_id = ? AND status IN ('pendiente', 'aceptada')").bind(id)] : []),
   ]);
+  if (nuevo === 'disponible') await avisarBuscados(c, [id]);
   if (nuevo === 'vendido') {
     const jefes = await personalDe(db, antes.home_agency_id, 'ventas.reporte', { linea: antes.condition, menos: c.var.user.id });
     await avisar(c, [...jefes, vendedor === c.var.user.id ? null : vendedor], {
@@ -713,8 +877,10 @@ carros.delete('/:id', async (c) => {
 carros.post('/:id/restaurar', async (c) => {
   exigir(c, 'carros.eliminar');
   const id = c.req.param('id');
-  const quitado = await c.env.DB.prepare('SELECT condition FROM cars WHERE id = ?').bind(id).first<{ condition: string }>();
+  const quitado = await c.env.DB.prepare('SELECT condition, vin, plates FROM cars WHERE id = ?').bind(id).first<{ condition: string; vin: string | null; plates: string | null }>();
   if (quitado) exigirLinea(c, quitado.condition, 'devolver al inventario');
+  const dup = quitado && (await buscarRepetido(c.env.DB, quitado.vin, quitado.plates, id));
+  if (dup) error(409, motivoRepetido(dup, quitado.vin));
   const r = await c.env.DB.prepare('UPDATE cars SET deleted_at = NULL, updated_at = ? WHERE id = ? AND deleted_at IS NOT NULL').bind(ahora(), id).run();
   if (!r.meta.changes) error(404, 'Ese carro no está entre los quitados.');
   await evento(c.env.DB, id, c.var.user.id, 'restaurado', 'Devolvió el carro al inventario.').run();
@@ -735,6 +901,12 @@ altasBajas.get('/', async (c) => {
   if (agencia) {
     where.push('(c.home_agency_id = ? OR c.agency_id = ?)');
     params.push(agencia, agencia);
+  }
+  // Cada gerente, lo de sus agencias y su línea
+  if (!alcanceTotal(u)) {
+    where.push('c.home_agency_id IN (SELECT value FROM json_each(?))');
+    params.push(JSON.stringify(u.agencias));
+    if (u.area) (where.push('c.condition = ?'), params.push(u.area));
   }
   const persona = c.req.query('persona');
   if (persona) {
@@ -829,6 +1001,7 @@ carros.post('/:id/salida', async (c) => {
   }
 
   const notas = texto(b.notes, 500);
+  const medida = medidas(b);
   const lugarDestino = await c.env.DB.prepare('SELECT kind, brand FROM agencies WHERE id = ?').bind(destino).first<{ kind: string; brand: string | null }>();
   const destinoTipo = lugarDestino?.kind;
   const traspaso = b.traspaso === true && (destinoTipo === 'agencia' || destinoTipo === 'bodega') && destino !== carro.home_agency_id ? 1 : 0;
@@ -855,9 +1028,11 @@ carros.post('/:id/salida', async (c) => {
     c.env.DB,
     [
       c.env.DB.prepare(
-        `INSERT INTO movements (id, car_id, from_agency_id, to_agency_id, driver_id, driver_name, status, notes, started_by, started_at, transfer)
-         VALUES (?, ?, ?, ?, ?, ?, 'transito', ?, ?, ?, ?)`,
-      ).bind(movId, id, carro.agency_id, destino, driverId, driverName, notas, c.var.user.id, inicio, traspaso),
+        `INSERT INTO movements (id, car_id, from_agency_id, to_agency_id, driver_id, driver_name, status, notes, started_by, started_at, transfer, out_km, out_fuel)
+         VALUES (?, ?, ?, ?, ?, ?, 'transito', ?, ?, ?, ?, ?, ?)`,
+      ).bind(movId, id, carro.agency_id, destino, driverId, driverName, notas, c.var.user.id, inicio, traspaso, medida.km, medida.gas),
+      // Si otra agencia lo había pedido, ya se le mandó
+      c.env.DB.prepare("UPDATE car_requests SET status = 'enviada' WHERE car_id = ? AND to_agency_id = ? AND status IN ('pendiente', 'aceptada')").bind(id, destino),
       // Las llaves se van con quien lo lleva
       c.env.DB.prepare('UPDATE cars SET transit_id = ?, updated_at = ?, key_holder_id = ?, key_place = ?, key_at = ? WHERE id = ?').bind(movId, t, driverId, driverName, inicio, id),
       evento(
@@ -865,7 +1040,7 @@ carros.post('/:id/salida', async (c) => {
         id,
         c.var.user.id,
         'salida',
-        `Registró la salida ${desde}hacia ${nombreDestino}${traspaso ? ' como traspaso (al llegar será de esa agencia)' : ''}. Lo lleva ${nombreChofer}.${notas ? ` Nota: ${notas}` : ''}${notaSinSenal(cuando)}`,
+        `Registró la salida ${desde}hacia ${nombreDestino}${traspaso ? ' como traspaso (al llegar será de esa agencia)' : ''}. Lo lleva ${nombreChofer}.${medida.texto && ` Salió con ${medida.texto}.`}${notas ? ` Nota: ${notas}` : ''}${notaSinSenal(cuando)}`,
       ),
       ...cambioEstado,
     ],
@@ -887,6 +1062,13 @@ carros.post('/:id/salida', async (c) => {
   });
   return c.json({ ok: true, movimiento: movId });
 });
+
+/** Kilometraje y gasolina que se anotan al salir o al llegar (los dos son opcionales). */
+function medidas(b: Record<string, unknown>) {
+  const km = entero(b.km, 'El kilometraje', 0, 3_000_000);
+  const gas = entero(b.fuel, 'La gasolina', 0, 4);
+  return { km, gas, texto: [km !== null && `${fmtNumero(km)} km`, gas !== null && (gas === 0 ? 'tanque vacío' : gas === 4 ? 'tanque lleno' : `${TANQUE[gas]} de tanque`)].filter(Boolean).join(' y ') };
+}
 
 /** Valida que el traslado que la persona vio sigue abierto. */
 async function trasladoVigente(c: { env: { DB: D1Database } }, carro: FilaCarro, vio: string | null) {
@@ -910,17 +1092,23 @@ carros.post('/:id/llegada', async (c) => {
   if (motivo) error(403, motivo);
 
   const notas = texto(b.notes, 500);
+  const medida = medidas(b);
   const momento = ahora();
   // Confirmada sin señal: cuenta la hora en que se recibió (nunca antes de que saliera)
   const cuando = momentoRegistrado(b.cuando);
+  const salio = medida.km === null ? null : ((await c.env.DB.prepare('SELECT out_km FROM movements WHERE id = ?').bind(carro.t_id).first<{ out_km: number | null }>())?.out_km ?? null);
+  // Lo enviado sin señal no se rechaza por esto: la llegada importa más que el kilometraje
+  if (salio !== null && medida.km! < salio && !cuando) error(400, `Salió con ${fmtNumero(salio)} km: no pudo llegar con menos. Revisa el tablero.`);
+  const recorrido = salio !== null && medida.km! >= salio ? ` (recorrió ${fmtNumero(medida.km! - salio)} km)` : '';
   const recibido = cuando && carro.t_started_at && cuando > carro.t_started_at ? cuando : momento;
   const externo = carro.t_to_agency_kind === 'taller' || carro.t_to_agency_kind === 'otro';
   await lote(
     c.env.DB,
     [
       c.env.DB.prepare(
-        "UPDATE movements SET status = 'entregado', closed_by = ?, closed_at = ?, close_notes = ? WHERE id = ?",
-      ).bind(c.var.user.id, recibido, notas, carro.t_id),
+        "UPDATE movements SET status = 'entregado', closed_by = ?, closed_at = ?, close_notes = ?, in_km = ?, in_fuel = ? WHERE id = ?",
+      ).bind(c.var.user.id, recibido, notas, medida.km, medida.gas, carro.t_id),
+      ...(medida.km === null ? [] : [c.env.DB.prepare('UPDATE cars SET mileage = ?1 WHERE id = ?2 AND COALESCE(mileage, 0) < ?1').bind(medida.km, id)]),
       c.env.DB.prepare(
         // Las llaves quedan con quien lo recibió; en un taller externo, en el taller. El cajón era del patio anterior.
         `UPDATE cars SET agency_id = ?, transit_id = NULL, updated_at = ?, seen_at = ?, seen_by = ?, seen_agency_id = ?,
@@ -934,7 +1122,7 @@ carros.post('/:id/llegada', async (c) => {
         id,
         c.var.user.id,
         'llegada',
-        `Confirmó que llegó a ${carro.t_to_agency_name}. Lo trajo ${carro.t_driver_name ?? 'alguien'}.${notas ? ` Nota: ${notas}` : ''}${notaSinSenal(cuando)}`,
+        `Confirmó que llegó a ${carro.t_to_agency_name}. Lo trajo ${carro.t_driver_name ?? 'alguien'}.${medida.texto && ` Llegó con ${medida.texto}${recorrido}.`}${notas ? ` Nota: ${notas}` : ''}${notaSinSenal(cuando)}`,
       ),
       ...(carro.t_transfer
         ? [
@@ -1157,6 +1345,52 @@ movimientos.get('/', async (c) => {
   );
 });
 
+/** Poner o cambiar el precio: asesores (autos de sus agencias), valuadores y gerentes. Queda quién, cuándo, de cuánto a cuánto y por qué. */
+carros.put('/:id/precio', async (c) => {
+  const u = c.var.user;
+  const id = c.req.param('id');
+  const antes = await buscarCarro(c.env.DB, id);
+  const m = motivoNoPrecio(u, antes);
+  if (m) error(403, m);
+  const b = await c.req.json<Record<string, unknown>>();
+  const precio = entero(b.price, 'El precio', 1, 100_000_000);
+  if (precio === null) error(400, 'Escribe el precio');
+  if (b.antes !== undefined && b.antes !== antes.price) error(409, `Alguien ya cambió el precio a ${fmtPrecio(antes.price)}. Revísalo antes de guardar.`);
+  if (precio === antes.price) error(400, 'Ese ya es su precio');
+  if (precioVigente(antes) !== antes.price && antes.sale_price !== null && precio <= antes.sale_price) error(400, `Tiene una oferta de ${fmtPrecio(antes.sale_price)}. El precio normal debe ser mayor: cambia primero la oferta.`);
+  const razon = texto(b.reason, 200);
+  const [r] = await c.env.DB.batch([
+    c.env.DB.prepare("UPDATE cars SET price = ?, updated_at = ? WHERE id = ? AND price IS ? AND status != 'vendido'").bind(precio, ahora(), id, antes.price),
+    c.env.DB
+      .prepare("INSERT INTO car_events (id, car_id, user_id, type, message, created_at) SELECT ?, ?, ?, 'precio', ?, ? WHERE changes() > 0")
+      .bind(nuevoId(), id, u.id, `${antes.price === null ? `Le puso precio: ${fmtPrecio(precio)}` : `Cambió el precio: ${fmtPrecio(antes.price)} → ${fmtPrecio(precio)}`}.${razon ? ` ${razon}` : ''}`, ahora()),
+  ]);
+  if (!r.meta.changes) error(409, 'Alguien cambió este auto mientras guardabas. Revísalo e intenta de nuevo.');
+  // Si lo movió alguien que no es gerente, su gerente se entera
+  if (!administraPersonal(u)) {
+    const jefes = await personalDe(c.env.DB, antes.home_agency_id, 'catalogo.gestionar', { linea: antes.condition, menos: u.id });
+    await avisar(c, jefes, { kind: 'precio', title: `${u.name} ${antes.price === null ? 'le puso precio al' : 'cambió el precio del'} ${etiqueta(antes)}`, body: `${antes.price === null ? '' : `${fmtPrecio(antes.price)} → `}${fmtPrecio(precio)}${razon ? `. ${razon}` : ''}`, link: `/carros/${id}` });
+  }
+  return c.json({ ok: true });
+});
+
+/** Foto de las placas de un auto que ya está en el inventario. */
+carros.post('/:id/foto-placas', async (c) => {
+  const u = c.var.user;
+  const id = c.req.param('id');
+  const carro = await buscarCarro(c.env.DB, id);
+  exigirFotos(u, carro);
+  const mime = (c.req.header('Content-Type') ?? '').split(';')[0].trim();
+  if (!TIPOS_FOTO.includes(mime)) error(415, 'Formato de imagen no soportado');
+  const datos = await c.req.arrayBuffer();
+  if (!datos.byteLength) error(400, 'La foto está vacía');
+  if (datos.byteLength > MAX_FOTO) error(413, 'La foto es demasiado grande');
+  const f = await guardarFotoPlacas(c.env, id, datos, mime, u.id);
+  await c.env.DB.batch([...f.sentencias, evento(c.env.DB, id, u.id, 'editado', carro.plates_photo_id ? 'Cambió la foto de las placas.' : 'Subió la foto de las placas.')]);
+  if (carro.plates_photo_id) await c.env.FOTOS?.delete(claveR2(carro.plates_photo_id)).catch(() => {});
+  return c.json({ id: f.id }, 201);
+});
+
 // ---------------------------------------------------------------------------
 // Ficha del QR (lo que ve quien escanea el auto): mostrarla u ocultarla, precio de oferta, promoción y descripción
 
@@ -1199,12 +1433,9 @@ carros.put('/:id/ficha', async (c) => {
 
 carros.post('/:id/fotos', async (c) => {
   const u = c.var.user;
-  if (!u.permissions.includes('carros.editar') && !u.permissions.includes('carros.agregar')) {
-    error(403, 'No tienes permiso para agregar fotos');
-  }
   const id = c.req.param('id');
   const carro = await buscarCarro(c.env.DB, id);
-  exigirLinea(c, carro.condition, 'cambiar fotos de');
+  exigirFotos(u, carro);
   const mime = (c.req.header('Content-Type') ?? '').split(';')[0].trim();
   if (!TIPOS_FOTO.includes(mime)) error(415, 'Formato de imagen no soportado');
   const datos = await c.req.arrayBuffer();
@@ -1245,6 +1476,32 @@ carros.post('/:id/fotos', async (c) => {
   return c.json({ id: fotoId }, 201);
 });
 
+/** La misma foto en chico, para las listas. La hace el celular al subirla. */
+carros.post('/:id/fotos/:foto/chica', async (c) => {
+  const id = c.req.param('id');
+  exigirFotos(c.var.user, await buscarCarro(c.env.DB, id));
+  if ((c.req.header('Content-Type') ?? '').split(';')[0].trim() !== 'image/jpeg') error(415, 'Formato de imagen no soportado');
+  const datos = await c.req.arrayBuffer();
+  if (!datos.byteLength || datos.byteLength > 90_000) error(413, 'La foto chica pesa demasiado');
+  const foto = c.req.param('foto');
+  const f = await c.env.DB.prepare('SELECT r2 FROM photos WHERE id = ? AND car_id = ? AND only_mini = 0').bind(foto, id).first<{ r2: number }>();
+  if (!f) error(404, 'Foto no encontrada');
+  if (f.r2) await c.env.FOTOS?.put(claveMini(foto), datos, { httpMetadata: { contentType: 'image/jpeg' } });
+  await c.env.DB.prepare('UPDATE photos SET mini = ?, mini_size = ? WHERE id = ?').bind(f.r2 ? null : datos, datos.byteLength, foto).run();
+  return c.json({ ok: true }, 201);
+});
+
+/** «No borrar»: sus fotos se quedan aunque cumplan el plazo. */
+carros.put('/:id/no-borrar', async (c) => {
+  const id = c.req.param('id');
+  if (!administraPersonal(c.var.user)) error(403, 'Esto lo marca un gerente.');
+  await buscarCarro(c.env.DB, id);
+  const si = !!(await c.req.json<{ si?: unknown }>()).si;
+  const r = await c.env.DB.prepare('UPDATE cars SET keep_files = ? WHERE id = ? AND keep_files != ?').bind(si ? 1 : 0, id, si ? 1 : 0).run();
+  if (r.meta.changes) await evento(c.env.DB, id, c.var.user.id, 'editado', si ? 'Marcó «No borrar» sus fotos.' : 'Sus fotos ya se pueden borrar cuando cumplan el plazo.').run();
+  return c.json({ ok: true });
+});
+
 carros.put('/:id/portada', async (c) => {
   exigir(c, 'carros.editar');
   const id = c.req.param('id');
@@ -1272,6 +1529,6 @@ carros.delete('/:id/fotos/:foto', async (c) => {
         WHERE id = ? AND cover_photo_id = ?`,
     ).bind(id, ahora(), id, foto),
   ]);
-  if (fila?.r2) await c.env.FOTOS?.delete(claveR2(foto)).catch(() => {});
+  if (fila?.r2) await borrarArchivos(c.env, [foto]).catch(() => {});
   return c.json({ ok: true });
 });

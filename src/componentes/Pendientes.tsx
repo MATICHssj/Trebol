@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarDays, ClipboardCheck, FileText, Gauge, Handshake, ChevronDown, ChevronRight, CircleAlert, CircleCheck, ImageOff, Key, KeyRound, ListChecks, MoonStar, PackageCheck, Tag, Truck, UserCheck, Wrench } from 'lucide-react';
+import { ArrowRightLeft, CalendarClock, Contact, CalendarDays, ClipboardCheck, FileText, Gauge, Handshake, ChevronDown, ChevronRight, CircleAlert, CircleCheck, ImageOff, Key, KeyRound, ListChecks, MoonStar, PackageCheck, RectangleEllipsis, Tag, Truck, UserCheck, Wrench } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Pendiente } from '../../shared/tipos';
@@ -12,6 +12,7 @@ const ICONO: Record<Pendiente['icono'], ReactNode> = {
   aviso: <CircleAlert className="size-5" />,
   cuentas: <UserCheck className="size-5" />,
   foto: <ImageOff className="size-5" />,
+  placas: <RectangleEllipsis className="size-5" />,
   precio: <Tag className="size-5" />,
   antiguo: <CalendarClock className="size-5" />,
   conteo: <ListChecks className="size-5" />,
@@ -24,6 +25,8 @@ const ICONO: Record<Pendiente['icono'], ReactNode> = {
   llaves: <Key className="size-5" />,
   papeles: <FileText className="size-5" />,
   guardia: <MoonStar className="size-5" />,
+  cliente: <Contact className="size-5" />,
+  solicitud: <ArrowRightLeft className="size-5" />,
 };
 
 const ESTILO: Record<Pendiente['nivel'], { tarjeta: string; icono: string }> = {
@@ -32,14 +35,16 @@ const ESTILO: Record<Pendiente['nivel'], { tarjeta: string; icono: string }> = {
   info: { tarjeta: 'bg-white ring-slate-200', icono: 'bg-marca-100 text-marca-800' },
 };
 
-/** «Lo que te toca hoy»: llegadas por confirmar, carros que llevas, avisos, cuentas por aprobar, datos por completar, conteos… */
 /** Cuántos se ven antes de «Ver los demás»: lo más urgente va primero */
-const A_LA_VISTA = 4;
+const A_LA_VISTA = 3;
 
-export function Pendientes() {
+/** Llegadas por confirmar, avisos, cuentas por aprobar, conteos… `menos`: lo que la pantalla ya enseña en otra parte. */
+export function Pendientes({ menos = [], titulo = 'Lo que te toca hoy' }: { menos?: string[]; titulo?: string }) {
   const [todos, setTodos] = useState(false);
-  const { datos } = useDatos(() => api<Pendiente[]>('/pendientes'), [], 30_000);
+  const { datos: recibidos } = useDatos(() => api<Pendiente[]>('/pendientes'), [], 30_000);
+  const datos = recibidos?.filter((p) => !menos.some((m) => p.clave.startsWith(m)));
   if (!datos) return null;
+  if (!datos.length && titulo !== 'Lo que te toca hoy') return null;
   if (!datos.length) {
     return (
       <p className="flex items-center gap-2 rounded-2xl bg-exito-50 px-4 py-3 text-sm font-medium text-exito-800 ring-1 ring-exito-200">
@@ -50,11 +55,11 @@ export function Pendientes() {
   const urgentes = datos.filter((p) => p.nivel === 'urgente').length;
   return (
     <section aria-labelledby="titulo-pendientes">
-      <h2 id="titulo-pendientes" className="mb-2 flex items-center gap-2 text-lg font-extrabold tracking-tight text-slate-900">
-        Lo que te toca hoy
+      <h2 id="titulo-pendientes" className="mb-2 flex items-center gap-2 font-bold text-slate-900">
+        {titulo}
         {urgentes > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white tabular-nums">{urgentes}</span>}
       </h2>
-      <div className="grid gap-2 md:grid-cols-2">
+      <div className="@container"><div className="grid gap-2 @xl:grid-cols-2">
         {(todos || datos.length <= A_LA_VISTA + 1 ? datos : datos.slice(0, A_LA_VISTA)).map((p) => (
           <Link key={p.clave} to={p.enlace} className={`flex min-w-0 items-center gap-3 rounded-2xl p-3 ring-1 transition hover:shadow-md ${ESTILO[p.nivel].tarjeta}`}>
             <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${ESTILO[p.nivel].icono}`}>{ICONO[p.icono]}</span>
@@ -65,7 +70,7 @@ export function Pendientes() {
             <ChevronRight className="size-4 shrink-0 text-slate-400" />
           </Link>
         ))}
-      </div>
+      </div></div>
       {datos.length > A_LA_VISTA + 1 && (
         <button className="mx-auto mt-2 flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold text-marca-700 hover:bg-white" onClick={() => setTodos(!todos)} aria-expanded={todos}>
           {todos ? 'Ver menos' : `Ver los otros ${datos.length - A_LA_VISTA}`} <ChevronDown className={`size-4 transition ${todos ? 'rotate-180' : ''}`} />

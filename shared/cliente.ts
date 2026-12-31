@@ -28,6 +28,32 @@ export interface LugarDemo {
   lng?: number;
 }
 
+/** Auto nuevo con el que se cambia uno de los de ejemplo (ver CARROS en shared/demo.ts). */
+export interface AutoDemo {
+  brand: string;
+  model: string;
+  version: string;
+  price: number;
+  transmission: string;
+  /** Lo que lee quien escanea el QR, si el auto de ejemplo trae descripción */
+  texto?: string;
+}
+
+/** Agencia que se suma a las de los datos de ejemplo, con su asesor y sus autos nuevos. */
+export interface AgenciaDemo {
+  /** Solo minúsculas y números; también es su id en los datos de ejemplo */
+  clave: string;
+  name: string;
+  brand: string;
+  address: string;
+  notes: string | null;
+  lat: number;
+  lng: number;
+  /** Nombre inventado de quien vende ahí */
+  asesor: string;
+  autos: { model: string; version: string; color: string; price: number; transmission: string }[];
+}
+
 export interface Cliente extends Marca {
   /** Nombre del archivo: también separa los datos guardados en el navegador entre un cliente y otro */
   id: string;
@@ -35,6 +61,8 @@ export interface Cliente extends Marca {
   aviso?: string;
   /** Marca que se propone al dar de alta un auto, si la agencia vende una sola */
   marcaInicial?: string;
+  /** Módulos apagados al estrenar la copia (claves de MODULOS en shared/control.ts). Dirección los prende o apaga después en la app. */
+  ocultos?: string[];
   mapa: {
     /** Mapa dibujado que usa la demo (sin internet): src/mapa/base-<zona>.json */
     base: 'cdmx' | 'gdl';
@@ -44,4 +72,11 @@ export interface Cliente extends Marca {
   };
   /** Nombres y ubicación de los lugares en los datos de ejemplo */
   lugares?: Record<string, LugarDemo>;
+  /** Qué auto nuevo toma el lugar de cada uno de los de ejemplo, por modelo: { "Sienna": { … } } */
+  autos?: Record<string, AutoDemo>;
+  /** Agencias además de las seis de los datos de ejemplo */
+  agencias?: AgenciaDemo[];
 }
+
+/** Lo que un cliente cambia de los datos de ejemplo. */
+export type DatosDemo = Pick<Cliente, 'lugares' | 'autos' | 'agencias'>;

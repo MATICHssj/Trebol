@@ -1,5 +1,5 @@
 // Lo que ve quien escanea el código QR de un auto en la agencia: la información de ese auto y nada más.
-// No pide cuenta, no enlaza a otros autos y no muestra placas, VIN, notas ni movimientos.
+// No pide cuenta, no enlaza a otros autos y no muestra placas, VIN, notas ni movimientos. Puede pedir una cita o que le llamen.
 import { CalendarDays, Car, ChevronLeft, ChevronRight, CircleDollarSign, Gauge, MapPin, Palette, Settings2, Sparkles, Tag } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import type { CarroPublico } from '../../shared/tipos';
@@ -9,6 +9,7 @@ import { Cargando } from '../componentes/ui';
 import { GRUPO } from '../grupo';
 import { DEMO } from '../modo';
 import { colorHex, numero, precio, useDatos } from '../util';
+import { Solicitud } from './Solicitud';
 import { AutoIlustrado, CARROCERIAS, carroceria } from './autos';
 
 const FECHA = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -161,8 +162,13 @@ export function FichaQR({ id, carro }: { id: string; carro?: CarroPublico }) {
             {c.brand} {c.model}
           </h1>
           {c.version && <p className="text-lg text-slate-600">{c.version}</p>}
-          <div className="mt-4">
+          <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
             <Precio c={c} />
+            {(c.pide.cita || c.pide.info) && (
+              <a href="#cita" className="btn-primario px-5 py-3" onClick={(e) => (e.preventDefault(), document.getElementById('cita')?.scrollIntoView({ behavior: 'smooth' }))}>
+                {c.pide.cita ? 'Agendar cita' : 'Quiero que me llamen'}
+              </a>
+            )}
           </div>
           {c.promo_text && (
             <p className="mt-4 flex items-start gap-2.5 rounded-2xl bg-oro-100 px-3.5 py-3 text-sm font-bold text-oro-700">
@@ -197,13 +203,15 @@ export function FichaQR({ id, carro }: { id: string; carro?: CarroPublico }) {
           </section>
         )}
 
+        <Solicitud c={c} soloEjemplo={!!carro} />
+
         <section className="rounded-2xl bg-marca-900 p-4 text-white">
           {c.agencia && (
             <p className="flex items-center gap-2 text-sm text-white/80">
               <MapPin className="size-4 shrink-0 text-oro-300" aria-hidden /> {c.agencia}
             </p>
           )}
-          <p className="mt-1 font-bold">¿Te interesa? Acércate a un asesor{c.stock_number ? ' y dale esta referencia:' : '.'}</p>
+          <p className="mt-1 font-bold">¿Ya estás aquí? Acércate a un asesor{c.stock_number ? ' y dale esta referencia:' : '.'}</p>
           {c.stock_number && <p className="mt-2 font-mono text-2xl font-extrabold tracking-wide">{c.stock_number}</p>}
         </section>
       </div>

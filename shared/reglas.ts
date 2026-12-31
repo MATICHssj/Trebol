@@ -24,6 +24,8 @@ export interface DatosTraslado {
 /** null = puede confirmar la llegada; texto = por qué no. */
 export function motivoNoConfirmar(u: Quien, t: DatosTraslado): string | null {
   const p = u.permissions;
+  // Quien trabaja en el taller recibe lo que llega ahí
+  if (p.includes('taller.trabajar') && t.to_agency_kind === 'taller' && u.agencias?.includes(t.to_agency_id)) return null;
   if (!p.includes('carros.mover')) return 'No tienes permiso para mover carros.';
   const externo = t.to_agency_kind === 'taller' || t.to_agency_kind === 'otro';
   if (externo) {
@@ -93,4 +95,33 @@ export function motivoNoEstado(u: Quien, carro: { condition: string; status: str
   if (p.includes('carros.editar')) return motivoNoLinea(u, carro.condition, 'cambiar el estado de');
   if (venta) return 'No tienes permiso para apartar ni vender. Pídeselo a tu gerente.';
   return 'Solo quien edita carros puede cambiar este estado.';
+}
+
+/** ¿Agrega autos al inventario? Los valuadores y los gerentes, con su permiso; los asesores, por vender. */
+export const agregaAutos = (permisos: readonly string[]) => permisos.includes('carros.agregar') || permisos.includes('carros.vender');
+
+/**
+ * Dar de alta un auto. Con «Agregar carros», los de su línea en cualquier agencia. Un asesor, nuevos o seminuevos (también recibe
+ * autos a cuenta), pero solo en sus agencias. null = puede; texto = por qué no.
+ */
+export function motivoNoAlta(u: Quien & { agencias: string[] }, carro: { condition: string; agency_id: string | null; home_agency_id: string | null }): string | null {
+  if (u.permissions.includes('carros.agregar')) return motivoNoLinea(u, carro.condition, 'dar de alta');
+  if (!agregaAutos(u.permissions)) return 'Los autos los agregan los asesores, los valuadores y los gerentes.';
+  return [carro.agency_id, carro.home_agency_id].every((a) => a && u.agencias.includes(a)) ? null : 'Solo agregas autos a tu agencia.';
+}
+
+/** Subirle fotos a un auto. null = puede; texto = por qué no. */
+export function motivoNoFotos(u: Quien, carro: { condition: string; created_by_id: string | null }): string | null {
+  if (u.permissions.includes('carros.editar') || u.permissions.includes('carros.agregar')) return motivoNoLinea(u, carro.condition, 'cambiar fotos de');
+  return u.permissions.includes('carros.vender') && carro.created_by_id === u.id ? null : 'No tienes permiso para agregar fotos a este auto.';
+}
+
+/** Por qué no puede poner o cambiar el precio; null si puede. Un asesor, solo en autos de sus agencias. */
+export function motivoNoPrecio(u: Quien & { role?: string | null; agencias: string[] }, carro: { condition: string; status: string; agency_id: string | null; home_agency_id: string | null }): string | null {
+  if (carro.status === 'vendido') return 'Ya está vendido: su precio no se cambia.';
+  const p = u.permissions;
+  const linea = motivoNoLinea(u, carro.condition, 'cambiar el precio de');
+  if ((p.includes('carros.editar') || p.includes('carros.agregar')) && !linea) return null;
+  if (p.includes('carros.vender')) return [carro.agency_id, carro.home_agency_id].some((a) => a && u.agencias.includes(a)) ? null : 'Solo le pones precio a los autos de tu agencia.';
+  return linea ?? 'El precio lo ponen los asesores, los valuadores y los gerentes.';
 }

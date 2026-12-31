@@ -17,7 +17,7 @@ import {
   type Linea,
   type Rol,
 } from '../../shared/roles';
-import { leerPermisos, requiereSesion } from '../auth';
+import { anotarAcceso, hashPassword, leerPermisos, requiereSesion } from '../auth';
 import type { App } from '../tipos';
 import { ahora, error, nuevoId, texto } from '../util';
 
@@ -80,7 +80,7 @@ usuarios.get('/', async (c) => {
   if (!administraPersonal(yo)) error(403, 'Solo gerentes y Dirección pueden ver el personal.');
   const { results } = await c.env.DB.prepare(
     `SELECT u.id, u.name, u.email, u.phone, u.status, u.role, u.area, u.permissions, u.agency_id, a.name AS agency_name,
-            u.created_at, u.last_login_at, ap.name AS approved_by_name, u.approved_at,
+            u.created_at, u.last_login_at, u.totp_secret IS NOT NULL AS dos_pasos, ap.name AS approved_by_name, u.approved_at,
             (SELECT GROUP_CONCAT(agency_id) FROM user_agencies ua WHERE ua.user_id = u.id) AS agencias,
             (SELECT COUNT(*) FROM car_events e WHERE e.user_id = u.id AND e.type = 'creado') AS altas,
             (SELECT COUNT(*) FROM car_events e WHERE e.user_id = u.id AND e.type = 'eliminado') AS bajas
@@ -166,7 +166,7 @@ usuarios.put('/:id', async (c) => {
     const pedidas = [...new Set(b.agencias.map((x) => String(x)))];
     if (pedidas.length) {
       const { results } = await db
-        .prepare(`SELECT id FROM agencies WHERE kind IN ('agencia', 'bodega') AND id IN (${pedidas.map(() => '?').join(',')})`)
+        .prepare(`SELECT id FROM agencies WHERE kind IN ('agencia', 'bodega', 'taller') AND id IN (${pedidas.map(() => '?').join(',')})`)
         .bind(...pedidas)
         .all<{ id: string }>();
       if (results.length !== pedidas.length) error(400, 'Alguna agencia no existe');
@@ -231,6 +231,43 @@ usuarios.put('/:id', async (c) => {
     ...(cambios.length
       ? [db.prepare('INSERT INTO user_events (id, user_id, actor_id, message, created_at) VALUES (?, ?, ?, ?, ?)').bind(nuevoId(), antes.id, yo.id, `${cambios.join('. ')}.`, t)]
       : []),
+  ]);
+  return c.json({ ok: true });
+});
+
+/** Olvidó su contraseña: quien lo administra le da una temporal que solo sirve para poner otra. Se muestra una sola vez. */
+usuarios.post('/:id/contrasena', async (c) => {
+  const yo = c.var.user;
+  const db = c.env.DB;
+  const p = await cargarPersona(db, c.req.param('id'));
+  if (p.id === yo.id) error(400, 'La tuya se cambia en «Mi cuenta».');
+  const motivo = motivoNoAdministrar(yo, p);
+  if (motivo) error(403, motivo);
+  if (!alcanceTotal(yo) && !p.agencias.some((a) => yo.agencias.includes(a))) error(403, 'Esa persona no está en ninguna de tus agencias.');
+  if (p.status !== 'activo') error(409, 'Esa cuenta no está activa.');
+  const temporal = `${nuevoId(4)}-${nuevoId(4)}-${nuevoId(4)}`;
+  await db.batch([
+    db.prepare('UPDATE users SET password_hash = ?, temp_until = ? WHERE id = ?').bind(await hashPassword(temporal), new Date(Date.now() + 86_400_000).toISOString(), p.id),
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(p.id),
+    db.prepare('INSERT INTO user_events (id, user_id, actor_id, message, created_at) VALUES (?, ?, ?, ?, ?)').bind(nuevoId(), p.id, yo.id, 'Le dio una contraseña temporal.', ahora()),
+  ]);
+  return c.json({ temporal });
+});
+
+/** Perdió el celular con sus códigos: quien lo administra le apaga la verificación en dos pasos. */
+usuarios.post('/:id/quitar-dos-pasos', async (c) => {
+  const yo = c.var.user;
+  const db = c.env.DB;
+  const p = await cargarPersona(db, c.req.param('id'));
+  if (p.id === yo.id) error(400, 'La tuya se apaga en «Mi cuenta».');
+  const motivo = motivoNoAdministrar(yo, p);
+  if (motivo) error(403, motivo);
+  if (!alcanceTotal(yo) && !p.agencias.some((a) => yo.agencias.includes(a))) error(403, 'Esa persona no está en ninguna de tus agencias.');
+  await db.batch([
+    db.prepare('UPDATE users SET totp_secret = NULL, totp_new = NULL, recovery_codes = NULL WHERE id = ?').bind(p.id),
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(p.id),
+    db.prepare('INSERT INTO user_events (id, user_id, actor_id, message, created_at) VALUES (?, ?, ?, ?, ?)').bind(nuevoId(), p.id, yo.id, 'Le apagó la verificación en dos pasos.', ahora()),
+    anotarAcceso(db, p.id, 'dos_pasos', `${yo.name} le apagó la verificación en dos pasos.`),
   ]);
   return c.json({ ok: true });
 });

@@ -21,6 +21,10 @@ export interface UsuarioSesion {
   role: string;
   /** Línea: 'nuevo', 'seminuevo' o null (las dos) */
   area: string | null;
+  /** Tiene una contraseña temporal: hasta cuándo sirve */
+  temp_until: string | null;
+  /** Encendió la verificación en dos pasos */
+  dos_pasos: boolean;
   /** Todas las agencias a las que pertenece (la principal incluida) */
   agencias: string[];
 }

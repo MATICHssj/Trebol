@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { api } from '../api';
 import { IlustracionAgencia, Logo } from '../componentes/Marca';
+import { CampoCodigo, CodigoDeEjemplo, EncenderDosPasos } from '../componentes/DosPasos';
 import { Campo, MensajeError } from '../componentes/ui';
 import { USUARIOS_DEMO } from '../demo/datos';
 import { comoApp, DEMO, PASSWORD_DEMO, WEB } from '../modo';
@@ -43,6 +44,66 @@ function Pantalla({ children }: { children: ReactNode }) {
   );
 }
 
+/** Entró con una contraseña temporal: pone la suya antes de usar la app. */
+export function PonerContrasena() {
+  const { yo, salir, recargar } = useSesion();
+  const [nueva, setNueva] = useState('');
+  const [otra, setOtra] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  async function guardar(e: FormEvent) {
+    e.preventDefault();
+    if (nueva !== otra) return setError('Las dos contraseñas no son iguales');
+    setEnviando(true);
+    setError(null);
+    try {
+      await api('/yo/password', { body: { nueva } });
+      await recargar();
+    } catch (err) {
+      setError((err as Error).message);
+      setEnviando(false);
+    }
+  }
+  return (
+    <Pantalla>
+      <h1 className="text-xl font-bold text-slate-900">Pon tu contraseña</h1>
+      <p className="mt-1 mb-5 text-sm text-slate-500">Hola, {yo?.name.split(' ')[0]}. Entraste con una contraseña temporal. Escribe una que solo sepas tú.</p>
+      <form onSubmit={guardar} className="space-y-4">
+        <Campo etiqueta="Contraseña nueva" ayuda="Mínimo 8 caracteres">
+          <input className="entrada" type="password" autoComplete="new-password" required minLength={8} value={nueva} onChange={(e) => setNueva(e.target.value)} />
+        </Campo>
+        <Campo etiqueta="Escríbela otra vez">
+          <input className="entrada" type="password" autoComplete="new-password" required value={otra} onChange={(e) => setOtra(e.target.value)} />
+        </Campo>
+        {error && <MensajeError texto={error} />}
+        <button className="btn-primario w-full py-3" disabled={enviando}>
+          {enviando && <LoaderCircle className="size-4 animate-spin" />} Guardar y entrar
+        </button>
+      </form>
+      <button className="mt-4 w-full text-sm font-semibold text-slate-600" onClick={salir}>
+        Salir
+      </button>
+    </Pantalla>
+  );
+}
+
+/** Su grupo le pide la verificación en dos pasos: la enciende antes de usar la app. */
+export function PonerDosPasos() {
+  const { salir, recargar } = useSesion();
+  return (
+    <Pantalla>
+      <h1 className="mb-1 text-xl font-bold text-slate-900">Protege tu cuenta</h1>
+      <p className="mb-4 text-sm text-slate-500">Tu grupo pide la verificación en dos pasos a tu puesto. Se enciende una sola vez.</p>
+      <EncenderDosPasos listo={recargar} />
+      <button className="mt-4 w-full text-sm font-semibold text-slate-600" onClick={salir}>
+        Salir
+      </button>
+    </Pantalla>
+  );
+}
+
+const PRINCIPALES = USUARIOS_DEMO.filter((u) => u.panel).sort((a, b) => a.orden - b.orden);
+
 export function Entrar() {
   const { entrar } = useSesion();
   const ubicacion = useLocation();
@@ -50,13 +111,37 @@ export function Entrar() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  // La contraseña está bien y falta el código del celular
+  const [falta, setFalta] = useState<{ email: string; password: string } | null>(null);
+  const [codigo, setCodigo] = useState('');
+
+  async function pedir(correo: string, clave: string) {
+    if ((await entrar(correo, clave)) === 'codigo') {
+      setCodigo('');
+      setFalta({ email: correo, password: clave });
+      window.scrollTo({ top: 0 });
+    }
+  }
+  async function enviarCodigo(e: FormEvent) {
+    e.preventDefault();
+    setEnviando(true);
+    setError(null);
+    try {
+      await entrar(falta!.email, falta!.password, codigo);
+    } catch (err) {
+      setError((err as Error).message);
+      setCodigo('');
+    } finally {
+      setEnviando(false);
+    }
+  }
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
     setEnviando(true);
     setError(null);
     try {
-      await entrar(email.trim(), password);
+      await pedir(email.trim(), password);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -64,18 +149,45 @@ export function Entrar() {
     }
   }
 
+  const [todas, setTodas] = useState(false);
   const veniaDeQR = ubicacion.pathname.startsWith('/c/');
 
   async function entrarComo(correo: string) {
     setEnviando(true);
     setError(null);
     try {
-      await entrar(correo, PASSWORD_DEMO);
+      await pedir(correo, PASSWORD_DEMO);
     } catch (err) {
       setError((err as Error).message);
     } finally {
       setEnviando(false);
     }
+  }
+
+  if (falta) {
+    return (
+      <Pantalla>
+        <h1 className="text-xl font-bold text-slate-900">Escribe tu código</h1>
+        <p className="mt-1 mb-5 text-sm text-slate-500">Tu contraseña está bien. Falta el código de 6 números que sale en tu app de códigos.</p>
+        <form onSubmit={enviarCodigo} className="space-y-4">
+          <CodigoDeEjemplo email={falta.email} usar={setCodigo} />
+          <CampoCodigo valor={codigo} cambiar={setCodigo} ayuda="Si perdiste tu celular, escribe uno de tus códigos de respaldo" />
+          {error && <MensajeError texto={error} />}
+          <button className="btn-primario w-full py-3" disabled={enviando}>
+            {enviando && <LoaderCircle className="size-4 animate-spin" />} Entrar
+          </button>
+        </form>
+        <button
+          className="mt-4 w-full text-sm font-semibold text-slate-600"
+          onClick={() => {
+            setFalta(null);
+            setError(null);
+          }}
+        >
+          Regresar
+        </button>
+      </Pantalla>
+    );
   }
 
   return (
@@ -99,11 +211,9 @@ export function Entrar() {
       {DEMO && (
         <div className="mb-6">
           <h1 className="text-xl font-bold text-slate-900">¿Quién eres hoy?</h1>
-          <p className="mt-1 mb-4 text-sm text-slate-500">
-            Entra como cualquiera de estas personas para ver qué puede hacer cada una. Después puedes cambiar desde el menú.
-          </p>
+          <p className="mt-1 mb-4 text-sm text-slate-500">Cada puesto entra a su propio panel. Toca uno para verlo.</p>
           <div className="space-y-2">
-            {USUARIOS_DEMO.filter((u) => u.status === 'activo').map((u) => (
+            {(todas ? [...PRINCIPALES, ...USUARIOS_DEMO.filter((u) => u.status === 'activo' && !u.panel)] : PRINCIPALES).map((u) => (
               <button
                 key={u.email}
                 onClick={() => entrarComo(u.email)}
@@ -114,12 +224,15 @@ export function Entrar() {
                   {u.name.split(' ').map((p) => p[0]).slice(0, 2).join('')}
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-slate-900">{u.name}</span>
-                  <span className="block truncate text-xs text-slate-500">{u.puesto}</span>
+                  <span className="block text-sm font-semibold text-slate-900">{u.panel ?? u.name}</span>
+                  <span className="block truncate text-xs text-slate-500">{u.panel ? `${u.name}. ${u.puesto}` : u.puesto}</span>
                 </span>
               </button>
             ))}
           </div>
+          <button type="button" className="mt-3 text-sm font-semibold text-marca-700" onClick={() => setTodas(!todas)}>
+            {todas ? 'Ver solo los principales' : 'Ver a todos'}
+          </button>
           <p className="mt-4 text-xs text-slate-500">
             También puedes crear una cuenta nueva y aprobarla entrando como Administración. Contraseña de todas: <b>{PASSWORD_DEMO}</b>
           </p>
@@ -149,6 +262,10 @@ export function Entrar() {
           {enviando && <LoaderCircle className="size-4 animate-spin" />} Entrar
         </button>
       </form>
+      <details className="mt-4 text-sm text-slate-600">
+        <summary className="cursor-pointer text-center font-semibold text-marca-700">Olvidé mi contraseña</summary>
+        <p className="mt-2 rounded-xl bg-slate-50 p-3">Pídele a tu gerente o a Dirección una contraseña temporal. Te la dan desde «Personal», y al entrar pones una nueva.</p>
+      </details>
       <p className="mt-5 text-center text-sm text-slate-600">
         ¿No tienes cuenta?{' '}
         <Link to="/registro" className="font-semibold text-marca-700 hover:underline">

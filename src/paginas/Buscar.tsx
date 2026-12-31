@@ -1,6 +1,7 @@
 import { CarFront, ChevronRight, CircleAlert, MapPin, Plus, ScanLine, Search, SlidersHorizontal, Truck, Wrench, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { agregaAutos } from '../../shared/reglas';
 import type { Carro } from '../../shared/tipos';
 import { api } from '../api';
 import { OpcionesUbicacion } from '../componentes/Ubicaciones';
@@ -18,6 +19,8 @@ const FILTROS_ESTADO = [
   { valor: 'por_entregar', nombre: 'Por entregar' },
   { valor: 'todos', nombre: 'Todos' },
 ];
+
+const ORDEN = new Intl.Collator('es');
 
 /** Precio, tachado si tiene precio de oferta. */
 export function PrecioCarro({ carro, grande }: { carro: Pick<Carro, 'price' | 'sale_price'>; grande?: boolean }) {
@@ -124,6 +127,7 @@ export function Renglon({ c, conModelo, conDias }: { c: Carro; conModelo?: boole
 
 export function Buscar() {
   const { puede, yo } = useSesion();
+  const agrega = !!yo && agregaAutos(yo.permissions);
   const agencias = useAgencias();
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
@@ -149,7 +153,7 @@ export function Buscar() {
   // Se piden todos los tipos para poder contar nuevos y seminuevos; el tipo se filtra aquí.
   const { datos, error, cargando, recargar } = useDatos(
     () => {
-      const p = new URLSearchParams({ q: qDiferida, estado });
+      const p = new URLSearchParams({ q: qDiferida, estado, limite: '1000' });
       if (de) p.set('de', de);
       if (falta) p.set('falta', falta);
       if (dias) p.set('dias', dias);
@@ -160,18 +164,18 @@ export function Buscar() {
       return api<Carro[]>(`/carros?${p}`);
     },
     [qDiferida, agencia, estado, de, ubicacionExtra, falta, dias, apartado],
-    30_000,
+    60_000,
   );
 
-  const todos = datos ?? [];
-  const lista = tipo ? todos.filter((c) => c.condition === tipo) : todos;
+  const todos = useMemo(() => datos ?? [], [datos]);
+  const lista = useMemo(() => (tipo ? todos.filter((c) => c.condition === tipo) : todos), [todos, tipo]);
   const conteo = { '': todos.length, nuevo: todos.filter((c) => c.condition === 'nuevo').length, seminuevo: todos.filter((c) => c.condition === 'seminuevo').length };
   const disponibles = lista.filter((c) => c.status === 'disponible').length;
 
   // Agrupado por modelo (alfabético) o por agencia (la propia primero; luego talleres y en camino)
   const grupos = useMemo(() => {
     const m = new Map<string, Carro[]>();
-    const orden = [...lista].sort((a, b) => `${a.brand} ${a.model}`.localeCompare(`${b.brand} ${b.model}`, 'es') || (b.year ?? 0) - (a.year ?? 0));
+    const orden = [...lista].sort((a, b) => ORDEN.compare(`${a.brand} ${a.model}`, `${b.brand} ${b.model}`) || (b.year ?? 0) - (a.year ?? 0));
     const llave = (c: Carro) =>
       agrupar === 'antiguedad'
         ? rangoAntiguedad(diasDesde(c.created_at)).nombre
@@ -184,7 +188,12 @@ export function Buscar() {
               : (c.agency_name ?? 'Sin agencia');
     // Por antigüedad: los que llevan más tiempo primero
     const base = agrupar === 'antiguedad' ? [...lista].sort((a, b) => a.created_at.localeCompare(b.created_at)) : orden;
-    for (const c of base) m.set(llave(c), [...(m.get(llave(c)) ?? []), c]);
+    for (const c of base) {
+      const k = llave(c);
+      const g = m.get(k);
+      if (g) g.push(c);
+      else m.set(k, [c]);
+    }
     const entradas = [...m.entries()];
     if (agrupar === 'agencia') {
       const peso = (k: string) => (k === yo?.agency_name ? 0 : k === 'En camino' ? 3 : k.startsWith('Taller: ') ? 2 : 1);
@@ -192,6 +201,23 @@ export function Buscar() {
     }
     return entradas;
   }, [lista, agrupar, yo?.agency_name]);
+
+  // Se dibujan de 60 en 60 conforme se baja: con cientos de autos la pantalla sigue ligera
+  const [ver, setVer] = useState(60);
+  const fin = useRef<HTMLButtonElement>(null);
+  useEffect(() => setVer(60), [params]);
+  useEffect(() => {
+    if (!fin.current) return;
+    const o = new IntersectionObserver((e) => e[0].isIntersecting && setVer((n) => n + 60), { rootMargin: '600px' });
+    o.observe(fin.current);
+    return () => o.disconnect();
+  }, [ver, lista.length]);
+  let quedan = ver;
+  const visibles = grupos.flatMap(([k, l]) => {
+    const g = l.slice(0, Math.max(0, quedan));
+    quedan -= l.length;
+    return g.length ? [[k, l, g] as const] : [];
+  });
 
   const hayFiltros = q || agencia || tipo || de || ubicacionExtra || falta || dias || apartado || estado !== 'activos';
   const nombreDe = agencias.find((a) => a.id === de)?.name;
@@ -206,7 +232,7 @@ export function Buscar() {
             {cargando && !datos ? 'Cargando…' : `${lista.length} ${lista.length === 1 ? 'carro' : 'carros'} · ${disponibles} disponibles`}
           </p>
         </div>
-        {puede('carros.agregar') && (
+        {agrega && (
           <Link to="/carros/nuevo" className="btn-primario hidden md:inline-flex">
             <Plus className="size-4" /> Agregar carro
           </Link>
@@ -342,6 +368,7 @@ export function Buscar() {
                   [
                     ['falta', 'foto', 'Sin foto'],
                     ['falta', 'precio', 'Sin precio'],
+                    ['falta', 'placas', 'Sin placas'],
                     ['dias', '90', 'Más de 90 días'],
                     ['apartado', 'vencido', 'Apartados vencidos'],
                   ] as const
@@ -401,7 +428,7 @@ export function Buscar() {
         </Vacio>
       ) : (
         <div className="space-y-4">
-          {grupos.map(([modelo, carros]) => (
+          {visibles.map(([modelo, carros, aqui]) => (
             <section key={modelo}>
               <h2 className="mb-1.5 flex items-center gap-2 px-1 text-sm font-bold text-slate-800">
                 {modelo}
@@ -415,17 +442,22 @@ export function Buscar() {
                 )}
               </h2>
               <ul className="tarjeta divide-y divide-slate-100 overflow-hidden">
-                {carros.map((c) => (
+                {aqui.map((c) => (
                   <Renglon key={c.id} c={c} conModelo={agrupar !== 'modelo'} conDias={agrupar === 'antiguedad'} />
                 ))}
               </ul>
             </section>
           ))}
-          {todos.length === 300 && <p className="text-center text-xs text-slate-500">Se muestran los primeros 300. Usa el buscador para afinar.</p>}
+          {lista.length > ver && (
+            <button ref={fin} className="btn-secundario w-full" onClick={() => setVer(ver + 60)}>
+              Ver más ({lista.length - ver})
+            </button>
+          )}
+          {todos.length === 1000 && <p className="text-center text-xs text-slate-500">Se muestran los primeros 1,000. Usa el buscador para afinar.</p>}
         </div>
       )}
 
-      {puede('carros.agregar') && (
+      {agrega && (
         <Link
           to="/carros/nuevo"
           className="fixed right-4 bottom-24 z-30 grid size-14 place-items-center rounded-2xl bg-marca-800 text-white shadow-lg shadow-marca-900/30 md:hidden"

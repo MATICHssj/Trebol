@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Bell, CalendarDays, ClipboardCheck, FileText, Gauge, Handshake, KeyRound, MoonStar, TriangleAlert, Truck, UserCheck, Wrench, X } from 'lucide-react';
+import { ArrowRightLeft, Bell, CalendarDays, CarFront, ClipboardCheck, Contact, DoorOpen, FileText, Gauge, Handshake, KeyRound, MoonStar, ShieldAlert, SprayCan, TriangleAlert, Truck, UserCheck, Wrench, X } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { cerrarNuevo, marcarLeidos, useAvisos } from '../avisos';
@@ -17,6 +17,13 @@ const ICONO: Record<string, ReactNode> = {
   papeles: <FileText className="size-5" />,
   guardia: <MoonStar className="size-5" />,
   aviso: <TriangleAlert className="size-5" />,
+  caseta: <DoorOpen className="size-5" />,
+  preparacion: <SprayCan className="size-5" />,
+  llaves: <KeyRound className="size-5" />,
+  seguimiento: <Contact className="size-5" />,
+  busca: <CarFront className="size-5" />,
+  dano: <ShieldAlert className="size-5" />,
+  solicitud: <ArrowRightLeft className="size-5" />,
   cuentas: <UserCheck className="size-5" />,
 };
 export const iconoAviso = (k: string) => ICONO[k] ?? <Bell className="size-5" />;
@@ -27,7 +34,7 @@ export function Campana({ className = '' }: { className?: string }) {
   return (
     <Link to="/avisos" className={`relative grid size-10 place-items-center rounded-full text-white hover:bg-white/10 ${className}`} aria-label={sin_leer ? `Avisos: ${sin_leer} sin leer` : 'Avisos'}>
       <Bell className="size-5" />
-      {sin_leer > 0 && <span className="absolute top-0.5 right-0 min-w-5 rounded-full bg-red-600 px-1 text-center text-[11px] leading-5 font-bold ring-2 ring-marca-800">{sin_leer > 9 ? '9+' : sin_leer}</span>}
+      {sin_leer > 0 && <span className="absolute top-0.5 right-0 min-w-5 rounded-full bg-red-600 px-1 text-center text-[11px] leading-5 font-bold text-white ring-2 ring-white/30">{sin_leer > 9 ? '9+' : sin_leer}</span>}
     </Link>
   );
 }

@@ -1,4 +1,4 @@
-import { ChartColumn, ChevronRight, ClipboardList, FileSpreadsheet, History, ListChecks, LoaderCircle, Lock, MapPinOff, MapPinned, MoonStar, ShieldCheck, UserCheck, Users } from 'lucide-react';
+import { ChartColumn, ChevronRight, ClipboardList, FileSpreadsheet, History, ListChecks, LoaderCircle, Lock, MapPinOff, MapPinned, MoonStar, ShieldCheck, UserCheck, Users, Settings2, TrendingUp } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api';
@@ -63,7 +63,7 @@ function Acceso({ a, icono, titulo, texto, onClick }: { a?: string; icono: React
 
 /** Panel de administración: alcance, pendientes, equipo con su actividad, agencias y accesos a todo lo que administra. */
 export function Panel() {
-  const { yo, puede } = useSesion();
+  const { yo, puede, usa } = useSesion();
   const { datos: d, error, cargando, recargar } = useDatos(() => api<DatosPanel>('/panel'), [], 60_000);
   const [filtroAg, setFiltroAg] = useState('');
   const [soloMios, setSoloMios] = useState(false);
@@ -136,8 +136,10 @@ export function Panel() {
           <Acceso a="/actividad" icono={<History className="size-5" />} titulo="Registro de actividad" texto="Quién hizo qué, dónde y cuándo; con filtros y Excel." />
           <Acceso a="/altas-bajas" icono={<ClipboardList className="size-5" />} titulo="Altas y bajas" texto="Quién da de alta y quién quita carros, y por qué." />
           <Acceso a="/conteo/mia" icono={<ListChecks className="size-5" />} titulo="Conteo de patio" texto="Pasar lista y ver los conteos de cada agencia." />
-          {puede('ventas.reporte') && <Acceso a="/ventas" icono={<ChartColumn className="size-5" />} titulo="Reporte de ventas" texto="Por mes, agencia y asesor, con la ganancia y los días que tardan." />}
-          <Acceso a="/guardias" icono={<MoonStar className="size-5" />} titulo="Guardias" texto="Quién abre, quién cierra y quién se queda el fin de semana." />
+          {usa('ventas') && puede('ventas.reporte') && <Acceso a="/ventas" icono={<ChartColumn className="size-5" />} titulo="Reporte de ventas" texto="Por mes, agencia y asesor, con la ganancia y los días que tardan." />}
+          {usa('resultados') && <Acceso a="/resultados" icono={<TrendingUp className="size-5" />} titulo="Resultados" texto="Cuánto se usa la app, metas y tiempo que ahorra." />}
+          {puede('usuarios.gestionar') && <Acceso a="/configuracion" icono={<Settings2 className="size-5" />} titulo="Configuración" texto="Prender o apagar partes de la app y ajustar sus números." />}
+          {usa('guardias') && <Acceso a="/guardias" icono={<MoonStar className="size-5" />} titulo="Guardias" texto="Quién abre, quién cierra y quién se queda el fin de semana." />}
           {puede('exportar') && (
             <Acceso
               onClick={exportar}

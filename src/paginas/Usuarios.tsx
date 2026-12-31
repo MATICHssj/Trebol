@@ -1,4 +1,4 @@
-import { Check, History, LoaderCircle, Lock, Search, ShieldCheck, UserCheck, Users as IconoUsuarios, UserX } from 'lucide-react';
+import { Check, History, KeyRound, LoaderCircle, Lock, Search, ShieldCheck, UserCheck, Users as IconoUsuarios, UserX } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { PERMISOS, type Permiso } from '../../shared/permisos';
@@ -29,6 +29,7 @@ interface Persona {
   name: string;
   email: string;
   phone: string | null;
+  dos_pasos: number;
   status: EstadoUsuario;
   role: Rol;
   /** Línea: nuevos, seminuevos o null (las dos) */
@@ -54,6 +55,9 @@ const COLOR_ROL: Record<Rol, string> = {
   valuador: 'bg-exito-500 text-white',
   vendedor: 'bg-sky-100 text-sky-800',
   patio: 'bg-slate-200 text-slate-700',
+  preparador: 'bg-violet-100 text-violet-800',
+  taller: 'bg-amber-100 text-amber-900',
+  caseta: 'bg-orange-100 text-orange-800',
 };
 
 /** Puesto de la persona; si es de una sola línea (y el puesto no la trae), se agrega: «Valuador · Seminuevos». */
@@ -286,8 +290,10 @@ function Lista({ titulo, personas, abrir, yoId, nombreAg }: { titulo: string; pe
 
 function ModalPersona({ persona: u, aprobando, cerrar, hecho }: { persona: Persona; aprobando: boolean; cerrar: () => void; hecho: () => void }) {
   const { yo } = useSesion();
-  const todas = useAgencias().filter((a) => a.kind === 'agencia' || a.kind === 'bodega');
+  const lugares = useAgencias();
   const [role, setRole] = useState<Rol>(u.role);
+  // Los talleres solo para quien trabaja en uno (o ya tenía uno puesto)
+  const todas = lugares.filter((a) => (a.kind === 'taller' ? role === 'taller' || u.agencias.includes(a.id) : a.kind !== 'otro'));
   // Al aprobar, un gerente de nuevos (o de seminuevos) propone su propia línea
   const [area, setArea] = useState<Linea | null>(lineaFinal(u.role, aprobando && yo?.area ? (yo.area as Linea) : u.area));
   const [permisos, setPermisos] = useState<Permiso[]>(aprobando ? datosRol(u.role).permisos : u.permissions);
@@ -300,6 +306,27 @@ function ModalPersona({ persona: u, aprobando, cerrar, hecho }: { persona: Perso
   const historial = useDatos(() => (verHistorial ? api<{ id: string; message: string; created_at: string; actor_name: string | null }[]>(`/usuarios/${u.id}/historial`) : Promise.resolve([])), [verHistorial]);
 
   const editable = u.editable;
+  const { preguntar, dialogo } = useConfirmar();
+  const [temporal, setTemporal] = useState<string | null>(null);
+  async function darTemporal() {
+    if (!(await preguntar('Dar contraseña temporal', `Se cierra la sesión de ${u.name} y su contraseña anterior deja de servir.`, 'Dar contraseña'))) return;
+    setError(null);
+    try {
+      setTemporal((await api<{ temporal: string }>(`/usuarios/${u.id}/contrasena`, { method: 'POST' })).temporal);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  async function quitarDosPasos() {
+    if (!(await preguntar('Apagar la verificación en dos pasos', `${u.name} podrá entrar solo con su contraseña. Confirma antes que de verdad es quien te lo pide.`, 'Apagar'))) return;
+    setError(null);
+    try {
+      await api(`/usuarios/${u.id}/quitar-dos-pasos`, { method: 'POST' });
+      hecho();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
   const puedeDar = (p: Permiso) => !!yo && puedeDarPermiso(yo, p);
   const todasLasAgencias = !!yo && alcanceTotal(yo);
   const puedeTocarAgencia = (id: string) => todasLasAgencias || !!yo?.agencias.includes(id);
@@ -371,7 +398,7 @@ function ModalPersona({ persona: u, aprobando, cerrar, hecho }: { persona: Perso
         </Campo>
 
         <div>
-          <span className="etiqueta">Agencias donde trabaja</span>
+          <span className="etiqueta">{role === 'taller' ? 'Taller donde trabaja' : 'Agencias donde trabaja'}</span>
           <div className="flex flex-wrap gap-2">
             {todas.map((a) => {
               const activa = agencias.includes(a.id);
@@ -443,6 +470,30 @@ function ModalPersona({ persona: u, aprobando, cerrar, hecho }: { persona: Perso
           </div>
         </div>
       </fieldset>
+
+      {dialogo}
+      {temporal ? (
+        <div className="mt-4 rounded-xl bg-exito-50 p-3 text-sm text-slate-800 ring-1 ring-exito-200">
+          Contraseña temporal de {u.name}:
+          <b className="my-1 block font-mono text-xl select-all">{temporal}</b>
+          Anótala ahora: no se vuelve a mostrar. Sirve 24 horas y al entrar tendrá que poner una suya.
+        </div>
+      ) : (
+        editable &&
+        u.status === 'activo' &&
+        u.id !== yo?.id && (
+          <div className="mt-4 space-y-2">
+            <button type="button" className="btn-secundario w-full" onClick={darTemporal}>
+              <KeyRound className="size-4" /> Dar contraseña temporal
+            </button>
+            {!!u.dos_pasos && (
+              <button type="button" className="btn-secundario w-full" onClick={quitarDosPasos}>
+                Perdió su celular: apagar dos pasos
+              </button>
+            )}
+          </div>
+        )
+      )}
 
       <div className="mt-4">
         <button type="button" className="inline-flex items-center gap-1.5 text-sm font-semibold text-marca-700" onClick={() => setVerHistorial(!verHistorial)}>

@@ -3,12 +3,12 @@
 // Cada quien administra solo a quien tiene un puesto más bajo que el suyo (Dirección, a todos).
 import { TODOS_LOS_PERMISOS, type Permiso } from './permisos';
 
-export type Rol = 'director' | 'gerente_general' | 'gerente' | 'gerente_nuevos' | 'gerente_seminuevos' | 'valuador' | 'vendedor' | 'patio';
+export type Rol = 'director' | 'gerente_general' | 'gerente' | 'gerente_nuevos' | 'gerente_seminuevos' | 'valuador' | 'vendedor' | 'patio' | 'preparador' | 'taller' | 'caseta';
 
 /** Línea de carros: nuevos o seminuevos. null = las dos. */
 export type Linea = 'nuevo' | 'seminuevo';
 
-const GERENCIA: Permiso[] = ['carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.vender', 'carros.mover', 'reportes.resolver', 'catalogo.gestionar', 'costos.ver', 'ventas.reporte', 'exportar', 'usuarios.agencia'];
+const GERENCIA: Permiso[] = ['carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.vender', 'carros.mover', 'caseta.revisar', 'autos.preparar', 'taller.trabajar', 'reportes.resolver', 'catalogo.gestionar', 'costos.ver', 'ventas.reporte', 'exportar', 'usuarios.agencia'];
 
 export interface DatosRol {
   clave: Rol;
@@ -89,7 +89,7 @@ export const ROLES: DatosRol[] = [
     corto: 'Asesor',
     nombre: 'Asesor de ventas',
     plural: 'Asesores',
-    detalle: 'Busca carros, los aparta y vende (nuevos y seminuevos), los mueve y confirma llegadas.',
+    detalle: 'Busca carros, los aparta y vende (nuevos y seminuevos), agrega los que llegan a su agencia, los mueve y confirma llegadas.',
     nivel: 1,
     permisos: ['carros.vender', 'carros.mover'],
   },
@@ -100,7 +100,36 @@ export const ROLES: DatosRol[] = [
     plural: 'Patio',
     detalle: 'Mueve carros entre agencias y talleres y confirma llegadas.',
     nivel: 1,
-    permisos: ['carros.mover'],
+    permisos: ['carros.mover', 'caseta.revisar'],
+  },
+  {
+    clave: 'preparador',
+    corto: 'Lavado',
+    nombre: 'Lavado y preparación',
+    plural: 'Lavado y preparación',
+    detalle: 'Trabaja en la agencia: lava, repara y deja listos los autos. Marca lo que ya quedó.',
+    nivel: 1,
+    permisos: ['autos.preparar'],
+  },
+  {
+    clave: 'taller',
+    corto: 'Taller',
+    nombre: 'Taller',
+    plural: 'Taller',
+    detalle: 'Trabaja en un taller: ve los autos que le mandan, lo que hay que hacerle a cada uno y a dónde regresan.',
+    nivel: 1,
+    permisos: ['taller.trabajar'],
+    linea: null,
+  },
+  {
+    clave: 'caseta',
+    corto: 'Caseta',
+    nombre: 'Caseta y vigilancia',
+    plural: 'Caseta',
+    detalle: 'Revisa en la salida que cada auto tenga registro. No mueve ni cambia nada más.',
+    nivel: 1,
+    permisos: ['caseta.revisar'],
+    linea: null,
   },
 ];
 
