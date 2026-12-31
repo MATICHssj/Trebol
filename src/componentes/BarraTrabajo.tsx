@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import type { Prospecto } from '../../shared/clientes';
 import { normalizar } from '../../shared/texto';
+import { agregaAutos } from '../../shared/reglas';
 import type { Carro } from '../../shared/tipos';
 import { api } from '../api';
 import { veClientes } from '../secciones';
@@ -39,7 +40,7 @@ export function accionesNuevas(yo: Yo): { a: string; nombre: string; icono: Reac
     ...(clientes && usa('prospectos') ? [{ a: '/prospectos?nuevo=1', nombre: 'Cliente', icono: <Contact className="size-4" /> }] : []),
     ...(clientes && usa('citas') ? [{ a: '/citas?nuevo=1', nombre: 'Cita', icono: <CalendarPlus className="size-4" /> }] : []),
     ...((clientes || yo.permissions.includes('carros.agregar')) && usa('avaluos') ? [{ a: '/avaluos?nuevo=1', nombre: 'Avalúo', icono: <ClipboardCheck className="size-4" /> }] : []),
-    ...(yo.permissions.includes('carros.agregar') ? [{ a: '/carros/nuevo', nombre: 'Auto', icono: <CarFront className="size-4" /> }] : []),
+    ...(agregaAutos(yo.permissions) ? [{ a: '/carros/nuevo', nombre: 'Auto', icono: <CarFront className="size-4" /> }] : []),
   ];
 }
 

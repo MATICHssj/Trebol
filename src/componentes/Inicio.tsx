@@ -1,9 +1,9 @@
 // La cara del inicio, igual para todos los puestos: saludo con la fachada de la agencia, lo que cada quien más usa y las agencias del
 // grupo. En medio va el trabajo de cada puesto (paginas/Mesa.tsx).
-import { House, ScanLine, Search } from 'lucide-react';
+import { ArrowLeftRight, House, ScanLine, Search } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { tipoMesa, type MesaGerencia } from '../../shared/mesa';
+import { tipoMesa, type MesaGerencia, type TipoMesa } from '../../shared/mesa';
 import type { Carro } from '../../shared/tipos';
 import { api } from '../api';
 import { useAgencias } from '../datos';
@@ -13,6 +13,13 @@ import { useSesion } from '../sesion';
 import { enlaceLugar, esMia, useDatos } from '../util';
 import { accionesNuevas } from './BarraTrabajo';
 import { Emblema, FachadaFondo } from './Marca';
+
+/** El botón principal de cada puesto. Los gerentes supervisan: no llevan ninguno, y escanear les queda en «Más herramientas». */
+const PRINCIPAL: Partial<Record<TipoMesa, { a: string; nombre: string; icono: typeof ScanLine }>> = {
+  ventas: { a: '/escanear', nombre: 'Escanear número de serie', icono: ScanLine },
+  avaluos: { a: '/escanear', nombre: 'Escanear número de serie', icono: ScanLine },
+  patio: { a: '/escanear?placas', nombre: 'Dar salida o entrada', icono: ArrowLeftRight },
+};
 
 type AgenciaMesa = MesaGerencia['agencias'][number];
 
@@ -46,15 +53,18 @@ export function Bienvenida({ frase, lugar, meta, children }: { frase: ReactNode;
   const navegar = useNavigate();
   const [texto, setTexto] = useState('');
   if (!yo) return null;
-  const vigila = tipoMesa(yo) === 'vigilancia';
-  const chip = 'inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-2 text-sm font-semibold ring-1 ring-white/25 hover:bg-white/20';
+  const puesto = tipoMesa(yo);
+  const vigila = puesto === 'vigilancia';
+  const agrega = puesto === 'ventas' || puesto === 'avaluos';
+  const principal = PRINCIPAL[puesto];
+  const chip = 'inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-2 text-sm font-semibold ring-1 ring-white/25 hover:bg-white/20';
   function buscar(e: FormEvent) {
     e.preventDefault();
     navegar(texto.trim() ? `/buscar?q=${encodeURIComponent(texto.trim())}` : '/buscar');
   }
   return (
     <div className="-mx-4 -mt-4 md:mx-0 md:mt-0">
-      <header className="relative overflow-hidden bg-gradient-to-br from-marca-950 via-marca-900 to-marca-700 px-4 pt-6 pb-16 text-white md:rounded-3xl md:px-8 md:pt-9 md:pb-20">
+      <header className={`relative overflow-hidden bg-gradient-to-br from-marca-950 via-marca-900 to-marca-700 px-4 pt-6 text-white md:rounded-3xl md:px-8 md:pt-9 ${vigila ? 'pb-14 md:pb-16' : 'pb-16 md:pb-20'}`}>
         <FachadaFondo className="pointer-events-none absolute inset-x-0 bottom-0 h-[82%] w-full" />
         <div className="relative">
           <div className="flex items-start justify-between gap-4">
@@ -67,22 +77,21 @@ export function Bienvenida({ frase, lugar, meta, children }: { frase: ReactNode;
           </h1>
           <p className="mt-2 max-w-lg text-white/90 md:text-lg">{frase}</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            {/* Vigilancia escanea desde su propio botón, que revisa la salida */}
-            {!vigila && (
-              <Link to="/escanear" className="inline-flex shrink-0 items-center gap-2 rounded-full bg-oro-400 px-4 py-2 text-sm font-bold text-marca-950 hover:bg-oro-300 md:text-base">
-                <ScanLine className="size-5" /> Escanear número de serie
+            {principal && (
+              <Link to={principal.a} className="inline-flex shrink-0 items-center gap-2 rounded-full bg-oro-400 px-4 py-2 text-sm font-bold text-marca-950 hover:bg-oro-300 md:text-base">
+                <principal.icono className="size-5" /> {principal.nombre}
               </Link>
             )}
-            {!vigila && (
+            {agrega && (
               <Link to="/escanear?placas" className={chip}>
                 <Search className="size-4 text-oro-300" /> Por placas
               </Link>
             )}
-            <Link to={yo.agency_id ? '/agencia/mia' : '/ubicaciones'} className={`${chip} ${vigila ? '' : 'max-md:hidden'}`}>
-              <House className="size-4 text-oro-300" /> {lugar}
+            <Link to={yo.agency_id ? '/agencia/mia' : '/ubicaciones'} className={`${chip} min-w-0 max-w-full ${agrega ? 'max-md:hidden' : ''}`}>
+              <House className="size-4 shrink-0 text-oro-300" /> <span className="truncate">{lugar}</span>
             </Link>
             {/* En la computadora esto está en el botón «Nuevo» de arriba */}
-            {accionesNuevas(yo).slice(0, 1).map((x) => (
+            {agrega && accionesNuevas(yo).slice(0, 1).map((x) => (
               <Link key={x.a} to={x.a} className={`${chip} md:hidden`}>
                 <span className="text-oro-300">{x.icono}</span> {x.nombre} nuevo
               </Link>
@@ -94,23 +103,26 @@ export function Bienvenida({ frase, lugar, meta, children }: { frase: ReactNode;
           {children && <div className="mt-6 grid grid-cols-2 gap-2.5 max-md:[&>:last-child:nth-child(odd)]:col-span-2 md:auto-cols-fr md:grid-flow-col md:grid-cols-none md:gap-3">{children}</div>}
         </div>
       </header>
-      <div className="relative -mt-10 px-4 md:-mt-12 md:px-8">
-        <div className="rounded-3xl bg-white p-2 shadow-xl ring-1 shadow-marca-900/10 ring-slate-200 md:p-3">
-          <form onSubmit={buscar} className="flex gap-2 md:hidden">
-            <label className="relative flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-slate-500" />
-              <input type="search" className="h-12 w-full rounded-2xl bg-slate-100 pr-3 pl-10 text-base outline-none placeholder:text-slate-500 focus:ring-2 focus:ring-marca-600" placeholder="Modelo, color o placas" value={texto} onChange={(e) => setTexto(e.target.value)} aria-label="Buscar en el inventario" />
-            </label>
-          </form>
-          <MasUsadas />
+      {/* Vigilancia trae aquí su escáner (Caseta), y sus iconos van al final */}
+      {!vigila && (
+        <div className="relative -mt-10 px-4 md:-mt-12 md:px-8">
+          <div className="rounded-3xl bg-white p-2 shadow-xl ring-1 shadow-marca-900/10 ring-slate-200 md:p-3">
+            <form onSubmit={buscar} className="flex gap-2 md:hidden">
+              <label className="relative flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-slate-500" />
+                <input type="search" className="h-12 w-full rounded-2xl bg-slate-100 pr-3 pl-10 text-base outline-none placeholder:text-slate-500 focus:ring-2 focus:ring-marca-600" placeholder="Modelo, color o placas" value={texto} onChange={(e) => setTexto(e.target.value)} aria-label="Buscar en el inventario" />
+              </label>
+            </form>
+            <MasUsadas />
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
 
 /** Lo que cada puesto abre a diario, a un toque. */
-function MasUsadas() {
+export function MasUsadas() {
   const { yo } = useSesion();
   return (
     <nav aria-label="Lo que más usas" className="grid grid-cols-4 gap-1 pt-2 md:flex md:justify-around md:pt-0">

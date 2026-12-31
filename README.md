@@ -22,7 +22,7 @@ Para cambiar la marca de una copia ya entregada, se edita su archivo y se vuelve
 
 ## Qué hace
 
-- **Mi panel** (`/`): una portada con el saludo, cómo viene el día, el botón para escanear un número de serie y los ocho accesos que más usa cada puesto (`src/componentes/Inicio.tsx`); luego su trabajo (`worker/rutas/mesa.ts`) y las agencias del grupo:
+- **Mi panel** (`/`): una portada con el saludo, cómo viene el día, el botón principal de cada puesto (asesor y valuador: escanear el número de serie; patio: dar salida o entrada; vigilancia: escanear o escribir las placas para dejar salir; gerentes: ninguno) y los accesos que más usa cada puesto (`src/componentes/Inicio.tsx`); luego su trabajo (`worker/rutas/mesa.ts`) y las agencias del grupo:
   - **Asesor**: sus ventas y su meta, a quién llamar hoy, sus citas, sus apartados y entregas, y un tablero con sus clientes, que se arrastran de una etapa a otra.
   - **Valuador**: autos por valuar, ofertas sin respuesta, preparación y taller.
   - **Patio**: autos que lleva, los que vienen, los que hay que mandar, llaves fuera y último conteo.
@@ -45,6 +45,7 @@ Para cambiar la marca de una copia ya entregada, se edita su archivo y se vuelve
 - **Avisos de ubicación**: si alguien ve un carro en otro lugar, avisa sin cambiar nada; el carro queda como «ubicación en duda» hasta que un encargado confirma o descarta el aviso.
 - **Escanear el número de serie** (`/escanear`): lee el código de barras o cuadrado del VIN (puerta, parabrisas, factura). Si el auto ya está, abre su ficha; si no, dice qué auto es (marca, modelo, año, versión, motor) con otro igual que ya se registró o el catálogo público de la NHTSA (a ese servicio solo se manda el VIN de un auto que no está en el inventario). Muchos modelos que solo se venden en México no están en ese catálogo: se eligen una vez de la lista de su marca (`shared/modelos.ts`) y los siguientes con el mismo prefijo ya salen solos.
 - **Buscar por placas** (`/escanear?placas`): con unas letras basta. Desde el resultado se da salida o entrada, y según el puesto se anotan llaves, cita, precio o un golpe (`/carros/:id?hacer=salida|llegada|llaves|cita|precio|dano`).
+- **Quién agrega autos**: valuadores y gerentes (permiso «Agregar carros», en su línea) y asesores, solo en sus agencias y siempre como disponibles; a quien valúa y a su gerente les llega un aviso para revisarlo. Patio y vigilancia no agregan.
 - **Placas obligatorias**: un seminuevo no se da de alta sin sus placas, escritas o en foto. Un nuevo sin placas lleva su VIN. El mismo VIN o las mismas placas (con o sin guiones) no entran dos veces. La foto de las placas nunca sale en la página del QR.
 - **Citas desde el QR**: el visitante deja su teléfono para que le llamen o pide cita o prueba de manejo. Le llega al asesor que ya lo atiende o al que tenga menos clientes en esa agencia, y queda «Por confirmar».
 - **Precio**: lo ponen asesores (autos de su agencia), valuadores y gerentes; cada cambio queda en el historial y se avisa al gerente.

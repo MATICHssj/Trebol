@@ -9,7 +9,7 @@ import type { AutoMesa, Mesa as DatosMesa, MesaAvaluos, MesaGerencia, MesaPatio,
 import type { Avaluo, Cita } from '../../shared/tipos';
 import { api } from '../api';
 import { Contacto, diaBreve, diaMx, horaMx, PieFormulario, useEnviar } from '../apoyo';
-import { Bienvenida, ElGrupo } from '../componentes/Inicio';
+import { Bienvenida, ElGrupo, MasUsadas } from '../componentes/Inicio';
 import { Embudo } from '../componentes/Embudo';
 import { Pendientes } from '../componentes/Pendientes';
 import { Campo, Cargando, FotoCarro, MensajeError, Modal } from '../componentes/ui';
@@ -31,6 +31,9 @@ export function Mesa() {
         <>
           <Cara d={d} />
           <Caseta enInicio />
+          <div className="tarjeta p-2">
+            <MasUsadas />
+          </div>
         </>
       )}
       {d.tipo === 'ventas' && <DeVentas d={d} recargar={() => recargar(true)} />}

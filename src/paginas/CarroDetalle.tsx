@@ -41,7 +41,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { HORAS_DEMORA, motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, motivoNoMarca, motivoNoPrecio, type DatosTraslado } from '../../shared/reglas';
+import { HORAS_DEMORA, motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, motivoNoFotos, motivoNoMarca, motivoNoPrecio, type DatosTraslado } from '../../shared/reglas';
 import { ESTADOS_CARRO, type CarroDetalle as TCarro, type EstadoCarro, type Reporte } from '../../shared/tipos';
 import type { Expediente } from '../../shared/tipos';
 import { api, ErrorApi, urlFoto } from '../api';
@@ -676,12 +676,12 @@ function Avisos({ carro, avisos, alCambiar, avisar }: { carro: TCarro; avisos: R
 }
 
 function Galeria({ carro: c, alCambiar, abrir }: { carro: TCarro; alCambiar: () => void; abrir: (id: string) => void }) {
-  const { puedeCarro } = useSesion();
+  const { yo, puedeCarro } = useSesion();
   const { preguntar, dialogo } = useConfirmar();
   const entrada = useRef<HTMLInputElement>(null);
   const [subiendo, setSubiendo] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const puedeSubir = puedeCarro('carros.editar', c.condition) || puedeCarro('carros.agregar', c.condition);
+  const puedeSubir = !!yo && !motivoNoFotos(yo, c);
 
   async function subir(archivos: FileList | null) {
     if (!archivos?.length) return;

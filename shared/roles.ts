@@ -89,7 +89,7 @@ export const ROLES: DatosRol[] = [
     corto: 'Asesor',
     nombre: 'Asesor de ventas',
     plural: 'Asesores',
-    detalle: 'Busca carros, los aparta y vende (nuevos y seminuevos), los mueve y confirma llegadas.',
+    detalle: 'Busca carros, los aparta y vende (nuevos y seminuevos), agrega los que llegan a su agencia, los mueve y confirma llegadas.',
     nivel: 1,
     permisos: ['carros.vender', 'carros.mover'],
   },

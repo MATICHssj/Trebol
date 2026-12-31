@@ -381,7 +381,7 @@ function ApartadoAgencia({ id, tipo }: { id: string; tipo: '' | Condicion }) {
         </Seccion>
       )}
 
-      {puede('carros.agregar') && (
+      {(puede('carros.agregar') || (puede('carros.vender') && yo?.agencias.includes(a.id))) && (
         <Link
           to={`/carros/nuevo?agencia=${a.id}${tipo ? `&tipo=${tipo}` : ''}`}
           className="fixed right-4 bottom-24 z-30 grid size-14 place-items-center rounded-2xl bg-marca-800 text-white shadow-lg shadow-marca-900/30 md:static md:inline-flex md:size-auto md:gap-2 md:px-4 md:py-2.5 md:text-sm md:font-semibold"

@@ -1,6 +1,7 @@
 import { CarFront, ChevronRight, CircleAlert, MapPin, Plus, ScanLine, Search, SlidersHorizontal, Truck, Wrench, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { agregaAutos } from '../../shared/reglas';
 import type { Carro } from '../../shared/tipos';
 import { api } from '../api';
 import { OpcionesUbicacion } from '../componentes/Ubicaciones';
@@ -124,6 +125,7 @@ export function Renglon({ c, conModelo, conDias }: { c: Carro; conModelo?: boole
 
 export function Buscar() {
   const { puede, yo } = useSesion();
+  const agrega = !!yo && agregaAutos(yo.permissions);
   const agencias = useAgencias();
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
@@ -206,7 +208,7 @@ export function Buscar() {
             {cargando && !datos ? 'Cargando…' : `${lista.length} ${lista.length === 1 ? 'carro' : 'carros'} · ${disponibles} disponibles`}
           </p>
         </div>
-        {puede('carros.agregar') && (
+        {agrega && (
           <Link to="/carros/nuevo" className="btn-primario hidden md:inline-flex">
             <Plus className="size-4" /> Agregar carro
           </Link>
@@ -426,7 +428,7 @@ export function Buscar() {
         </div>
       )}
 
-      {puede('carros.agregar') && (
+      {agrega && (
         <Link
           to="/carros/nuevo"
           className="fixed right-4 bottom-24 z-30 grid size-14 place-items-center rounded-2xl bg-marca-800 text-white shadow-lg shadow-marca-900/30 md:hidden"

@@ -1,5 +1,5 @@
 import { CheckCircle2, CircleX, DoorOpen, Hand, ScanLine, Search } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { NOMBRE_MOTIVO, type MotivoPaso } from '../../shared/control';
 import type { Carro } from '../../shared/tipos';
@@ -11,7 +11,7 @@ import { LectorQR } from '../componentes/LectorQR';
 import { Campo, Cargando, Encabezado, FotoCarro, MensajeError, Modal, Vacio } from '../componentes/ui';
 import { useAgencias } from '../datos';
 import { useSesion } from '../sesion';
-import { hace, tituloCarro, useDatos } from '../util';
+import { hace, tituloCarro, useDatos, useDebounce } from '../util';
 
 interface Revision {
   id: string;
@@ -100,15 +100,18 @@ export function Caseta({ enInicio }: { enInicio?: boolean }) {
           ) : (
             <div className="grid gap-6 lg:grid-cols-2">
             <div className="space-y-5">
+              {/* En el inicio se encima en la portada: es lo primero que toca el policía */}
+              <div className={`space-y-3 rounded-3xl bg-white p-3 ring-1 ring-slate-200 ${enInicio ? 'relative -mt-14 shadow-xl shadow-marca-900/10 md:mx-6 lg:-mt-16' : ''}`}>
               {camara ? (
                 <LectorQR alLeer={setAuto} alVin={porVin} />
               ) : (
-                <button className="btn-primario w-full py-5 text-lg" onClick={() => setCamara(true)}>
+                <button className="btn w-full bg-oro-400 py-5 text-lg font-extrabold text-marca-950 hover:bg-oro-300" onClick={() => setCamara(true)}>
                   <ScanLine className="size-6" /> Escanear el auto
                 </button>
               )}
               {noEsta && <MensajeError texto={noEsta} />}
               <Buscador elegir={setAuto} />
+              </div>
               <section>
                 <h2 className="mb-2 font-bold text-slate-900">
                   Con permiso para salir <span className="text-sm font-semibold text-slate-400">{datos?.por_salir.length ?? 0}</span>
@@ -155,14 +158,22 @@ function Buscador({ elegir }: { elegir: (id: string) => void }) {
   const [q, setQ] = useState('');
   const [lista, setLista] = useState<Carro[] | null>(null);
   const { enviando, error, enviar } = useEnviar();
+  const traer = (t: string) => enviar(async () => setLista(await api<Carro[]>(`/carros?estado=todos&limite=12&q=${encodeURIComponent(t)}`)));
   async function buscar(e: FormEvent) {
     e.preventDefault();
-    if (q.trim()) await enviar(async () => setLista(await api<Carro[]>(`/carros?estado=todos&limite=12&q=${encodeURIComponent(q.trim())}`)));
+    if (q.trim()) await traer(q.trim());
   }
+  // Busca solo desde el tercer carácter: en la salida no hay tiempo de más
+  const t = useDebounce(q.trim(), 300);
+  useEffect(() => {
+    if (t.length >= 3) traer(t);
+    else setLista(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t]);
   return (
     <div>
       <form onSubmit={buscar} className="flex gap-2">
-        <input className="entrada" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Sin etiqueta: placas, modelo o número" aria-label="Buscar un auto" />
+        <input type="search" className="entrada text-lg font-bold tracking-wide uppercase placeholder:text-base placeholder:font-normal placeholder:tracking-normal placeholder:normal-case" autoCapitalize="characters" autoCorrect="off" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} placeholder="O escribe las placas" aria-label="Placas del auto" />
         <button className="btn-secundario shrink-0 px-3" aria-label="Buscar" disabled={enviando}>
           <Search className="size-4" />
         </button>

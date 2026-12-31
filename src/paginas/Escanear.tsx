@@ -2,6 +2,7 @@ import { CarFront, CircleCheck, CirclePlus, LoaderCircle, ScanLine } from 'lucid
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { digitoVin, limpiarVin, type RespuestaCodigo } from '../../shared/vin';
+import { agregaAutos } from '../../shared/reglas';
 import type { Carro } from '../../shared/tipos';
 import { api } from '../api';
 import { buscarCodigo } from '../codigos';
@@ -14,7 +15,7 @@ import { useSesion } from '../sesion';
 /** Escanear un auto: con la etiqueta QR o su número de serie. Si ya está, abre su ficha; si no, se agrega con lo que trae el código. */
 export function Escanear() {
   const navegar = useNavigate();
-  const { puede } = useSesion();
+  const { yo } = useSesion();
   const [params] = useSearchParams();
   const porPlacas = params.has('placas');
   const [nuevo, setNuevo] = useState<RespuestaCodigo | null>(null);
@@ -96,12 +97,12 @@ export function Escanear() {
             </fieldset>
           )}
           {d?.aviso && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{d.aviso}</p>}
-          {puede('carros.agregar') ? (
+          {!!yo && agregaAutos(yo.permissions) ? (
             <Link to={`/carros/nuevo?${alta}`} className="btn-primario mt-4 w-full py-3">
               <CirclePlus className="size-5" /> Agregar este auto
             </Link>
           ) : (
-            <p className="mt-4 rounded-xl bg-slate-100 p-3 text-sm text-slate-700">Para agregarlo, avísale a un valuador o a tu gerente.</p>
+            <p className="mt-4 rounded-xl bg-slate-100 p-3 text-sm text-slate-700">Para agregarlo, avísale a un asesor, a un valuador o a tu gerente.</p>
           )}
           <button className="btn-secundario mt-2 w-full" onClick={() => setNuevo(null)}>
             <ScanLine className="size-4" /> Escanear otro

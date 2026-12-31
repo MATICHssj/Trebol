@@ -2,7 +2,7 @@ import { Camera, CircleAlert, LoaderCircle, ScanLine, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { CONDICIONES, ESTADOS_CARRO, TRANSMISIONES, type CarroDetalle } from '../../shared/tipos';
-import { motivoNoLinea } from '../../shared/reglas';
+import { agregaAutos, motivoNoLinea } from '../../shared/reglas';
 import { modelosDe } from '../../shared/modelos';
 import { clavePlacas, leerVin, limpiarVin, type RespuestaCodigo } from '../../shared/vin';
 import { api, urlFoto } from '../api';
@@ -59,6 +59,9 @@ export function CarroFormulario() {
   const navegar = useNavigate();
   const { yo, puede, usa } = useSesion();
   const agencias = useAgencias();
+  // Un asesor agrega nuevos y seminuevos, pero solo en sus agencias
+  const asesor = !puede('carros.agregar');
+  const linea = asesor ? null : yo?.area;
   const [params] = useSearchParams();
   const [f, setF] = useState<Form>(() => {
     const ag = params.get('agencia') ?? yo?.agency_id ?? '';
@@ -122,7 +125,7 @@ export function CarroFormulario() {
           version: x.version || (d.version ?? ''),
           transmission: x.transmission || (d.transmission ?? ''),
           year: x.year || (d.year ? String(d.year) : ''),
-          condition: viejo && !yo?.area ? 'seminuevo' : x.condition,
+          condition: viejo && !linea ? 'seminuevo' : x.condition,
         }));
       }
       const que = [d.brand, d.model, d.year].filter(Boolean).join(' ');
@@ -176,7 +179,7 @@ export function CarroFormulario() {
       .finally(() => setCargando(false));
   }, [id]);
 
-  const permitido = editando ? puede('carros.editar') : puede('carros.agregar');
+  const permitido = editando ? puede('carros.editar') : !!yo && agregaAutos(yo.permissions);
   if (!permitido) {
     return (
       <>
@@ -248,7 +251,7 @@ export function CarroFormulario() {
             <button
               key={x.valor}
               type="button"
-              disabled={!!yo?.area && yo.area !== x.valor}
+              disabled={!!linea && linea !== x.valor}
               onClick={() => setF((y) => ({ ...y, condition: x.valor }))}
               className={`h-12 rounded-xl text-[15px] font-semibold ring-1 ring-inset transition disabled:cursor-not-allowed disabled:opacity-40 ${
                 f.condition === x.valor ? 'bg-marca-800 text-white ring-marca-800' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'
@@ -259,7 +262,7 @@ export function CarroFormulario() {
             </button>
           ))}
         </div>
-        {yo?.area && <p className="mt-2 text-xs text-slate-500">Tu puesto es de {yo.area === 'nuevo' ? 'nuevos' : 'seminuevos'}: solo das de alta y editas {yo.area === 'nuevo' ? 'nuevos' : 'seminuevos'}.</p>}
+        {linea && <p className="mt-2 text-xs text-slate-500">Tu puesto es de {linea === 'nuevo' ? 'nuevos' : 'seminuevos'}: solo das de alta y editas {linea === 'nuevo' ? 'nuevos' : 'seminuevos'}.</p>}
       </section>
 
       <Seccion titulo="Número de serie y placas" nota="Con esto se sabe qué auto es, y la app avisa si ya estaba.">
@@ -360,7 +363,7 @@ export function CarroFormulario() {
             <option value="" disabled>
               Elegir agencia o taller…
             </option>
-            <OpcionesUbicacion lista={agencias} />
+            <OpcionesUbicacion lista={asesor ? agencias.filter((a) => yo?.agencias.includes(a.id)) : agencias} />
           </select>
         </Campo>
         <Campo etiqueta="Es de (agencia responsable)" ayuda="La agencia que lo tiene en su inventario, aunque esté prestado o en un taller.">

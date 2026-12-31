@@ -45,7 +45,7 @@ export const SECCIONES: Seccion[] = [
   { a: '/escanear', nombre: 'Escanear auto', corto: 'Escanear', icono: ScanLine, grupo: 'autos' },
   { a: '/movimientos', nombre: 'Traslados', icono: Route, grupo: 'autos', ve: opera },
   { a: '/ubicaciones', nombre: 'Agencias y talleres', icono: IconoMapa, grupo: 'autos', ve: opera },
-  { a: '/carros/nuevo', nombre: 'Agregar carro', icono: Plus, grupo: 'autos', ve: tiene('carros.agregar') },
+  { a: '/carros/nuevo', nombre: 'Agregar carro', corto: 'Agregar', icono: Plus, grupo: 'autos', ve: tiene('carros.agregar', 'carros.vender') },
   { a: '/importar', nombre: 'Cargar desde Excel', icono: FileSpreadsheet, grupo: 'autos', ve: tiene('carros.agregar') },
   { a: '/etiquetas', nombre: 'Imprimir etiquetas', icono: QrCode, grupo: 'autos', ve: tiene('carros.agregar', 'carros.mover') },
 

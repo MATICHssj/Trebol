@@ -1,7 +1,7 @@
 import { TANQUE } from '../../shared/clientes';
 import { avisarBuscados } from './prospectos';
 import { Hono } from 'hono';
-import { motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, motivoNoLinea, motivoNoMarca, motivoNoPrecio } from '../../shared/reglas';
+import { motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, motivoNoLinea, motivoNoMarca, motivoNoPrecio, agregaAutos, motivoNoAlta, motivoNoFotos } from '../../shared/reglas';
 import { administraPersonal, alcanceTotal } from '../../shared/roles';
 import { clavePlacas, limpiarVin, vinDeTexto, type RespuestaCodigo } from '../../shared/vin';
 import { normalizar } from '../../shared/texto';
@@ -10,7 +10,7 @@ import { modulosApagados } from '../ajustes';
 import { eventoSinVenta, filtroEntregados, sinVenta, veVenta } from '../alcance';
 import { exigir, requiereSesion } from '../auth';
 import { avisar, personalDe } from '../avisos';
-import type { App, Env } from '../tipos';
+import type { App, Env, UsuarioSesion } from '../tipos';
 import { datosDeVin } from '../vin';
 import { ahora, hoyMexico, entero, error, fechaOpcional, fmtNumero, fmtPrecio, haceTexto, momentoRegistrado, notaSinSenal, nuevoId, texto } from '../util';
 
@@ -512,17 +512,28 @@ export function exigirLinea(c: { var: { user: { area: string | null } } }, condi
   if (m) error(403, m);
 }
 
+/** Subir fotos: quien agrega o edita autos de esa línea, o el asesor al auto que él mismo agregó. */
+function exigirFotos(u: UsuarioSesion, carro: FilaCarro) {
+  const m = motivoNoFotos(u, { condition: carro.condition, created_by_id: carro.created_by });
+  if (m) error(403, m);
+}
+
 carros.post('/', async (c) => {
-  exigir(c, 'carros.agregar');
+  const u = c.var.user;
+  if (!agregaAutos(u.permissions)) error(403, 'Los autos los agregan los asesores, los valuadores y los gerentes.');
   const b = await c.req.json<Record<string, unknown>>();
   const campos = camposCarro(b);
-  exigirLinea(c, campos.condition, 'dar de alta');
   const agencyId = texto(b.agency_id, 40);
   if (!agencyId) error(400, 'Elige en qué agencia está el carro');
   const agencia = await nombreAgencia(c.env.DB, agencyId);
   const lugar = await c.env.DB.prepare('SELECT kind FROM agencies WHERE id = ?').bind(agencyId).first<{ kind: string }>();
   const homeId = texto(b.home_agency_id, 40) ?? (lugar?.kind === 'agencia' || lugar?.kind === 'bodega' ? agencyId : c.var.user.agency_id);
   if (!homeId) error(400, 'Elige de qué agencia es el carro');
+  const no = motivoNoAlta(u, { condition: campos.condition, agency_id: agencyId, home_agency_id: homeId });
+  if (no) error(403, no);
+  const esAsesor = !u.permissions.includes('carros.agregar');
+  // Apartar y vender llevan cliente y fecha: un asesor lo hace desde la ficha
+  if (esAsesor && campos.status !== 'disponible') error(400, 'Agrégalo como disponible. Después lo apartas o lo vendes desde su ficha.');
   await agenciaResponsable(c.env.DB, homeId, campos);
 
   // El mismo VIN o las mismas placas son el mismo auto
@@ -586,6 +597,15 @@ carros.post('/', async (c) => {
     throw e;
   }
   await avisarBuscados(c, [id]);
+  // Lo que agrega un asesor lo revisa quien valúa o su gerente
+  if (esAsesor) {
+    await avisar(c, await personalDe(c.env.DB, homeId, 'carros.agregar', { linea: campos.condition, menos: u.id }), {
+      kind: 'foto',
+      title: `${u.name} agregó el ${etiqueta(campos)}`,
+      body: `Está en ${agencia}. Revisa que sus datos y su precio estén bien.`,
+      link: `/carros/${id}`,
+    });
+  }
   return c.json({ id }, 201);
 });
 
@@ -1340,10 +1360,9 @@ carros.put('/:id/precio', async (c) => {
 /** Foto de las placas de un auto que ya está en el inventario. */
 carros.post('/:id/foto-placas', async (c) => {
   const u = c.var.user;
-  if (!u.permissions.includes('carros.editar') && !u.permissions.includes('carros.agregar')) error(403, 'No tienes permiso para cambiar la foto de las placas');
   const id = c.req.param('id');
   const carro = await buscarCarro(c.env.DB, id);
-  exigirLinea(c, carro.condition, 'cambiar las placas de');
+  exigirFotos(u, carro);
   const mime = (c.req.header('Content-Type') ?? '').split(';')[0].trim();
   if (!TIPOS_FOTO.includes(mime)) error(415, 'Formato de imagen no soportado');
   const datos = await c.req.arrayBuffer();
@@ -1397,12 +1416,9 @@ carros.put('/:id/ficha', async (c) => {
 
 carros.post('/:id/fotos', async (c) => {
   const u = c.var.user;
-  if (!u.permissions.includes('carros.editar') && !u.permissions.includes('carros.agregar')) {
-    error(403, 'No tienes permiso para agregar fotos');
-  }
   const id = c.req.param('id');
   const carro = await buscarCarro(c.env.DB, id);
-  exigirLinea(c, carro.condition, 'cambiar fotos de');
+  exigirFotos(u, carro);
   const mime = (c.req.header('Content-Type') ?? '').split(';')[0].trim();
   if (!TIPOS_FOTO.includes(mime)) error(415, 'Formato de imagen no soportado');
   const datos = await c.req.arrayBuffer();

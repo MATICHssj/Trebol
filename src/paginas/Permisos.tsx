@@ -30,7 +30,7 @@ const CARROS: Record<Rol, string> = {
   gerente_nuevos: 'Solo nuevos (dar de alta, editar, quitar, publicar)',
   gerente_seminuevos: 'Solo seminuevos (dar de alta, editar, quitar, publicar)',
   valuador: 'Los de su línea, si tiene una',
-  vendedor: 'Aparta y vende de las dos líneas',
+  vendedor: 'Aparta y vende de las dos líneas; agrega autos solo en su agencia',
   patio: 'Mueve cualquiera',
   caseta: 'Solo revisa salidas',
 };
