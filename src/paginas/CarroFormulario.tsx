@@ -522,9 +522,9 @@ export function CarroFormulario() {
       </Modal>
 
       <div className="pb-seguro fixed inset-x-0 bottom-[60px] z-20 border-t border-slate-200 bg-white/95 p-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0">
-        <button className="btn-primario w-full py-3 md:w-auto md:px-8" disabled={!!guardando || !!repetido}>
-          {guardando && <LoaderCircle className="size-4 animate-spin" />}
-          {guardando ?? (editando ? 'Guardar cambios' : 'Agregar al inventario')}
+        <button className="btn-primario w-full py-3 md:w-auto md:px-8" disabled={!!guardando || buscando || !!repetido}>
+          {(guardando || buscando) && <LoaderCircle className="size-4 animate-spin" />}
+          {guardando ?? (buscando ? 'Identificando el auto…' : editando ? 'Guardar cambios' : 'Agregar al inventario')}
         </button>
       </div>
 
