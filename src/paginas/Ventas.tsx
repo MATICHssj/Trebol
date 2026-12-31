@@ -1,12 +1,13 @@
-import { BadgeDollarSign, Download, LoaderCircle } from 'lucide-react';
+import { BadgeDollarSign, Download, LoaderCircle, Pencil, Percent, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
+import { bonosDe, comisionDe, PARTES_REPORTE, TIPOS_COMISION, type ReglaComision, type TipoComision } from '../../shared/comisiones';
 import { alcanceTotal } from '../../shared/roles';
 import type { Venta } from '../../shared/tipos';
 import { api } from '../api';
-import { diaCorto, diaMx, Opciones } from '../apoyo';
-import { Cargando, Encabezado, InsigniaCondicion, MensajeError, Vacio } from '../componentes/ui';
-import { useAgencias } from '../datos';
+import { diaCorto, diaMx, Opciones, PieFormulario, useEnviar } from '../apoyo';
+import { Campo, Cargando, Encabezado, InsigniaCondicion, MensajeError, Modal, Vacio } from '../componentes/ui';
+import { useAgencias, useDirectorio } from '../datos';
 import { useSesion } from '../sesion';
 import { precio, useDatos } from '../util';
 
@@ -15,6 +16,9 @@ interface Reporte {
   hasta: string;
   ve_costos: boolean;
   ventas: Venta[];
+  puede_comision: boolean;
+  reglas: ReglaComision[];
+  ocultos: string[];
 }
 type Periodo = 'mes' | 'tres' | 'seis' | 'ano';
 const PERIODOS: { valor: Periodo; nombre: string }[] = [
@@ -50,7 +54,9 @@ export function Ventas() {
   // Igual que en el servidor: a quién le toca ver todas
   const todas = !!yo && (alcanceTotal(yo) || yo.permissions.includes('carros.confirmar_todas'));
   const [periodo, setPeriodo] = useState<Periodo>('seis');
-  const [agencia, setAgencia] = useState('');
+  const [params] = useSearchParams();
+  const [agencia, setAgencia] = useState(params.get('agencia') ?? '');
+  const [modal, setModal] = useState<'comisiones' | 'vista' | null>(null);
   const [linea, setLinea] = useState('');
   const [exportando, setExportando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -60,8 +66,11 @@ export function Ventas() {
   const meses = useMemo(() => Array.from({ length: n }, (_, i) => mesAntes(mes, n - 1 - i)), [mes, n]);
   // Para comparar se piden también los mismos meses anteriores
   const desdeAntes = `${mesAntes(mes, n * 2 - 1)}-01`;
-  const { datos, error, cargando } = useDatos(() => api<Reporte>(`/ventas?desde=${desdeAntes}&hasta=${hoy}${agencia ? `&agencia=${agencia}` : ''}${linea ? `&linea=${linea}` : ''}`), [desdeAntes, agencia, linea]);
+  const { datos, error, cargando, recargar } = useDatos(() => api<Reporte>(`/ventas?desde=${desdeAntes}&hasta=${hoy}${agencia ? `&agencia=${agencia}` : ''}${linea ? `&linea=${linea}` : ''}`), [desdeAntes, agencia, linea]);
 
+  const reglas = datos?.reglas ?? [];
+  const costos = !!datos?.ve_costos;
+  const ve = (k: string) => !datos?.ocultos.includes(k);
   const todasVentas = datos?.ventas ?? [];
   const deMes = (v: Venta) => diaMx(v.sold_at).slice(0, 7);
   const ventas = todasVentas.filter((v) => deMes(v) >= meses[0]);
@@ -90,7 +99,7 @@ export function Ventas() {
     setAviso(null);
     try {
       const { exportarVentas } = await import('../exportar');
-      await exportarVentas(ventas, !!datos?.ve_costos, `${meses[0]}-01`, hoy);
+      await exportarVentas(ventas, { costos, reglas, ve, mesDe: deMes }, `${meses[0]}-01`, hoy);
     } catch (e) {
       setAviso((e as Error).message);
     } finally {
@@ -104,9 +113,14 @@ export function Ventas() {
         titulo="Reporte de ventas"
         subtitulo={`Del ${diaCorto(`${meses[0]}-01`)} a hoy.`}
         acciones={
-          <button className="btn-secundario" onClick={exportar} disabled={exportando || !ventas.length}>
-            {exportando ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />} Bajar en Excel
-          </button>
+          <div className="flex gap-2">
+            <button className="btn-secundario px-3" onClick={() => setModal('vista')} disabled={!datos} aria-label="Personalizar reporte">
+              <SlidersHorizontal className="size-4" /> <span className="hidden sm:inline">Personalizar</span>
+            </button>
+            <button className="btn-secundario px-3" onClick={exportar} disabled={exportando || !ventas.length} aria-label="Bajar en Excel">
+              {exportando ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />} <span className="hidden sm:inline">Bajar en Excel</span>
+            </button>
+          </div>
         }
       />
       <div className="flex flex-wrap items-center gap-2">
@@ -141,16 +155,21 @@ export function Ventas() {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Cifra nombre="Autos vendidos" valor={String(ventas.length)} antes={antes.length} ahora={ventas.length} />
             <Cifra nombre="Vendido" valor={precioCorto(total)} antes={suma(antes, (v) => v.sold_price)} ahora={total} />
-            {datos?.ve_costos && <Cifra nombre="Ganancia" valor={conCosto ? precioCorto(gan) : '—'} antes={suma(antes, ganancia)} ahora={gan} nota={conCosto < ventas.length ? `En ${conCosto} con costo anotado` : undefined} />}
+            {costos && ve('c_ganancia') && <Cifra nombre="Ganancia" valor={conCosto ? precioCorto(gan) : '—'} antes={suma(antes, ganancia)} ahora={gan} nota={conCosto < ventas.length ? `En ${conCosto} con costo anotado` : undefined} />}
             <Cifra nombre="Tardan en venderse" valor={`${promedioDias(ventas)} días`} antes={promedioDias(antes)} ahora={promedioDias(ventas)} menosEsMejor />
           </div>
-          {n > 1 && <PorMes meses={meses} ventas={ventas} deMes={deMes} costos={!!datos?.ve_costos} />}
+          {n > 1 && ve('meses') && <PorMes meses={meses} ventas={ventas} deMes={deMes} costos={costos && ve('c_ganancia')} />}
           <div className="grid gap-4 lg:grid-cols-2">
-            {porAgencia.length > 1 && <Ranking titulo="Por agencia" grupos={porAgencia} />}
-            <Ranking titulo="Por asesor" grupos={porAsesor} />
+            {ve('asesores') && <Ranking titulo="Por asesor" grupos={porAsesor} />}
+            {porAgencia.length > 1 && ve('agencias') && <Ranking titulo="Por agencia" grupos={porAgencia} />}
           </div>
-          <Tabla ventas={ventas} costos={!!datos?.ve_costos} />
+          {ve('comisiones') && <Comisiones meses={meses} ventas={ventas} reglas={reglas} deMes={deMes} puede={!!datos?.puede_comision} cambiar={() => setModal('comisiones')} />}
+          {ve('autos') && <Tabla ventas={ventas} costos={costos} ve={ve} reglas={reglas} />}
         </>
+      )}
+      {modal === 'vista' && datos && <ModalVista ocultos={datos.ocultos} costos={costos} cerrar={() => setModal(null)} hecho={() => (setModal(null), recargar(true))} />}
+      {modal === 'comisiones' && (
+        <ModalComisiones reglas={reglas} agencias={yo && alcanceTotal(yo) ? agencias : mias} linea={yo?.area ?? null} costos={costos} cerrar={() => setModal(null)} hecho={() => recargar(true)} />
       )}
     </div>
   );
@@ -254,6 +273,14 @@ const Dato = ({ n, v }: { n: string; v: string }) => (
   </span>
 );
 
+/** «Es de seminuevos y vendió 2 nuevos» */
+function fueraDeLinea(l: Venta[]) {
+  const n = l.filter((v) => v.seller_area && v.seller_area !== v.condition).length;
+  if (!n) return null;
+  const nuevos = l[0].seller_area === 'seminuevo';
+  return <span className="block text-[13px] text-slate-600">Es de {nuevos ? 'seminuevos' : 'nuevos'} y vendió {n} {nuevos ? (n === 1 ? 'nuevo' : 'nuevos') : n === 1 ? 'seminuevo' : 'seminuevos'}</span>;
+}
+
 function Ranking({ titulo, grupos }: { titulo: string; grupos: { nombre: string; ventas: Venta[] }[] }) {
   const [todos, setTodos] = useState(false);
   const mayor = Math.max(1, ...grupos.map((g) => g.ventas.length));
@@ -270,6 +297,7 @@ function Ranking({ titulo, grupos }: { titulo: string; grupos: { nombre: string;
                 {precioCorto(suma(g.ventas, (v) => v.sold_price))} · {promedioDias(g.ventas)} días
               </span>
             </div>
+            {titulo === 'Por asesor' && fueraDeLinea(g.ventas)}
             <div className="mt-1 flex items-center gap-2">
               <span className="block h-3 rounded-r bg-marca-600" style={{ width: `calc((100% - 2.5rem) * ${g.ventas.length / mayor})`, minWidth: 3 }} />
               <b className="text-sm text-slate-900 tabular-nums">{g.ventas.length}</b>
@@ -286,7 +314,8 @@ function Ranking({ titulo, grupos }: { titulo: string; grupos: { nombre: string;
   );
 }
 
-function Tabla({ ventas, costos }: { ventas: Venta[]; costos: boolean }) {
+function Tabla({ ventas, costos: ganan, ve, reglas }: { ventas: Venta[]; costos: boolean; ve: (k: string) => boolean; reglas: ReglaComision[] }) {
+  const costos = ganan && ve('c_ganancia');
   const [n, setN] = useState(15);
   return (
     <section className="tarjeta overflow-hidden">
@@ -297,11 +326,13 @@ function Tabla({ ventas, costos }: { ventas: Venta[]; costos: boolean }) {
             <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
               <th className="px-4 py-2 font-medium">Fecha</th>
               <th className="px-2 py-2 font-medium">Auto</th>
-              <th className="px-2 py-2 font-medium">Agencia</th>
+              {ve('c_agencia') && <th className="px-2 py-2 font-medium">Agencia</th>}
               <th className="px-2 py-2 font-medium">Asesor</th>
+              {ve('c_cliente') && <th className="px-2 py-2 font-medium">Cliente</th>}
               <th className="px-2 py-2 text-right font-medium">Vendido en</th>
               {costos && <th className="px-2 py-2 text-right font-medium">Ganancia</th>}
-              <th className="px-4 py-2 text-right font-medium">Días</th>
+              {ve('c_comision') && <th className="px-2 py-2 text-right font-medium">Comisión</th>}
+              {ve('c_dias') && <th className="px-4 py-2 text-right font-medium">Días</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -316,11 +347,16 @@ function Tabla({ ventas, costos }: { ventas: Venta[]; costos: boolean }) {
                     </Link>{' '}
                     <InsigniaCondicion condicion={v.condition} />
                   </td>
-                  <td className="px-2 py-2 text-slate-600">{v.agency_name}</td>
-                  <td className="px-2 py-2 text-slate-600">{v.seller_name ?? '—'}</td>
+                  {ve('c_agencia') && <td className="px-2 py-2 text-slate-600">{v.agency_name}</td>}
+                  <td className="px-2 py-2 text-slate-600">
+                    {v.seller_name ?? '—'}
+                    {v.seller_area && v.seller_area !== v.condition && <span className="block text-xs text-slate-500">es de {v.seller_area === 'nuevo' ? 'nuevos' : 'seminuevos'}</span>}
+                  </td>
+                  {ve('c_cliente') && <td className="px-2 py-2 text-slate-600">{v.client ?? '—'}</td>}
                   <td className="px-2 py-2 text-right text-slate-900 tabular-nums">{precio(v.sold_price) ?? '—'}</td>
                   {costos && <td className={`px-2 py-2 text-right tabular-nums ${g !== null && g < 0 ? 'text-red-700' : 'text-slate-900'}`}>{g === null ? '—' : precio(g)}</td>}
-                  <td className="px-4 py-2 text-right text-slate-900 tabular-nums">{v.dias}</td>
+                  {ve('c_comision') && <td className="px-2 py-2 text-right text-slate-900 tabular-nums">{precio(comisionDe(reglas, v)) ?? '—'}</td>}
+                  {ve('c_dias') && <td className="px-4 py-2 text-right text-slate-900 tabular-nums">{v.dias}</td>}
                 </tr>
               );
             })}
@@ -333,5 +369,189 @@ function Tabla({ ventas, costos }: { ventas: Venta[]; costos: boolean }) {
         </button>
       )}
     </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Comisiones
+
+const textoRegla = (r: ReglaComision) =>
+  `${r.kind === 'fijo' ? `${precio(r.value)} por auto` : `${r.value} ${TIPOS_COMISION.find((x) => x.valor === r.kind)!.nombre}`}${r.bonus_amount ? `, y ${precio(r.bonus_amount)} de bono al vender ${r.bonus_cars} en el mes` : ''}`;
+
+/** Lo que le toca a cada asesor en un mes, con las reglas que puso el gerente. */
+function Comisiones({ meses, ventas, reglas, deMes, puede, cambiar }: { meses: string[]; ventas: Venta[]; reglas: ReglaComision[]; deMes: (v: Venta) => string; puede: boolean; cambiar: () => void }) {
+  const [elegido, setElegido] = useState('');
+  const mes = meses.includes(elegido) ? elegido : meses[meses.length - 1];
+  const del = ventas.filter((v) => deMes(v) === mes && v.seller_id);
+  const bonos = bonosDe(reglas, del, deMes);
+  const suyas = new Map<string, Venta[]>();
+  for (const v of del) suyas.set(v.seller_id!, [...(suyas.get(v.seller_id!) ?? []), v]);
+  const filas = [...suyas]
+    .map(([id, l]) => ({ id, nombre: l[0].seller_name, n: l.length, comision: suma(l, (v) => comisionDe(reglas, v)), bono: bonos.get(id) ?? 0, faltan: l.filter((v) => comisionDe(reglas, v) === null).length }))
+    .sort((a, b) => b.comision + b.bono - a.comision - a.bono);
+  const faltan = filas.reduce((s, f) => s + f.faltan, 0);
+  return (
+    <section className="tarjeta overflow-hidden">
+      <div className="flex flex-wrap items-center gap-2 px-4 pt-4 pb-2">
+        <h2 className="mr-auto font-semibold text-slate-900">Comisiones</h2>
+        {meses.length > 1 && (
+          <select className="entrada h-10 w-auto py-0 text-sm" aria-label="Mes de las comisiones" value={mes} onChange={(e) => setElegido(e.target.value)}>
+            {[...meses].reverse().map((m) => (
+              <option key={m} value={m}>
+                {nombreMes(m, MES_LARGO)}
+              </option>
+            ))}
+          </select>
+        )}
+        {puede && (
+          <button className="btn-secundario h-10 px-3 py-0 text-sm" onClick={cambiar}>
+            <Percent className="size-4" /> Cambiar comisiones
+          </button>
+        )}
+      </div>
+      {filas.length ? (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 text-left text-xs text-slate-500 [&>th]:px-2 [&>th]:py-2 [&>th]:font-medium [&>th:first-child]:pl-4 [&>th:last-child]:pr-4 [&>th:not(:first-child)]:text-right">
+                <th>Asesor</th><th>Autos</th><th>Comisión</th><th>Bono</th><th>Total</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 tabular-nums">
+              {filas.map((f) => (
+                <tr key={f.id} className="text-slate-700 [&>td]:px-2 [&>td]:py-2 [&>td:first-child]:pl-4 [&>td:last-child]:pr-4 [&>td:not(:first-child)]:text-right">
+                  <td className="font-medium text-slate-900">{f.nombre}</td><td>{f.n}</td><td>{precio(f.comision)}</td><td>{f.bono ? precio(f.bono) : '—'}</td><td className="font-bold text-slate-900">{precio(f.comision + f.bono)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot className="border-t-2 border-slate-300 font-bold text-slate-900 tabular-nums">
+              <tr className="[&>td]:px-2 [&>td]:py-2 [&>td:first-child]:pl-4 [&>td:last-child]:pr-4 [&>td:not(:first-child)]:text-right">
+                <td>Total</td><td>{del.length}</td><td>{precio(filas.reduce((s, f) => s + f.comision, 0))}</td><td>{precio(filas.reduce((s, f) => s + f.bono, 0))}</td><td>{precio(filas.reduce((s, f) => s + f.comision + f.bono, 0))}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      ) : (
+        <p className="px-4 pb-2 text-sm text-slate-600">Nadie ha vendido en {nombreMes(mes, MES_LARGO)}.</p>
+      )}
+      <p className="px-4 py-3 text-[13px] text-slate-600">
+        {faltan > 0 && <b className="text-amber-800">{faltan === 1 ? 'Hay 1 auto sin comisión calculada' : `Hay ${faltan} autos sin comisión calculada`}: falta la regla de su agencia, el precio de venta o el costo. </b>}
+        Es un cálculo para revisar antes de pagar; no incluye impuestos.
+      </p>
+    </section>
+  );
+}
+
+const VACIA = { agencia: '', condition: 'nuevo', seller_id: '', kind: 'precio' as TipoComision, value: '', bonus_cars: '', bonus_amount: '' };
+
+function ModalComisiones({ reglas, agencias, linea, costos, cerrar, hecho }: { reglas: ReglaComision[]; agencias: { id: string; name: string }[]; linea: string | null; costos: boolean; cerrar: () => void; hecho: () => void }) {
+  const { enviando, error, enviar } = useEnviar();
+  const personas = useDirectorio();
+  const nueva = { ...VACIA, condition: linea ?? 'nuevo', agencia: agencias.length === 1 ? agencias[0].id : '' };
+  const [f, setF] = useState<typeof VACIA | null>(null);
+  const pon = (k: keyof typeof VACIA) => (e: { target: { value: string } }) => setF({ ...f!, [k]: e.target.value });
+  const mandar = (body: object) => enviar(() => api('/ventas/comision', { method: 'PUT', body })).then((ok) => ok && (setF(null), hecho()));
+  const suyas = reglas.filter((r) => agencias.some((a) => a.id === r.agency_id));
+  return (
+    <Modal titulo={f ? 'Comisión' : 'Comisiones'} abierto cerrar={f ? () => setF(null) : cerrar}>
+      {f ? (
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void mandar({ agencias: f.agencia ? [f.agencia] : agencias.map((a) => a.id), condition: f.condition, seller_id: f.seller_id || null, kind: f.kind, value: f.value, bonus_cars: f.bonus_cars || null, bonus_amount: f.bonus_amount || null });
+          }}
+        >
+          {agencias.length > 1 && (
+            <Campo etiqueta="Agencia">
+              <select className="entrada" value={f.agencia} onChange={pon('agencia')}>
+                <option value="">Todas las mías ({agencias.length})</option>
+                {agencias.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </select>
+            </Campo>
+          )}
+          {!linea && <Opciones valor={f.condition} columnas="grid-cols-2" opciones={[{ valor: 'nuevo', nombre: 'Nuevos' }, { valor: 'seminuevo', nombre: 'Seminuevos' }]} elegir={(v) => setF({ ...f, condition: v })} />}
+          <Campo etiqueta="¿Para quién?" ayuda="Si alguien gana distinto, elígelo aquí. Su regla vale más que la general.">
+            <select className="entrada" value={f.seller_id} onChange={pon('seller_id')}>
+              <option value="">Todos los que vendan ahí</option>
+              {personas.filter((p) => p.role !== 'caseta' && p.role !== 'taller' && p.role !== 'preparador').map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </Campo>
+          <Opciones valor={f.kind} opciones={TIPOS_COMISION.filter((x) => costos || x.valor !== 'ganancia')} elegir={(v) => setF({ ...f, kind: v })} />
+          <Campo etiqueta={f.kind === 'fijo' ? 'Pesos por auto' : 'Porcentaje'}>
+            <input className="entrada" required inputMode="decimal" value={f.value} onChange={pon('value')} placeholder={f.kind === 'fijo' ? 'Ej. 3500' : 'Ej. 1.5'} />
+          </Campo>
+          <div className="grid grid-cols-2 gap-3">
+            <Campo etiqueta="Bono al vender (opcional)" ayuda="Autos en el mes">
+              <input className="entrada" inputMode="numeric" value={f.bonus_cars} onChange={pon('bonus_cars')} placeholder="Ej. 5" />
+            </Campo>
+            <Campo etiqueta="De cuánto es" ayuda="Pesos">
+              <input className="entrada" inputMode="numeric" value={f.bonus_amount} onChange={pon('bonus_amount')} placeholder="Ej. 5000" />
+            </Campo>
+          </div>
+          <PieFormulario error={error} enviando={enviando} cancelar={() => setF(null)} boton="Guardar" />
+        </form>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-sm text-slate-600">Pon cuánto gana cada quien por auto vendido. Al cambiarla se vuelve a calcular todo el reporte, también los meses pasados.</p>
+          {error && <MensajeError texto={error} />}
+          {agencias.map((a) => {
+            const l = suyas.filter((r) => r.agency_id === a.id);
+            return (
+              <section key={a.id}>
+                <h3 className="mb-1 text-sm font-bold text-slate-900">{a.name}</h3>
+                {l.length ? (
+                  <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+                    {l.map((r) => (
+                      <li key={r.condition + r.seller_id} className="flex items-center gap-1 py-1.5 pr-1.5 pl-3">
+                        <span className="min-w-0 flex-1 text-sm">
+                          <b className="block text-slate-900">{r.condition === 'nuevo' ? 'Nuevos' : 'Seminuevos'}{r.seller_id && `, solo ${r.seller_name}`}</b>
+                          <span className="text-slate-600">{textoRegla(r)}</span>
+                        </span>
+                        <button className="grid size-10 place-items-center rounded-lg text-slate-600 hover:bg-slate-100" aria-label={`Cambiar la de ${r.condition === 'nuevo' ? 'nuevos' : 'seminuevos'}${r.seller_id ? ` de ${r.seller_name}` : ''} en ${a.name}`} onClick={() => setF({ agencia: a.id, condition: r.condition, seller_id: r.seller_id, kind: r.kind, value: String(r.value), bonus_cars: String(r.bonus_cars ?? ''), bonus_amount: String(r.bonus_amount ?? '') })}>
+                          <Pencil className="size-4" />
+                        </button>
+                        <button className="grid size-10 place-items-center rounded-lg text-slate-600 hover:bg-red-50 hover:text-red-700" disabled={enviando} aria-label={`Quitar la de ${r.condition === 'nuevo' ? 'nuevos' : 'seminuevos'}${r.seller_id ? ` de ${r.seller_name}` : ''} en ${a.name}`} onClick={() => mandar({ agencias: [a.id], condition: r.condition, seller_id: r.seller_id || null })}>
+                          <Trash2 className="size-4" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-slate-600">Sin comisiones.</p>
+                )}
+              </section>
+            );
+          })}
+          <button className="btn-primario w-full" onClick={() => setF(nueva)}>
+            <Plus className="size-4" /> Agregar comisión
+          </button>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+/** Qué partes del reporte quiere ver. Se guarda para cada persona. */
+function ModalVista({ ocultos, costos, cerrar, hecho }: { ocultos: string[]; costos: boolean; cerrar: () => void; hecho: () => void }) {
+  const { enviando, error, enviar } = useEnviar();
+  const [fuera, setFuera] = useState(ocultos);
+  return (
+    <Modal titulo="Personalizar reporte" abierto cerrar={cerrar}>
+      <form className="space-y-3" onSubmit={async (e) => (e.preventDefault(), (await enviar(() => api('/ventas/vista', { method: 'PUT', body: { ocultos: fuera } }))) && hecho())}>
+        <p className="text-sm text-slate-600">Elige qué quieres ver. Solo cambia tu reporte y tu Excel, no los de los demás.</p>
+        <ul className="grid gap-x-4 sm:grid-cols-2">
+          {PARTES_REPORTE.filter((x) => costos || x.clave !== 'c_ganancia').map((x) => (
+            <li key={x.clave}>
+              <label className="flex cursor-pointer items-center gap-2.5 py-2 text-[15px] text-slate-900">
+                <input type="checkbox" className="size-5 accent-marca-700" checked={!fuera.includes(x.clave)} onChange={(e) => setFuera(e.target.checked ? fuera.filter((k) => k !== x.clave) : [...fuera, x.clave])} />
+                {x.nombre}
+              </label>
+            </li>
+          ))}
+        </ul>
+        <PieFormulario error={error} enviando={enviando} cancelar={cerrar} boton="Guardar" />
+      </form>
+    </Modal>
   );
 }

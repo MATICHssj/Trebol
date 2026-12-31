@@ -39,6 +39,8 @@ export interface Agencia {
   disponibles?: number;
   en_taller?: number;
   llegando?: number;
+  nuevos?: number;
+  seminuevos?: number;
 }
 
 export interface Usuario {
@@ -345,6 +347,18 @@ export interface OrdenTaller {
   closed_by_name: string | null;
   closed_at: string | null;
   close_notes: string | null;
+  /** Cosas por hacer; las hechas traen quién y cuándo */
+  tasks: TareaTaller[];
+  /** Dónde está el auto ahora y a dónde regresa cuando quede */
+  car_agency_id: string | null;
+  car_place: string | null;
+  car_home: string | null;
+  car_to_agency_id: string | null;
+}
+export interface TareaTaller {
+  n: string;
+  by?: string;
+  at?: string;
 }
 
 export interface Entrega {
@@ -473,6 +487,8 @@ export interface Venta {
   agency_name: string | null;
   seller_id: string | null;
   seller_name: string | null;
+  /** Línea de quien vendió: si no es la del auto, vendió fuera de su línea */
+  seller_area: string | null;
   client: string | null;
   sold_at: string;
   sold_price: number | null;

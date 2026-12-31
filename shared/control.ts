@@ -122,7 +122,7 @@ export const MODULOS: { clave: string; nombre: string; detalle: string; esencial
   { clave: 'citas', nombre: 'Citas y pruebas de manejo', detalle: 'Agenda de los asesores' },
   { clave: 'cotizaciones', nombre: 'Cotizaciones', detalle: 'Mensualidades y hoja para el cliente' },
   { clave: 'avaluos', nombre: 'Avalúos', detalle: 'Autos que los clientes dejan a cuenta' },
-  { clave: 'rotacion', nombre: 'Rotación y costo', detalle: 'Lo que cuesta cada auto parado y qué hacer con él' },
+  { clave: 'rotacion', nombre: 'Autos parados', detalle: 'Lo que cuesta cada auto parado y qué hacer con él' },
   { clave: 'ventas', nombre: 'Reporte de ventas', detalle: 'Ventas por mes, agencia y asesor' },
   { clave: 'guardias', nombre: 'Guardias', detalle: 'Quién abre, quién cierra y los fines de semana' },
 ];

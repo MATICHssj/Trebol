@@ -44,12 +44,15 @@ export function Rotacion() {
   const suma = (l: Auto[], f: (a: Auto) => number) => l.reduce((s, a) => s + f(a), 0);
   const mayor = Math.max(1, ...RANGOS.map((r) => autos.filter((a) => a.rango === r.clave).length));
   const accion = RANGOS.find((r) => r.clave === rango);
+  // Un caso real de la lista, para explicar la cuenta: el que más lleva y sí tiene su costo
+  const ejemplo = lista.find((a) => a.cost && a.acumulado > 0 && a.por_dia > (d?.ajustes.fijo ?? 0));
+  const [ver, setVer] = useState(40);
   const sinCosto = autos.filter((a) => a.cost === null).length;
   return (
     <div className="space-y-4">
       <Encabezado
-        titulo="Rotación"
-        subtitulo="Cuánto lleva cada auto, cuánto cuesta tenerlo parado y qué hacer."
+        titulo="Autos parados"
+        subtitulo="Cuánto lleva cada auto sin venderse, cuánto cuesta esperar y qué hacer."
         acciones={
           d?.puede_ajustar && (
             <Link to="/configuracion" className="btn-secundario px-3" aria-label="Cambiar la tasa y los gastos">
@@ -84,18 +87,14 @@ export function Rotacion() {
         <Vacio icono={<CircleDollarSign className="size-7" />} titulo="No hay autos por vender aquí" />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-            <Cifra n={precioCorto(suma(autos, (a) => a.por_dia))} t="cuesta cada día tener estos autos" />
-            <Cifra n={precioCorto(suma(autos, (a) => a.acumulado))} t="llevan acumulado desde que llegaron" />
-            <Cifra n={precioCorto(suma(autos, (a) => a.cost ?? 0))} t="de dinero metido en inventario" />
-            <Cifra n={String(Math.round(suma(autos, (a) => a.dias) / autos.length))} t="días llevan en promedio" />
+          <div className="grid grid-cols-3 gap-2">
+            <Cifra n={String(autos.length)} t="autos por vender" />
+            <Cifra n={precioCorto(suma(autos, (a) => a.por_dia))} t="cuestan juntos cada día" />
+            <Cifra n={precioCorto(suma(autos, (a) => a.acumulado))} t="han costado desde que llegaron" />
           </div>
-          <p className="text-xs text-slate-600">
-            Es un cálculo: {d.ajustes.tasa} % anual sobre lo que costó cada auto, más {precio(d.ajustes.fijo)} al día de gasto fijo
-            {d.ajustes.gracia ? `; los nuevos no pagan intereses los primeros ${d.ajustes.gracia} días` : ''}.{sinCosto ? ` A ${sinCosto} les falta anotar su costo.` : ''}
-          </p>
           <section className="tarjeta p-4">
-            <h2 className="mb-2 font-semibold text-slate-900">Autos por días en inventario</h2>
+            <h2 className="font-semibold text-slate-900">¿Cuánto llevan sin venderse?</h2>
+            <p className="mb-3 text-sm text-slate-600">Cada barra cuenta los autos que llevan esos días en la agencia, desde que se dieron de alta. Lo ideal es que las de abajo sean cortas.</p>
             <ul className="space-y-1">
               {RANGOS.map((r) => {
                 const n = autos.filter((a) => a.rango === r.clave).length;
@@ -108,8 +107,8 @@ export function Rotacion() {
                     >
                       <span className="w-32 shrink-0 text-slate-700">{r.nombre}</span>
                       <span className="flex min-w-0 flex-1 items-center gap-2">
-                        <span className={`block h-4 rounded-r ${!rango || rango === r.clave ? 'bg-marca-600' : 'bg-marca-300'}`} style={{ width: `calc((100% - 2rem) * ${n / mayor})`, minWidth: n ? 3 : 0 }} />
-                        <b className="text-slate-900 tabular-nums">{n}</b>
+                        <span className={`block h-4 rounded-r ${!rango || rango === r.clave ? 'bg-marca-600' : 'bg-marca-300'}`} style={{ width: `calc((100% - 4.5rem) * ${n / mayor})`, minWidth: n ? 3 : 0 }} />
+                        <b className="text-slate-900 tabular-nums">{n} {n === 1 ? 'auto' : 'autos'}</b>
                       </span>
                     </button>
                   </li>
@@ -118,8 +117,26 @@ export function Rotacion() {
             </ul>
             <p className="mt-2 text-sm text-slate-600">{accion ? <><b className="text-slate-900">Qué hacer:</b> {accion.accion}</> : 'Toca un renglón para ver esos autos y qué conviene hacer.'}</p>
           </section>
+          {ejemplo && (
+            <section className="tarjeta p-4 text-sm text-slate-700">
+              <h2 className="mb-1 text-base font-semibold text-slate-900">¿De dónde sale el costo?</h2>
+              <p className="mb-2">Mientras un auto no se vende, el dinero que costó paga intereses, y además hay gastos como lavarlo, asegurarlo y guardarlo. Por ejemplo, {ejemplo.label}:</p>
+              <dl className="max-w-md divide-y divide-slate-100">
+                <Renglon t={`Intereses: costó ${precio(ejemplo.cost)}, al ${d.ajustes.tasa} % al año`} n={`${precio(ejemplo.por_dia - d.ajustes.fijo)} al día`} />
+                <Renglon t="Gastos fijos" n={`${precio(d.ajustes.fijo)} al día`} />
+                <Renglon t="Cuesta" n={`${precio(ejemplo.por_dia)} al día`} />
+                <Renglon t={`Lleva ${ejemplo.dias} ${ejemplo.dias === 1 ? 'día' : 'días'}, así que ha costado`} n={precio(ejemplo.acumulado)!} fuerte />
+              </dl>
+              <p className="mt-2 text-[13px] text-slate-600">
+                Es un cálculo, no un cobro. {d.puede_ajustar ? 'La tasa y los gastos se cambian en «Tasa y gastos».' : 'La tasa y los gastos los pone Dirección.'}
+                {d.ajustes.gracia ? ` Los nuevos no pagan intereses los primeros ${d.ajustes.gracia} días.` : ''}
+                {sinCosto ? ` A ${sinCosto} ${sinCosto === 1 ? 'auto le' : 'autos les'} falta anotar cuánto costaron.` : ''}
+              </p>
+            </section>
+          )}
+          <h2 className="pt-1 font-semibold text-slate-900">{accion ? `${accion.nombre}: ${lista.length}` : 'Auto por auto, primero los que llevan más tiempo'}</h2>
           <ul className="grid gap-2 lg:grid-cols-2">
-            {lista.map((a) => (
+            {lista.slice(0, ver).map((a) => (
               <li key={a.id}>
                 <Link to={`/carros/${a.id}`} className="tarjeta block p-3 hover:shadow-md">
                   <span className="flex items-start justify-between gap-2">
@@ -135,15 +152,20 @@ export function Rotacion() {
                     </span>
                   </span>
                   <span className="mt-2 grid grid-cols-3 gap-2 text-xs text-slate-600">
-                    <Dato t="Cada día" n={precio(a.por_dia)!} />
-                    <Dato t="Lleva" n={precio(a.acumulado)!} />
-                    <Dato t="Ganancia hoy" n={a.margen === null ? '—' : precio(a.margen)!} rojo={a.margen !== null && a.margen < 0} />
+                    <Dato t="Cuesta al día" n={precio(a.por_dia)!} />
+                    <Dato t="Ha costado" n={precio(a.acumulado)!} />
+                    <Dato t="Ganarías hoy" n={a.margen === null ? '—' : precio(a.margen)!} rojo={a.margen !== null && a.margen < 0} />
                   </span>
                 </Link>
               </li>
             ))}
           </ul>
-          <p className="text-xs text-slate-600">«Ganancia hoy» es el precio menos lo que costó, sus gastos y lo que lleva parado. Es antes de impuestos y comisiones.</p>
+          {lista.length > ver && (
+            <button className="btn-secundario w-full" onClick={() => setVer(ver + 40)}>
+              Ver más ({lista.length - ver})
+            </button>
+          )}
+          <p className="text-[13px] text-slate-600">«Ganarías hoy» es el precio menos lo que costó, sus gastos y lo que lleva parado. Es antes de impuestos y comisiones.</p>
         </>
       )}
     </div>
@@ -160,4 +182,10 @@ const Dato = ({ t, n, rojo }: { t: string; n: string; rojo?: boolean }) => (
     {t}
     <b className={`block text-sm tabular-nums ${rojo ? 'text-red-700' : 'text-slate-900'}`}>{n}</b>
   </span>
+);
+const Renglon = ({ t, n, fuerte }: { t: string; n: string; fuerte?: boolean }) => (
+  <div className={`flex justify-between gap-4 py-1.5 ${fuerte ? 'font-bold text-slate-900' : ''}`}>
+    <dt>{t}</dt>
+    <dd className="shrink-0 text-slate-900 tabular-nums">{n}</dd>
+  </div>
 );

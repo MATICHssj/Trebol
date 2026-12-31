@@ -179,7 +179,7 @@ export function Prospectos() {
 export function ModalCliente({ cliente: l, carro, cerrar, hecho }: { cliente?: Prospecto; carro?: { id: string; label: string }; cerrar: () => void; hecho: (id: string) => void }) {
   const { yo } = useSesion();
   const jefe = !!yo && administraPersonal(yo);
-  const asesores = useDirectorio().filter((x) => x.role !== 'patio' && x.role !== 'caseta' && x.role !== 'valuador');
+  const asesores = useDirectorio().filter((x) => !['patio', 'caseta', 'valuador', 'preparador', 'taller'].includes(x.role));
   const { enviando, error, enviar } = useEnviar();
   const [f, setF] = useState({
     client_name: l?.client_name ?? '', client_phone: l?.client_phone ?? '', source: l?.source ?? 'piso', want: l?.want ?? '', want_kind: l?.want_kind ?? '', year_min: String(l?.year_min ?? ''),

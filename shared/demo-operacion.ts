@@ -126,11 +126,14 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
   }
 
   // ------------------------------------------------------------------ Órdenes de taller
-  const orden = (c: CarroDemo, taller: string | null, externo: string | null, work: string, quien: string, abrio: number, promete: number, estimado: number, fin?: { hace: number; costo: number; por: string }) => {
+  const orden = (c: CarroDemo, taller: string | null, externo: string | null, tareas: string[], quien: string, abrio: number, promete: number, estimado: number, fin?: { hace: number; costo: number; por: string }) => {
     const oid = id('o');
+    // Lo que lleva «*» ya se hizo
+    const cosas = tareas.map((x) => ({ n: x.replace('*', ''), ...(fin || x.startsWith('*') ? { by: 'Ramón Cota', at: hace(fin?.hace ?? 4) } : {}) }));
+    const work = cosas.length === 1 ? `${cosas[0].n}.` : `${cosas.map((x) => x.n).join('; ')}.`;
     const donde = taller ? lugar[taller].name : externo!;
     poner('work_orders', {
-      id: oid, car_id: c.id, agency_id: taller ? lugar[taller].id : null, shop_name: externo, work, estimate: estimado, final_cost: fin?.costo ?? null, promised_on: dia(promete),
+      id: oid, car_id: c.id, agency_id: taller ? lugar[taller].id : null, shop_name: externo, work, tasks: JSON.stringify(cosas), estimate: estimado, final_cost: fin?.costo ?? null, promised_on: dia(promete),
       status: fin ? 'terminada' : 'abierta', created_by: u(quien), created_at: hace(abrio), closed_by: fin ? u(fin.por) : null, closed_at: fin ? hace(fin.hace) : null, close_notes: null,
     });
     evento(c.id, quien, 'taller', `Abrió una orden en ${donde}: ${work} Prometido para el ${corta(dia(promete))}.`, hace(abrio));
@@ -139,11 +142,12 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
       poner('expenses', { id: id('g'), car_id: c.id, kind: 'taller', description: `${work.replace(/\.$/, '')} (${donde})`, amount: fin.costo, spent_on: dia(-Math.round(fin.hace / 24)), order_id: oid, created_by: u(fin.por), created_at: hace(fin.hace) });
     }
   };
-  orden(porModelo('CX-5'), 'hojalateria', null, 'Reparar la defensa y pintar la salpicadera.', 'ale', 20, 3, 14500);
-  orden(porModelo('RAV4', 'seminuevo'), 'suspension', null, 'Cambiar amortiguadores delanteros y alinear.', 'ivan', 24 * 3, -1, 9800);
-  orden(porModelo('Tiguan'), null, 'Detallado a domicilio', 'Pulido, lavado de interiores y fotos.', 'ale', 24 * 2, 1, 3200);
-  orden(porModelo('3'), 'hojalateria', null, 'Pintar una puerta y pulir.', 'ale', 24 * 15, -10, 6500, { hace: 24 * 10, costo: 6900, por: 'ale' });
-  orden(porModelo('Kicks'), null, 'Servicio de la agencia', 'Servicio mayor y balatas.', 'karla', 24 * 34, -31, 7200, { hace: 24 * 31, costo: 7200, por: 'karla' });
+  orden(porModelo('CX-5'), 'hojalateria', null, ['*Reparar la defensa', 'Pintar la salpicadera', 'Pulir y lavar'], 'ale', 20, 3, 14500);
+  orden(porModelo('RAV4', 'seminuevo'), 'suspension', null, ['*Cambiar amortiguadores delanteros', 'Alinear y balancear', 'Probarlo en la calle'], 'ivan', 24 * 3, -1, 9800);
+  orden(porModelo('Tiguan'), null, 'Detallado a domicilio', ['Pulido', 'Lavado de interiores', 'Fotos'], 'ale', 24 * 2, 1, 3200);
+  orden(porModelo('3'), 'hojalateria', null, ['Pintar una puerta', 'Pulir'], 'ale', 24 * 15, -10, 6500, { hace: 24 * 10, costo: 6900, por: 'ale' });
+  orden(porModelo('Kicks'), null, 'Servicio de la agencia', ['Servicio mayor', 'Cambiar balatas'], 'karla', 24 * 34, -31, 7200, { hace: 24 * 31, costo: 7200, por: 'karla' });
+  orden(porModelo('Ranger'), 'suspension', null, ['Revisar el ruido de la dirección', 'Cambiar rótulas'], 'ale', 3, 4, 5400);
 
   // ------------------------------------------------------------------ Citas y pruebas de manejo
   let tel = 100;
@@ -240,7 +244,7 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
   });
 
   // ------------------------------------------------------------------ Un año de ventas ya entregadas
-  const VENDE: Record<string, string[]> = { toyota1: ['luis', 'luis', 'hector'], toyota2: ['daniel', 'daniel', 'ricardo'], honda: ['paola', 'paola', 'monica'], kia: ['diana'], semi1: ['sofia', 'sofia', 'luis'], semi2: ['oscar'], ...Object.fromEntries(extras.map((x) => [x.ag, [x.asesor]])) };
+  const VENDE: Record<string, string[]> = { toyota1: ['luis', 'luis', 'hector', 'sofia'], toyota2: ['daniel', 'daniel', 'ricardo'], honda: ['paola', 'paola', 'monica'], kia: ['diana'], semi1: ['sofia', 'sofia', 'luis'], semi2: ['oscar'], ...Object.fromEntries(extras.map((x) => [x.ag, [x.asesor]])) };
   const CLIENTES = ['Adriana Solís', 'Benjamín Rosas', 'Carmen Aguirre', 'David Palacios', 'Elena Figueroa', 'Fabián Cortés', 'Graciela Nava', 'Hernán Bravo', 'Irene Zamora', 'Joaquín Tello', 'Leticia Vera', 'Manuel Arriaga', 'Nora Celis', 'Pablo Miranda', 'Rebeca Luna', 'Saúl Ibáñez', 'Tania Orozco', 'Víctor Manzo', 'Ximena Rubio', 'Yolanda Prieto'];
   const PATIOS = ['toyota1', 'toyota2', 'honda', 'kia', 'semi1', 'semi2', ...extras.map((x) => x.ag)];
   const plantillas = carros.filter((c) => PATIOS.includes(c.ag) && c.version);
@@ -252,16 +256,20 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
   let cliente = 0;
   POR_MES.forEach((cuantas, i) => {
     const inicio = new Date(Date.UTC(anio, mes - 1 - (11 - i), 1));
-    const dias = i === 11 ? Number(hoy.slice(8)) - 1 : new Date(Date.UTC(anio, mes - (11 - i), 0)).getUTCDate();
-    const n = i === 11 ? Math.round((cuantas * dias) / 30) : cuantas;
+    const dias = i === 11 ? Math.max(1, Number(hoy.slice(8)) - 1) : new Date(Date.UTC(anio, mes - (11 - i), 0)).getUTCDate();
+    // También al empezar el mes hay ventas que enseñar
+    const n = i === 11 ? Math.max(TURNO.length + 2, Math.round((cuantas * dias) / 30)) : cuantas;
     for (let k = 0; k < n; k++) {
-      const suyos = plantillas.filter((x) => i === 11 && x.ag === TURNO[k % TURNO.length]);
+      // La última del mes: Sofía, de seminuevos, vende un nuevo
+      const cruzada = i === 11 && k === n - 1;
+      const suyos = plantillas.filter((x) => i === 11 && x.ag === (cruzada ? 'toyota1' : TURNO[k % TURNO.length]));
       const deLinea = suyos.filter((x) => x.condition === (x.ag.startsWith('semi') ? 'seminuevo' : 'nuevo'));
       const opciones = deLinea.length ? deLinea : suyos.length ? suyos : plantillas;
       const c = opciones[entre(0, opciones.length - 1)];
       const nuevo = c.condition === 'nuevo';
       const dVenta = new Date(inicio.getTime() + Math.floor(((k + azar()) / n) * dias) * 86_400_000).toISOString().slice(0, 10);
-      const venta = a(dVenta, `${entre(11, 18)}:${entre(10, 55)}`);
+      const aLas = a(dVenta, `${entre(11, 18)}:${entre(10, 55)}`);
+      const venta = i === 11 && Date.parse(aLas) > ahora - 3 * 3_600_000 ? new Date(ahora - (n - k + 3) * 20 * 60_000).toISOString() : aLas;
       const tardo = nuevo ? entre(9, 48) : entre(18, 85);
       const alta = new Date(Date.parse(venta) - tardo * 86_400_000).toISOString();
       const entregaMs = Math.min(Date.parse(venta) + entre(1, 6) * 86_400_000, ahora - 2 * 3_600_000);
@@ -269,7 +277,7 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
       const lista = cien(c.price * (0.94 + azar() * 0.08));
       const vendidoEn = cien(lista * (0.965 + azar() * 0.035));
       const costo = cien(lista * (nuevo ? 0.9 + azar() * 0.035 : 0.79 + azar() * 0.09));
-      const quien = VENDE[c.ag][i === 11 ? Math.floor(k / TURNO.length) % VENDE[c.ag].length : entre(0, VENDE[c.ag].length - 1)];
+      const quien = cruzada ? 'sofia' : VENDE[c.ag][i === 11 ? Math.floor(k / TURNO.length) % VENDE[c.ag].length : entre(0, VENDE[c.ag].length - 1)];
       const para = CLIENTES[cliente++ % CLIENTES.length];
       const year = c.year - (i < 5 && nuevo ? 1 : 0);
       const stock = `${nuevo ? 'N' : 'S'}-${String((serie += 7)).padStart(5, '0')}`;
@@ -382,6 +390,12 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
     poner('searches', { id: id('z'), agency_id: lugar.toyota1.id, user_id: u(k % 2 ? 'luis' : 'juan'), with_app: 0, seconds: min * 60 + k * 3, found: min > 25 ? 0 : 1, notes: null, created_at: hace(24 * (62 + k)) }));
   [95, 60, 140, 45, 80, 110, 70, 55, 90, 65, 120, 50].forEach((seconds, k) =>
     poner('searches', { id: id('z'), agency_id: lugar.toyota1.id, user_id: u(k % 2 ? 'juan' : 'luis'), with_app: 1, seconds, found: 1, notes: null, created_at: hace(24 * (k + 1)) }));
+  // Comisiones de ejemplo: cada gerente pone las suyas en el reporte de ventas
+  for (const k of Object.keys(VENDE)) {
+    if (!k.startsWith('semi')) poner('commissions', { agency_id: lugar[k].id, condition: 'nuevo', seller_id: '', kind: 'precio', value: 1, bonus_cars: 4, bonus_amount: 5000, updated_by: u('fer'), updated_at: hace(24 * 20) });
+    poner('commissions', { agency_id: lugar[k].id, condition: 'seminuevo', seller_id: '', kind: 'ganancia', value: 12, bonus_cars: null, bonus_amount: null, updated_by: u('fer'), updated_at: hace(24 * 20) });
+  }
+  poner('commissions', { agency_id: lugar.toyota1.id, condition: 'nuevo', seller_id: u('luis'), kind: 'precio', value: 1.2, bonus_cars: 4, bonus_amount: 5000, updated_by: u('hector'), updated_at: hace(24 * 12) });
   poner('settings', { key: 'valor', value: JSON.stringify({ busquedas_dia: 20, costo_hora: 80 }), updated_by: u('fer'), updated_at: hace(24 * 5) });
 
   // ------------------------------------------------------------------ Seguimiento de clientes

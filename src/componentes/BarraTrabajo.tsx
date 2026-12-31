@@ -3,11 +3,10 @@ import { CalendarPlus, CarFront, ClipboardCheck, Contact, Plus, Search } from 'l
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import type { Prospecto } from '../../shared/clientes';
-import { normalizar } from '../../shared/texto';
+import { tipoMesa } from '../../shared/mesa';
 import { agregaAutos } from '../../shared/reglas';
 import type { Carro } from '../../shared/tipos';
 import { api } from '../api';
-import { veClientes } from '../secciones';
 import { useSesion, type Yo } from '../sesion';
 import { nombreEstado, tituloCarro, useDebounce } from '../util';
 import { FotoCarro } from './ui';
@@ -35,7 +34,8 @@ export function useMenu<T extends HTMLElement>() {
 /** Lo que cada quien puede empezar con un toque. */
 export function accionesNuevas(yo: Yo): { a: string; nombre: string; icono: ReactNode }[] {
   const usa = (m: string) => !yo.apagados.includes(m);
-  const clientes = veClientes(yo);
+  // Los gerentes no atienden clientes: supervisan a quien los atiende
+  const clientes = tipoMesa(yo) === 'ventas';
   return [
     ...(clientes && usa('prospectos') ? [{ a: '/prospectos?nuevo=1', nombre: 'Cliente', icono: <Contact className="size-4" /> }] : []),
     ...(clientes && usa('citas') ? [{ a: '/citas?nuevo=1', nombre: 'Cita', icono: <CalendarPlus className="size-4" /> }] : []),
@@ -74,17 +74,16 @@ export function BuscadorGeneral() {
   const [q, setQ] = useState('');
   const [r, setR] = useState<{ q: string; autos: Carro[]; clientes: Prospecto[] } | null>(null);
   const t = useDebounce(q.trim(), 250);
-  const clientes = !!yo && veClientes(yo) && usa('prospectos');
+  const clientes = !!yo && tipoMesa(yo) === 'ventas' && usa('prospectos');
   useEffect(() => {
     if (t.length < 2) return setR(null);
     let vigente = true;
     Promise.all([
       api<Carro[]>(`/carros?limite=6&q=${encodeURIComponent(t)}`),
-      clientes ? api<{ lista: Prospecto[] }>('/prospectos') : Promise.resolve({ lista: [] as Prospecto[] }),
+      clientes ? api<{ lista: Prospecto[] }>(`/prospectos?q=${encodeURIComponent(t)}`) : Promise.resolve({ lista: [] as Prospecto[] }),
     ])
       .then(([autos, p]) => {
-        const n = normalizar(t);
-        if (vigente) setR({ q: t, autos, clientes: p.lista.filter((l) => normalizar(`${l.client_name} ${l.client_phone ?? ''}`).includes(n)).slice(0, 5) });
+        if (vigente) setR({ q: t, autos, clientes: p.lista.slice(0, 5) });
       })
       .catch(() => vigente && setR(null));
     return () => {

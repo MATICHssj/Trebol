@@ -1,17 +1,25 @@
 // El panel de trabajo: qué ve cada puesto al entrar. Lo usan el servidor y la pantalla.
-import type { EtapaCliente, Prospecto } from './clientes';
+import type { Prospecto } from './clientes';
 import { administraPersonal, type Actor } from './roles';
-import type { Avaluo, Cita } from './tipos';
+import type { Avaluo, Cita, OrdenTaller } from './tipos';
 
-export type TipoMesa = 'ventas' | 'avaluos' | 'patio' | 'vigilancia' | 'gerencia';
+export type TipoMesa = 'ventas' | 'avaluos' | 'patio' | 'preparacion' | 'taller' | 'vigilancia' | 'gerencia';
 
 export function tipoMesa(u: Actor): TipoMesa {
   if (administraPersonal(u)) return 'gerencia';
   if (u.permissions.includes('carros.vender')) return 'ventas';
   if (u.permissions.includes('carros.agregar')) return 'avaluos';
+  if (!u.permissions.includes('carros.mover')) {
+    if (u.permissions.includes('taller.trabajar')) return 'taller';
+    if (u.permissions.includes('autos.preparar')) return 'preparacion';
+  }
   if (!u.permissions.includes('carros.mover') && u.permissions.includes('caseta.revisar')) return 'vigilancia';
   return 'patio';
 }
+
+/** Mueve los autos de una etapa de preparación a otra. Los asesores solo consultan cuándo estarán listos. */
+export const preparaAutos = (u: Actor) =>
+  u.permissions.includes('autos.preparar') || u.permissions.includes('carros.editar') || (u.permissions.includes('carros.mover') && tipoMesa(u) !== 'ventas');
 
 export interface MesVenta {
   mes: string;
@@ -63,6 +71,45 @@ export interface MesaPatio {
   preparacion: PasoMesa[] | null;
   conteo: { cuando: string; faltaron: number } | null;
 }
+/** Lavado y preparación: los autos de su agencia y en qué etapa va cada uno */
+export interface MesaPreparacion {
+  tipo: 'preparacion';
+  autos: (PasoMesa & { spot: string | null })[];
+  listos_7: number;
+}
+export interface MesaTaller {
+  tipo: 'taller';
+  ordenes: OrdenTaller[];
+  /** Vienen en camino y todavía no tienen orden */
+  llegan: AutoMesa[];
+  terminadas_30: number;
+}
+/** Un auto vendido este mes. Sin precio: solo qué fue y quién lo vendió */
+export interface AutoVendido {
+  id: string;
+  label: string;
+  condition: string;
+  agency_name: string | null;
+  seller_id: string;
+  seller_name: string;
+  seller_area: string | null;
+  sold_at: string;
+}
+export interface ResumenAgencia {
+  id: string;
+  name: string;
+  ventas: number | null;
+  nuevos: number;
+  seminuevos: number;
+  monto: number;
+  meta: number;
+  inventario: number;
+  apartados: number;
+  lentos: number;
+  preparacion: number;
+  taller: number;
+  sin_registro: number;
+}
 export interface PersonaMesa {
   id: string;
   name: string;
@@ -75,7 +122,9 @@ export interface PersonaMesa {
   puede_meta: boolean;
   clientes: number;
   atrasados: number;
-  citas_hoy: number;
+  apartados: number;
+  /** Lo que vendió este mes en la línea del gerente */
+  vendidos: AutoVendido[];
   avaluos: number;
   traslados: number;
   salidas: number;
@@ -86,12 +135,11 @@ export interface MesaGerencia {
   alcance: { todas: boolean; linea: string | null; agencias: { id: string; name: string }[] };
   /** null si no tiene el permiso del reporte de ventas */
   ventas: { mes: number; monto: number; meta: number; otros: number; meses: MesVenta[] } | null;
-  cifras: { inventario: number; apartados: number; por_entregar: number; lentos: number; clientes: number; atrasados: number; por_valuar: number; sin_registro: number };
-  embudo: { etapa: EtapaCliente; n: number }[] | null;
+  cifras: { inventario: number; apartados: number; por_entregar: number; lentos: number; por_valuar: number; sin_registro: number };
   equipo: PersonaMesa[];
-  lentos: (AutoMesa & { dias: number })[];
-  citas: Cita[] | null;
+  /** Vendidos por alguien de la otra línea: uno de seminuevos que vendió un nuevo, o al revés */
+  cruzadas: AutoVendido[];
   /** Solo si tiene más de una agencia a su cargo */
-  agencias: { id: string; name: string; ventas: number | null; inventario: number; atrasados: number }[];
+  agencias: ResumenAgencia[];
 }
-export type Mesa = MesaVentas | MesaAvaluos | MesaPatio | MesaGerencia | { tipo: 'vigilancia' };
+export type Mesa = MesaVentas | MesaAvaluos | MesaPatio | MesaPreparacion | MesaTaller | MesaGerencia | { tipo: 'vigilancia' };

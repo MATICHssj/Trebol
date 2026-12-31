@@ -72,7 +72,7 @@ async function antes(db: D1Database, id: string): Promise<string | null> {
 danos.post('/', async (c) => {
   const db = c.env.DB;
   const u = c.var.user;
-  if (!['carros.mover', 'carros.editar', 'carros.vender', 'caseta.revisar'].some((p) => (u.permissions as string[]).includes(p))) error(403, 'No tienes permiso para anotar daños.');
+  if (!['carros.mover', 'carros.editar', 'carros.vender', 'caseta.revisar', 'autos.preparar', 'taller.trabajar'].some((p) => (u.permissions as string[]).includes(p))) error(403, 'No tienes permiso para anotar daños.');
   const b = await c.req.json<Record<string, unknown>>();
   const carro = await buscarCarro(db, texto(b.car_id, 40) ?? '');
   if (carro.delivered_at) error(409, 'Ese auto ya se entregó a su dueño.');

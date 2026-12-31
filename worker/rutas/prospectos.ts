@@ -54,11 +54,18 @@ prospectos.get('/', async (c) => {
     w.push(`(l.seller_id = ? OR (l.agency_id IN (SELECT value FROM json_each(?))${linea ? ` AND ${DE_LINEA}` : ''}))`);
     p.push(u.id, mias, ...(linea ? [linea, linea] : []));
   }
+  // Nombre o teléfono, sin importar acentos ni espacios
+  const busca = normalizar(q.q ?? '').slice(0, 60);
   if (q.asesor) (w.push('l.seller_id = ?'), p.push(q.asesor));
   const { results: lista } = await db
-    .prepare(`${SELECT} WHERE ${w.join(' AND ')} ORDER BY ${q.ver === 'cerrados' ? 'l.closed_at DESC' : "COALESCE(l.next_on, '9999'), l.updated_at DESC"} LIMIT 500`)
+    .prepare(`${SELECT} WHERE ${w.join(' AND ')} ORDER BY ${q.ver === 'cerrados' ? 'l.closed_at DESC' : "COALESCE(l.next_on, '9999'), l.updated_at DESC"} LIMIT ${busca ? 5000 : 500}`)
     .bind(...p)
     .all<Prospecto>();
+  if (busca) {
+    const tel = busca.replace(/\D/g, '');
+    const l = lista.filter((x) => normalizar(x.client_name).includes(busca) || (tel.length >= 4 && (x.client_phone ?? '').replace(/\D/g, '').includes(tel)));
+    return c.json({ lista: l.slice(0, 20), equipo: [] });
+  }
   const equipo = jefe
     ? (
         await db

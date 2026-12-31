@@ -38,7 +38,7 @@ export function Configuracion() {
           />
           <Numeros
             titulo="Costo de tener un auto parado"
-            texto="Con esto se calcula Rotación. Los números que vienen puestos son de ejemplo: usa los de tu financiera y los tuyos."
+            texto="Con esto se calcula «Autos parados». Los números que vienen puestos son de ejemplo: usa los de tu financiera y los tuyos."
             ruta="/ajustes/rotacion"
             valores={datos.rotacion as unknown as Record<string, number>}
             campos={[

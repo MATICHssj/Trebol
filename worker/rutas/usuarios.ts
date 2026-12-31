@@ -166,7 +166,7 @@ usuarios.put('/:id', async (c) => {
     const pedidas = [...new Set(b.agencias.map((x) => String(x)))];
     if (pedidas.length) {
       const { results } = await db
-        .prepare(`SELECT id FROM agencies WHERE kind IN ('agencia', 'bodega') AND id IN (${pedidas.map(() => '?').join(',')})`)
+        .prepare(`SELECT id FROM agencies WHERE kind IN ('agencia', 'bodega', 'taller') AND id IN (${pedidas.map(() => '?').join(',')})`)
         .bind(...pedidas)
         .all<{ id: string }>();
       if (results.length !== pedidas.length) error(400, 'Alguna agencia no existe');

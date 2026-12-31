@@ -31,8 +31,8 @@ const PASOS: Paso[] = [
     persona: 'fernanda@demo.mx',
     ruta: '/',
     texto:
-      'Cada quien entra a su propio panel. Fernanda es la gerente general: ve cuánto se vendió, cómo va cada asesor contra su meta, a qué clientes nadie ha llamado y qué pasó en cada agencia. Los lugares, las personas y los autos son de ejemplo.',
-    haz: 'Mira «Tus asesores» y toca «Cambiar meta» en uno. Más abajo está «Por agencia».',
+      'Cada quien entra a su propio panel. Fernanda es la gerente general: ve cada agencia en un renglón, con lo que vendió contra su meta, sus autos y lo que hay que revisar. Los lugares, las personas y los autos son de ejemplo.',
+    haz: 'Mira «Tus agencias este mes». Más abajo están los que vendieron fuera de su línea.',
   },
   {
     titulo: '¿Dónde está la {Sienna}?',
@@ -136,19 +136,19 @@ const PASOS: Paso[] = [
   },
   {
     titulo: 'Seminuevos listos más rápido',
-    persona: 'alejandra@demo.mx',
-    ruta: '/preparacion',
+    persona: 'roberto@demo.mx',
+    ruta: '/',
     texto:
-      'Un auto que no está listo no se vende. Aquí se ve en qué etapa va cada seminuevo, cuántos días lleva ahí y dónde se atoran más. Lo que se pasa de tiempo sale en rojo.',
-    haz: 'En la Tiguan toca «Pasar a otra etapa» y mándala a «Fotos y precio».',
+      'Un auto que no está listo no se vende. Roberto lava y prepara los autos en la agencia. Solo ve los que le tocan, en qué etapa van y cuáles van atrasados. Cuando un auto queda listo, la app les avisa a los vendedores.',
+    haz: 'En un auto toca «Ya quedó». Pasa solo a la siguiente etapa.',
   },
   {
     titulo: 'El taller, con fecha prometida',
-    persona: 'alejandra@demo.mx',
-    ruta: '/taller',
+    persona: 'ramon@demo.mx',
+    ruta: '/',
     texto:
-      'Cada orden dice qué se le va a hacer al auto, en qué taller, cuánto cuesta y para cuándo lo prometieron. Si el taller se atrasa, la app lo avisa. Al terminar, el costo se suma solo a los gastos de ese auto.',
-    haz: 'La RAV4 va un día tarde. Toca «Ya quedó» y anota cuánto costó.',
+      'Ramón trabaja en el taller. Ve qué autos tiene, cuáles vienen, qué hacerle a cada uno, para cuándo y a qué agencia regresa. No ve ventas ni clientes. Si se atrasa, la app le avisa a quien mandó el auto.',
+    haz: 'La RAV4 va un día tarde. Marca lo que falta y toca «Ya quedó».',
   },
   {
     titulo: 'Papeles, gastos y ganancia',
@@ -250,15 +250,15 @@ const PASOS: Paso[] = [
     persona: 'fernanda@demo.mx',
     ruta: '/ventas',
     texto:
-      'Ventas por mes, por agencia y por asesor, la ganancia y cuántos días tarda en venderse cada auto, comparado con el periodo anterior. Un gerente solo ve lo de sus agencias. Se descarga en Excel.',
-    haz: 'Cambia entre «3 meses» y «6 meses», y elige una agencia.',
+      'Ventas por mes, por agencia y por asesor, la ganancia y cuántos días tarda en venderse cada auto, comparado con el periodo anterior. Cada gerente pone cómo se pagan las comisiones y elige qué quiere ver. Solo ve lo de sus agencias.',
+    haz: 'Baja a «Comisiones» y toca «Cambiar comisiones». Luego toca «Personalizar».',
   },
   {
     titulo: 'Lo que cuesta un auto parado',
     persona: 'fernanda@demo.mx',
     ruta: '/rotacion',
     texto:
-      'Cada día que un auto no se vende cuesta intereses y gastos. La app lo calcula auto por auto, dice cuánto se ganaría hoy y qué conviene hacer según los días que lleva. La tasa y los gastos son de ejemplo: cada grupo pone los suyos.',
+      'Cada día que un auto no se vende cuesta intereses y gastos. La app lo calcula auto por auto, explica de dónde sale la cuenta y dice qué conviene hacer según los días que lleva. La tasa y los gastos son de ejemplo: cada grupo pone los suyos.',
     haz: 'Toca «Más de 90 días» para ver esos autos y la recomendación.',
   },
   {

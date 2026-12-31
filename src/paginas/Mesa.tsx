@@ -1,11 +1,11 @@
 // «Mi panel»: lo primero que ve cada quien al entrar. Una pantalla por tipo de trabajo; en la computadora se trabaja desde aquí y en
 // el celular se revisa rápido. Lo que trae cada una lo decide el servidor (worker/rutas/mesa.ts).
-import { AlertTriangle, BadgeDollarSign, CalendarDays, CarFront, ClipboardCheck, Contact, DoorOpen, Handshake, Hourglass, KeyRound, ListChecks, PackageCheck, Phone, SprayCan, Target, ThumbsUp, Trophy, Truck, type LucideIcon } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { AlertTriangle, ArrowRight, BadgeDollarSign, CalendarDays, CarFront, Check, ChevronDown, ClipboardCheck, DoorOpen, Handshake, Hourglass, KeyRound, ListChecks, PackageCheck, Phone, ShieldAlert, SprayCan, Target, ThumbsUp, Trophy, Truck, Wrench, type LucideIcon } from 'lucide-react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Prospecto } from '../../shared/clientes';
-import { nombreEtapa } from '../../shared/control';
-import type { AutoMesa, Mesa as DatosMesa, MesaAvaluos, MesaGerencia, MesaPatio, MesaVentas, MesVenta, PasoMesa, PersonaMesa } from '../../shared/mesa';
+import { ETAPAS, nombreEtapa } from '../../shared/control';
+import type { AutoMesa, AutoVendido, Mesa as DatosMesa, MesaAvaluos, MesaGerencia, MesaPatio, MesaPreparacion, MesaTaller, MesaVentas, MesVenta, PasoMesa, PersonaMesa } from '../../shared/mesa';
 import type { Avaluo, Cita } from '../../shared/tipos';
 import { api } from '../api';
 import { Contacto, diaBreve, diaMx, horaMx, PieFormulario, useEnviar } from '../apoyo';
@@ -18,6 +18,9 @@ import { useSesion } from '../sesion';
 import { hace, numero, precio, tituloCarro, useDatos } from '../util';
 import { PrimerosPasos } from './Ayuda';
 import { Caseta } from './Caseta';
+import { ModalEtapa } from './Preparacion';
+import { OrdenDeTaller } from './Taller';
+import { precioCorto } from './Ventas';
 
 export function Mesa() {
   const { yo } = useSesion();
@@ -40,7 +43,9 @@ export function Mesa() {
       {d.tipo === 'avaluos' && <DeAvaluos d={d} />}
       {d.tipo === 'patio' && <DePatio d={d} />}
       {d.tipo === 'gerencia' && <DeGerencia d={d} recargar={() => recargar(true)} />}
-      {d.tipo !== 'vigilancia' && <ElGrupo mias={d.tipo === 'gerencia' ? d.agencias : undefined} />}
+      {d.tipo === 'preparacion' && <DePreparacion d={d} recargar={() => recargar(true)} />}
+      {d.tipo === 'taller' && <DeTaller d={d} recargar={() => recargar(true)} />}
+      {d.tipo !== 'vigilancia' && d.tipo !== 'preparacion' && d.tipo !== 'taller' && !(d.tipo === 'gerencia' && (d.alcance.todas || d.agencias.length < 2)) && <ElGrupo mias={d.tipo === 'gerencia' ? d.agencias : undefined} />}
     </div>
   );
 }
@@ -77,9 +82,17 @@ function frase(d: DatosMesa): string {
     return hay ? `${hay[0].toUpperCase()}${hay.slice(1)}.` : 'Hoy no hay autos en camino.';
   }
   if (d.tipo === 'vigilancia') return 'Escanea el auto, mira si puede salir y firma.';
+  if (d.tipo === 'preparacion') {
+    const tarde = d.autos.filter((x) => x.tarde).length;
+    return d.autos.length ? `${n(d.autos.length, 'auto por preparar', 'autos por preparar')}.${tarde ? ` ${n(tarde, 'va atrasado', 'van atrasados')}: empieza por ahí.` : ''}` : 'No hay autos por preparar.';
+  }
+  if (d.tipo === 'taller') {
+    const tarde = d.ordenes.filter((o) => o.promised_on && o.promised_on < hoy).length;
+    return d.ordenes.length ? `${n(d.ordenes.length, 'auto por terminar', 'autos por terminar')}.${tarde ? ` ${n(tarde, 'ya debía estar listo', 'ya debían estar listos')}.` : ''}` : 'No hay autos por arreglar.';
+  }
   if (!d.ventas) return `Hay ${n(d.cifras.inventario, 'auto', 'autos')} en inventario.`;
   const falta = d.ventas.meta - d.ventas.mes;
-  return `Tu equipo lleva ${n(d.ventas.mes, 'auto vendido', 'autos vendidos')} este mes.${falta > 0 ? ` ${falta === 1 ? 'Falta 1' : `Faltan ${falta}`} para la meta.` : d.ventas.meta ? ' ¡Meta cumplida!' : ''}`;
+  return `${d.alcance.todas ? 'El grupo' : 'Tu equipo'} lleva ${n(d.ventas.mes, 'auto vendido', 'autos vendidos')} este mes.${falta > 0 ? ` ${falta === 1 ? 'Falta 1' : `Faltan ${falta}`} para la meta.` : d.ventas.meta ? ' ¡Meta cumplida!' : ''}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -180,8 +193,7 @@ function Avance({ n, meta }: { n: number; meta: number }) {
   );
 }
 
-function Agenda({ citas, conAsesor }: { citas: Cita[]; conAsesor?: boolean }) {
-  const { yo } = useSesion();
+function Agenda({ citas }: { citas: Cita[] }) {
   const hoy = diaMx();
   return (
     <Bloque titulo="Citas" n={citas.length} a="/citas" ver="Ver agenda">
@@ -200,7 +212,7 @@ function Agenda({ citas, conAsesor }: { citas: Cita[]; conAsesor?: boolean }) {
                   <span className="min-w-0 flex-1">
                     <b className="block truncate text-sm text-slate-900">{x.client_name}</b>
                     <span className="block truncate text-[13px] text-slate-600">
-                      {[x.kind === 'prueba' ? 'Prueba' : 'Visita', x.car_label, conAsesor && x.seller_id !== yo?.id ? x.seller_name?.split(' ')[0] : null].filter(Boolean).join(' · ')}
+                      {[x.kind === 'prueba' ? 'Prueba' : 'Visita', x.car_label].filter(Boolean).join(' · ')}
                     </span>
                   </span>
                   {!!x.to_confirm && !paso && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">Por confirmar</span>}
@@ -451,20 +463,60 @@ function ModalMeta({ p, cerrar, hecho }: { p: PersonaMesa; cerrar: () => void; h
   );
 }
 
+const deLinea = (x: string | null) => (x === 'nuevo' ? 'nuevos' : 'seminuevos');
+const autos = (n: number) => `${n} ${n === 1 ? 'auto' : 'autos'}`;
+
+/** Los autos que vendió alguien este mes. Se marca el que no es de su línea. */
+function Vendidos({ lista }: { lista: AutoVendido[] }) {
+  if (!lista.length) return <p className="py-1 text-sm text-slate-600">Todavía no vende este mes.</p>;
+  return (
+    <ul className="grid gap-x-6 md:grid-cols-2">
+      {lista.map((v) => (
+        <li key={v.id} className="flex items-baseline gap-2 py-1 text-sm">
+          <Link to={`/carros/${v.id}`} className="min-w-0 truncate font-medium text-slate-900 hover:underline">
+            {v.label}
+          </Link>
+          {v.seller_area && v.seller_area !== v.condition && (
+            <span className="shrink-0 rounded-full bg-oro-100 px-2 py-0.5 text-xs font-semibold text-slate-900">{v.condition === 'nuevo' ? 'Nuevo' : 'Seminuevo'}</span>
+          )}
+          <span className="ml-auto shrink-0 text-[13px] text-slate-600">{diaBreve(diaMx(v.sold_at))}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Equipo({ d, recargar }: { d: MesaGerencia; recargar: () => void }) {
   const [meta, setMeta] = useState<PersonaMesa | null>(null);
   const [todos, setTodos] = useState(false);
-  const asesores = d.equipo.filter((p) => p.role === 'vendedor').sort((a, b) => (b.ventas ?? 0) - (a.ventas ?? 0) || b.clientes - a.clientes);
-  const vista = todos ? asesores : asesores.slice(0, 5);
+  const [abierta, setAbierta] = useState<string | null>(null);
+  const asesores = d.equipo.filter((p) => p.role === 'vendedor').sort((a, b) => (b.ventas ?? 0) - (a.ventas ?? 0) || b.apartados - a.apartados);
+  const vista = todos ? asesores : asesores.slice(0, 6);
+  // Lo de su línea y, si vendió de la otra, también
+  const vendio = (p: PersonaMesa) => [...p.vendidos, ...d.cruzadas.filter((v) => v.seller_id === p.id && !p.vendidos.some((x) => x.id === v.id))];
+  const fuera = (p: PersonaMesa) => vendio(p).length - p.vendidos.length;
+  const lleva = (p: PersonaMesa) => (
+    <>
+      {p.apartados} {p.apartados === 1 ? 'apartado' : 'apartados'}
+      {p.clientes > 0 && ` · atiende a ${p.clientes}`}
+      {p.atrasados > 0 && <b className="font-semibold text-red-700"> · {p.atrasados} sin llamar</b>}
+    </>
+  );
   const metaDe = (p: PersonaMesa) =>
     p.puede_meta ? (
       <button className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[13px] font-semibold text-marca-700 hover:bg-marca-50" onClick={() => setMeta(p)} aria-label={`Meta de ${p.name}`}>
         <Target className="size-3.5" /> {p.meta ? 'Cambiar meta' : 'Poner meta'}
       </button>
     ) : null;
+  const abrir = (p: PersonaMesa) =>
+    d.ventas && vendio(p).length > 0 ? (
+      <button className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[13px] font-semibold text-marca-700 hover:bg-marca-50" aria-expanded={abierta === p.id} aria-label={`Qué vendió ${p.name}`} onClick={() => setAbierta(abierta === p.id ? null : p.id)}>
+        Qué vendió <ChevronDown className={`size-3.5 transition ${abierta === p.id ? 'rotate-180' : ''}`} />
+      </button>
+    ) : null;
   return (
     <>
-      <Bloque titulo="Tus asesores" n={asesores.length} a="/personal" ver="Ver personal">
+      <Bloque titulo={d.alcance.linea ? `Tu equipo de ${d.alcance.linea.toLowerCase()}` : 'Tu equipo de ventas'} n={asesores.length} a="/personal" ver="Ver personal">
         {asesores.length ? (
           <>
             {/* Computadora */}
@@ -473,41 +525,41 @@ function Equipo({ d, recargar }: { d: MesaGerencia; recargar: () => void }) {
                 <thead className="border-b border-slate-200 text-[13px] text-slate-600">
                   <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:font-semibold">
                     <th>Asesor</th>
-                    {d.ventas && <th className="w-40">Vendió este mes</th>}
-                    {d.embudo && <th className="text-right">Clientes</th>}
-                    {d.embudo && <th className="text-right">Atrasados</th>}
-                    {d.citas && <th className="text-right">Citas hoy</th>}
+                    {d.ventas && <th className="w-44">Vendió este mes</th>}
+                    <th>Lo que lleva</th>
                     <th>Último registro</th>
-                    {d.ventas && <th className="sr-only">Meta</th>}
+                    {d.ventas && <th className="sr-only">Acciones</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {vista.map((p) => (
-                    <tr key={p.id} className="hover:bg-slate-50 [&>td]:px-3 [&>td]:py-2.5">
-                      <td>
-                        <Link to={`/personas/${p.id}`} className="font-semibold text-slate-900 hover:underline">
-                          {p.name}
-                        </Link>
-                        <span className="block text-xs text-slate-500">{p.agency_name}</span>
-                      </td>
-                      {d.ventas && (
+                    <Fragment key={p.id}>
+                      <tr className="hover:bg-slate-50 [&>td]:px-3 [&>td]:py-2.5">
                         <td>
-                          <span className="mb-1 block tabular-nums">
-                            <b className="text-slate-900">{p.ventas}</b> {p.meta && <span className="text-slate-500">de {p.meta}</span>}
-                          </span>
-                          {p.meta && <Avance n={p.ventas ?? 0} meta={p.meta} />}
+                          <Link to={`/personas/${p.id}`} className="font-semibold text-slate-900 hover:underline">
+                            {p.name}
+                          </Link>
+                          <span className="block text-xs text-slate-500">{p.agency_name}</span>
                         </td>
+                        {d.ventas && (
+                          <td>
+                            <span className="mb-1 block tabular-nums">
+                              <b className="text-slate-900">{p.ventas}</b> {p.meta && <span className="text-slate-500">de {p.meta}</span>}
+                              {fuera(p) > 0 && <span className="text-slate-600"> +{fuera(p)} de la otra línea</span>}
+                            </span>
+                            {p.meta && <Avance n={p.ventas ?? 0} meta={p.meta} />}
+                          </td>
+                        )}
+                        <td className="text-slate-700">{lleva(p)}</td>
+                        <td className="text-slate-600">{p.ultima ? hace(p.ultima) : 'Nada en 30 días'}</td>
+                        {d.ventas && <td className="text-right whitespace-nowrap">{abrir(p)}{metaDe(p)}</td>}
+                      </tr>
+                      {abierta === p.id && (
+                        <tr className="bg-slate-50">
+                          <td colSpan={5} className="px-4 py-2"><Vendidos lista={vendio(p)} /></td>
+                        </tr>
                       )}
-                      {d.embudo && <td className="text-right text-slate-800 tabular-nums">{p.clientes}</td>}
-                      {d.embudo && (
-                        <td className={`text-right tabular-nums ${p.atrasados ? 'font-semibold text-red-700' : 'text-slate-500'}`}>
-                          {p.atrasados ? <><AlertTriangle className="mr-1 inline size-3.5" />{p.atrasados}</> : 0}
-                        </td>
-                      )}
-                      {d.citas && <td className="text-right text-slate-800 tabular-nums">{p.citas_hoy}</td>}
-                      <td className="text-slate-600">{p.ultima ? hace(p.ultima) : 'Nada en 30 días'}</td>
-                      {d.ventas && <td className="text-right whitespace-nowrap">{metaDe(p)}</td>}
-                    </tr>
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
@@ -527,25 +579,16 @@ function Equipo({ d, recargar }: { d: MesaGerencia; recargar: () => void }) {
                     )}
                   </div>
                   {d.ventas && p.meta && <div className="mt-1.5"><Avance n={p.ventas ?? 0} meta={p.meta} /></div>}
-                  <div className="mt-1 flex items-center justify-between gap-2 text-[13px] text-slate-600">
-                    <span>
-                      {p.clientes} {p.clientes === 1 ? 'cliente' : 'clientes'}
-                      {p.atrasados > 0 && <b className="text-red-700"> · {p.atrasados} {p.atrasados === 1 ? 'atrasado' : 'atrasados'}</b>}
-                    </span>
-                    {metaDe(p)}
-                  </div>
+                  <p className="mt-1.5 text-[13px] text-slate-600">{lleva(p)}{fuera(p) > 0 && ` · vendió ${fuera(p)} de la otra línea`}</p>
+                  <div className="-mx-2 mt-0.5 flex justify-between gap-2">{abrir(p) ?? <span />}{metaDe(p)}</div>
+                  {abierta === p.id && <div className="mt-1 rounded-xl bg-slate-50 px-3 py-1.5"><Vendidos lista={vendio(p)} /></div>}
                 </li>
               ))}
             </ul>
-            {asesores.length > 5 && (
+            {asesores.length > 6 && (
               <button className="mt-2 text-sm font-semibold text-marca-700" onClick={() => setTodos(!todos)}>
-                {todos ? 'Ver menos' : `Ver a los otros ${asesores.length - 5}`}
+                {todos ? 'Ver menos' : `Ver a los otros ${asesores.length - 6}`}
               </button>
-            )}
-            {!!d.ventas?.otros && d.ventas.otros > 0 && (
-              <p className="mt-2 text-[13px] text-slate-500">
-                {d.ventas.otros} {d.ventas.otros === 1 ? 'venta más la hizo' : 'ventas más las hizo'} alguien de fuera de tu equipo.
-              </p>
             )}
           </>
         ) : (
@@ -566,9 +609,128 @@ function Equipo({ d, recargar }: { d: MesaGerencia; recargar: () => void }) {
   );
 }
 
+/** Uno de seminuevos que vendió un nuevo, o al revés. */
+function Cruzadas({ lista }: { lista: AutoVendido[] }) {
+  const [todas, setTodas] = useState(false);
+  if (!lista.length) return null;
+  return (
+    <Bloque titulo="Vendieron fuera de su línea" n={lista.length}>
+      <Lista>
+        {(todas ? lista : lista.slice(0, 5)).map((v) => (
+          <li key={v.id}>
+            <Link to={`/carros/${v.id}`} className="block px-3.5 py-2.5 hover:bg-slate-50">
+              <span className="flex items-baseline justify-between gap-3">
+                <b className="min-w-0 truncate text-[15px] text-slate-900">{v.seller_name}</b>
+                <span className="shrink-0 text-[13px] text-slate-600">{diaBreve(diaMx(v.sold_at))}</span>
+              </span>
+              <span className="block text-[13px] text-slate-700">
+                Es de {deLinea(v.seller_area)} y vendió un {v.condition}: <b className="font-semibold text-slate-900">{v.label}</b>
+              </span>
+              <span className="block text-[13px] text-slate-500">{v.agency_name}</span>
+            </Link>
+          </li>
+        ))}
+      </Lista>
+      {lista.length > 5 && (
+        <button className="mt-2 text-sm font-semibold text-marca-700" onClick={() => setTodas(!todas)}>
+          {todas ? 'Ver menos' : `Ver las ${lista.length}`}
+        </button>
+      )}
+    </Bloque>
+  );
+}
+
+/** Todo el grupo en una tabla: un renglón por agencia. */
+function PorAgencia({ d }: { d: MesaGerencia }) {
+  const lista = [...d.agencias].sort((a, b) => (b.ventas ?? 0) - (a.ventas ?? 0) || b.monto - a.monto || b.inventario - a.inventario);
+  const suma = (k: 'nuevos' | 'seminuevos' | 'monto' | 'inventario' | 'apartados' | 'lentos' | 'preparacion' | 'taller' | 'sin_registro') => lista.reduce((s, a) => s + a[k], 0);
+  const rojo = (n: number) => (n ? 'font-semibold text-red-700' : 'text-slate-500');
+  return (
+    <Bloque titulo="Tus agencias este mes" n={lista.length} a="/ventas" ver="Ver reporte de ventas">
+      <div className="tarjeta hidden overflow-x-auto md:block">
+        <table className="w-full text-sm">
+          <thead className="border-b border-slate-200 text-[13px] text-slate-600">
+            <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-right [&>th]:font-semibold [&>th:first-child]:text-left">
+              <th>Agencia</th>
+              {d.ventas && <><th className="w-32">Vendidos</th><th>Nuevos</th><th>Seminuevos</th><th>Monto</th></>}
+              <th>En inventario</th>
+              <th>Apartados</th>
+              <th>Más de 45 días</th>
+              <th>En preparación</th>
+              <th>En taller</th>
+              <th>Salidas sin registro</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 tabular-nums">
+            {lista.map((a) => (
+              <tr key={a.id} className="text-slate-800 hover:bg-slate-50 [&>td]:px-3 [&>td]:py-2.5 [&>td]:text-right [&>td:first-child]:text-left">
+                <td><Link to={`/agencia/${a.id}`} className="font-semibold text-slate-900 hover:underline">{a.name}</Link></td>
+                {d.ventas && (
+                  <>
+                    <td>
+                      <Link to={`/ventas?agencia=${a.id}`} className="hover:underline"><b className="text-slate-900">{a.ventas}</b>{a.meta > 0 && <span className="text-slate-500"> de {a.meta}</span>}</Link>
+                      {a.meta > 0 && <span className="mt-1 block"><Avance n={a.ventas ?? 0} meta={a.meta} /></span>}
+                    </td>
+                    <td>{a.nuevos}</td>
+                    <td>{a.seminuevos}</td>
+                    <td className="whitespace-nowrap">{precioCorto(a.monto)}</td>
+                  </>
+                )}
+                <td>{a.inventario}</td>
+                <td>{a.apartados}</td>
+                <td>{a.lentos}</td>
+                <td>{a.preparacion}</td>
+                <td>{a.taller}</td>
+                <td className={rojo(a.sin_registro)}>{a.sin_registro}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot className="border-t-2 border-slate-300 font-bold text-slate-900 tabular-nums">
+            <tr className="[&>td]:px-3 [&>td]:py-2.5 [&>td]:text-right [&>td:first-child]:text-left">
+              <td>Todo el grupo</td>
+              {d.ventas && <><td>{d.ventas.mes}</td><td>{suma('nuevos')}</td><td>{suma('seminuevos')}</td><td className="whitespace-nowrap">{precioCorto(suma('monto'))}</td></>}
+              <td>{suma('inventario')}</td><td>{suma('apartados')}</td><td>{suma('lentos')}</td><td>{suma('preparacion')}</td><td>{suma('taller')}</td><td>{suma('sin_registro')}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <ul className="space-y-2.5 md:hidden">
+        {lista.map((a) => (
+          <li key={a.id}>
+            <Link to={`/agencia/${a.id}`} className="tarjeta block p-3.5">
+              <span className="flex items-baseline justify-between gap-3">
+                <b className="min-w-0 truncate text-slate-900">{a.name}</b>
+                {d.ventas && <b className="shrink-0 text-slate-900 tabular-nums">{precioCorto(a.monto)}</b>}
+              </span>
+              {d.ventas && (
+                <span className="mt-0.5 block text-sm text-slate-700">
+                  {a.ventas ? `${autos(a.ventas)}${a.meta ? ` de ${a.meta}` : ''}: ${[a.nuevos && `${a.nuevos} ${a.nuevos === 1 ? 'nuevo' : 'nuevos'}`, a.seminuevos && `${a.seminuevos} ${a.seminuevos === 1 ? 'seminuevo' : 'seminuevos'}`].filter(Boolean).join(' y ')}` : 'Sin ventas este mes'}
+                </span>
+              )}
+              {d.ventas && a.meta > 0 && <span className="mt-2 block"><Avance n={a.ventas ?? 0} meta={a.meta} /></span>}
+              <span className="mt-2 block text-[13px] text-slate-600">
+                {[`${a.inventario} en inventario`, a.lentos && `${a.lentos} con más de 45 días`, a.preparacion && `${a.preparacion} en preparación`, a.taller && `${a.taller} en taller`].filter(Boolean).join(' · ')}
+              </span>
+              {a.sin_registro > 0 && (
+                <span className="mt-1 flex items-center gap-1 text-[13px] font-semibold text-red-700"><AlertTriangle className="size-3.5" /> {a.sin_registro} {a.sin_registro === 1 ? 'salida' : 'salidas'} sin registro</span>
+              )}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-[13px] text-slate-600">Ventas de este mes. La meta de cada agencia es la suma de las metas de sus asesores. Las salidas sin registro son de los últimos 7 días.</p>
+    </Bloque>
+  );
+}
+
 function DeGerencia({ d, recargar }: { d: MesaGerencia; recargar: () => void }) {
-  const { yo } = useSesion();
+  const { yo, usa } = useSesion();
   const c = d.cifras;
+  const porMes = d.ventas && (
+    <Bloque titulo="Vendidos por mes" a="/ventas" ver="Ver reporte">
+      <PorMes meses={d.ventas.meses} conMonto />
+    </Bloque>
+  );
   return (
     <>
       <Cara d={d}>
@@ -576,13 +738,13 @@ function DeGerencia({ d, recargar }: { d: MesaGerencia; recargar: () => void }) 
           <Cifra
             icono={BadgeDollarSign}
             nombre="Vendido este mes"
-            valor={precio(d.ventas.monto)}
-            detalle={`${d.ventas.mes} ${d.ventas.mes === 1 ? 'auto' : 'autos'}${d.alcance.linea ? `, solo ${d.alcance.linea.toLowerCase()}` : ''}`}
+            valor={precioCorto(d.ventas.monto)}
+            detalle={`${autos(d.ventas.mes)}${d.alcance.linea ? `, solo ${d.alcance.linea.toLowerCase()}` : ''}`}
             a="/ventas"
           />
         )}
-        {d.embudo && <Cifra icono={Contact} nombre="Clientes en proceso" valor={c.clientes} detalle={c.atrasados ? `${c.atrasados} sin llamar a tiempo` : 'Todos al corriente'} alerta={c.atrasados > 0} a="/prospectos" />}
         <Cifra icono={CarFront} nombre="En inventario" valor={c.inventario} detalle={`${c.apartados} ${c.apartados === 1 ? 'apartado' : 'apartados'}, ${c.por_entregar} por entregar`} a="/buscar" />
+        <Cifra icono={Hourglass} nombre="Más de 45 días" valor={c.lentos} detalle={c.lentos ? 'Sin venderse' : 'Ninguno se atora'} a={yo?.permissions.includes('costos.ver') && usa('rotacion') ? '/rotacion' : undefined} />
         <Cifra
           icono={DoorOpen}
           nombre="Salidas sin registro"
@@ -592,27 +754,129 @@ function DeGerencia({ d, recargar }: { d: MesaGerencia; recargar: () => void }) 
           a={yo?.permissions.includes('caseta.revisar') ? '/caseta' : undefined}
         />
       </Cara>
-      {d.alcance.todas && <PrimerosPasos corto />}
-      <Columnas
-        trabajo={
-          <>
-            <Equipo d={d} recargar={recargar} />
-            <div>
-              {d.ventas && (
-                <Bloque titulo="Vendidos por mes" a="/ventas" ver="Ver reporte">
-                  <PorMes meses={d.ventas.meses} conMonto />
-                </Bloque>
-              )}
-            </div>
-          </>
-        }
-        hoy={
-          <>
-            <Pendientes menos={['prospectos', 'citas']} />
-            {d.citas && <Agenda citas={d.citas} conAsesor />}
-          </>
-        }
-      />
+      {d.alcance.todas ? (
+        <>
+          <PrimerosPasos corto />
+          <PorAgencia d={d} />
+          <div className="grid gap-5 xl:grid-cols-2">
+            <div className="space-y-5">{porMes}</div>
+            <div className="space-y-5"><Cruzadas lista={d.cruzadas} /></div>
+          </div>
+          <Pendientes titulo="Lo que hay que revisar" menos={['prospectos', 'citas']} />
+        </>
+      ) : (
+        <Columnas
+          trabajo={
+            <>
+              <Equipo d={d} recargar={recargar} />
+              {porMes}
+            </>
+          }
+          hoy={
+            <>
+              <Cruzadas lista={d.cruzadas} />
+              <Pendientes menos={['prospectos', 'citas']} />
+            </>
+          }
+        />
+      )}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Lavado y preparación: lo que hay que dejar listo, por etapa
+
+function DePreparacion({ d, recargar }: { d: MesaPreparacion; recargar: () => void }) {
+  const { usa } = useSesion();
+  const { enviando, error, enviar } = useEnviar();
+  const [otra, setOtra] = useState<PasoMesa | null>(null);
+  const tarde = d.autos.filter((x) => x.tarde).length;
+  const paso = (x: PasoMesa) => {
+    const i = ETAPAS.findIndex((e) => e.clave === x.stage);
+    return ETAPAS[i + 1] ?? null;
+  };
+  return (
+    <>
+      <Cara d={d}>
+        <Cifra icono={SprayCan} nombre="Por preparar" valor={d.autos.length} detalle="En tus agencias" />
+        <Cifra icono={Hourglass} nombre="Atrasados" valor={tarde} detalle={tarde ? 'Empieza por estos' : 'Vas a tiempo'} alerta={tarde > 0} />
+        <Cifra icono={PackageCheck} nombre="Listos esta semana" valor={d.listos_7} detalle="Ya se pueden vender" />
+      </Cara>
+      {error && <MensajeError texto={error} />}
+      {!d.autos.length && <Nada>No hay autos por preparar. Cuando llegue un seminuevo, sale aquí.</Nada>}
+      {d.autos.length > 0 && (
+        <Bloque titulo="Por hacer" n={d.autos.length}>
+          <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {[...d.autos].sort((p, q) => Number(!!q.tarde) - Number(!!p.tarde)).map((x) => {
+                const sigue = paso(x);
+                return (
+                  <li key={x.id} className="tarjeta flex flex-col p-3.5">
+                    <Link to={`/carros/${x.id}`} className="flex gap-3">
+                      <FotoCarro fotoId={x.cover} color={x.color} className="h-14 w-20 shrink-0 rounded-lg" />
+                      <span className="min-w-0 flex-1">
+                        <b className="block truncate text-slate-900">{x.label}</b>
+                        <span className="block truncate text-[13px] text-slate-600">{[x.color, x.plates].filter(Boolean).join(' · ')}</span>
+                        <span className="block truncate text-[13px] text-slate-600">{[x.agency_name ?? 'En camino', x.spot && `lugar ${x.spot}`].filter(Boolean).join(', ')}</span>
+                      </span>
+                    </Link>
+                    <p className="mt-2.5 rounded-lg bg-violet-50 px-2.5 py-1.5 text-[13px] font-semibold text-violet-900">Le toca: {nombreEtapa(x.stage).toLowerCase()}</p>
+                    <p className={`mt-2 text-[13px] ${x.tarde ? 'font-semibold text-red-700' : 'text-slate-600'}`}>
+                      {x.dias ? `Lleva ${x.dias} ${x.dias === 1 ? 'día' : 'días'} aquí` : 'Llegó hoy a esta etapa'}{x.tarde && ', va atrasado'}
+                    </p>
+                    {x.nota && <p className="mt-1 text-sm text-slate-700">{x.nota}</p>}
+                    <div className="mt-auto pt-3">
+                      <button className="btn-primario w-full" disabled={enviando} onClick={() => enviar(() => api(`/preparacion/${x.id}`, { body: { stage: sigue?.clave ?? 'listo', desde: x.stage } })).then((ok) => ok && recargar())}>
+                        <Check className="size-4" /> {sigue ? <>Ya quedó, sigue {sigue.nombre.toLowerCase()}</> : 'Listo para venderse'}
+                      </button>
+                      <div className="mt-1.5 flex justify-between text-[13px] font-semibold text-marca-700">
+                        <button className="inline-flex items-center gap-1 py-1.5" onClick={() => setOtra(x)}><ArrowRight className="size-4" /> Otra etapa o nota</button>
+                        {usa('danos') && <Link className="inline-flex items-center gap-1 py-1.5" to={`/carros/${x.id}?hacer=dano`}><ShieldAlert className="size-4" /> Anotar golpe</Link>}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+          </ul>
+        </Bloque>
+      )}
+      <Pendientes titulo="También te toca" />
+      {otra && <ModalEtapa id={otra.id} auto={otra.label} actual={otra.stage} cerrar={() => setOtra(null)} hecho={() => (setOtra(null), recargar())} />}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Taller: qué autos tiene, qué hacerle a cada uno y a dónde regresan
+
+function DeTaller({ d, recargar }: { d: MesaTaller; recargar: () => void }) {
+  const hoy = diaMx();
+  const aqui = (o: MesaTaller['ordenes'][number]) => o.car_agency_id === o.agency_id && !o.car_to_agency_id;
+  const estan = d.ordenes.filter(aqui);
+  const faltan = d.ordenes.filter((o) => !aqui(o));
+  const tarde = d.ordenes.filter((o) => o.promised_on && o.promised_on < hoy).length;
+  const cosas = estan.reduce((s, o) => s + o.tasks.filter((x) => !x.at).length, 0);
+  return (
+    <>
+      <Cara d={d}>
+        <Cifra icono={Wrench} nombre="En el taller" valor={estan.length} detalle={`${cosas} ${cosas === 1 ? 'cosa' : 'cosas'} por hacer`} />
+        <Cifra icono={Truck} nombre="Por llegar" valor={faltan.length + d.llegan.length} detalle="Ya te los asignaron" />
+        <Cifra icono={Hourglass} nombre="Atrasados" valor={tarde} detalle={tarde ? 'Pasó la fecha prometida' : 'Vas a tiempo'} alerta={tarde > 0} />
+        <Cifra icono={PackageCheck} nombre="Terminados" valor={d.terminadas_30} detalle="En 30 días" a="/taller" />
+      </Cara>
+      <Bloque titulo="Están aquí" n={estan.length}>
+        {estan.length ? <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{estan.map((o) => <OrdenDeTaller key={o.id} o={o} hecho={recargar} />)}</ul> : <Nada>Ningún auto en el taller.</Nada>}
+      </Bloque>
+      {faltan.length > 0 && (
+        <Bloque titulo="Todavía no llegan" n={faltan.length}>
+          <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{faltan.map((o) => <OrdenDeTaller key={o.id} o={o} hecho={recargar} />)}</ul>
+        </Bloque>
+      )}
+      {d.llegan.length > 0 && (
+        <Bloque titulo="Vienen sin orden de trabajo" n={d.llegan.length}>
+          <Lista>{d.llegan.map((c) => <FilaAuto key={c.id} c={c} abajo={`Desde ${c.agency_name ?? 'la agencia'}${c.nota ? ` · lo trae ${c.nota}` : ''}`} lado={hace(c.cuando!)} />)}</Lista>
+        </Bloque>
+      )}
     </>
   );
 }

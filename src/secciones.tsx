@@ -36,7 +36,8 @@ const tiene = (...p: Permiso[]) => (yo: Yo) => p.some((x) => yo.permissions.incl
 /** Quien vende o es gerente ve los datos de los clientes (igual que en el servidor). */
 export const veClientes = (yo: Yo) => yo.permissions.includes('carros.vender') || administraPersonal(yo);
 /** A quien solo cuida la salida no se le enseña lo que no usa */
-const opera = (yo: Yo) => tipoMesa(yo) !== 'vigilancia';
+const esMesa = (...t: TipoMesa[]) => (yo: Yo) => t.includes(tipoMesa(yo));
+const opera = (yo: Yo) => !esMesa('vigilancia', 'preparacion', 'taller')(yo);
 const valua = (yo: Yo) => yo.permissions.includes('carros.agregar') && yo.area !== 'nuevo';
 
 export const SECCIONES: Seccion[] = [
@@ -47,7 +48,7 @@ export const SECCIONES: Seccion[] = [
   { a: '/ubicaciones', nombre: 'Agencias y talleres', icono: IconoMapa, grupo: 'autos', ve: opera },
   { a: '/carros/nuevo', nombre: 'Agregar carro', corto: 'Agregar', icono: Plus, grupo: 'autos', ve: tiene('carros.agregar', 'carros.vender') },
   { a: '/importar', nombre: 'Cargar desde Excel', icono: FileSpreadsheet, grupo: 'autos', ve: tiene('carros.agregar') },
-  { a: '/etiquetas', nombre: 'Imprimir etiquetas', icono: QrCode, grupo: 'autos', ve: tiene('carros.agregar', 'carros.mover') },
+  { a: '/etiquetas', nombre: 'Imprimir etiquetas', icono: QrCode, grupo: 'autos', ve: tiene('carros.agregar', 'carros.mover', 'carros.vender') },
 
   { a: '/prospectos', nombre: 'Clientes', icono: Contact, grupo: 'ventas', ve: veClientes },
   { a: '/citas', nombre: 'Citas y pruebas', corto: 'Citas', icono: CalendarDays, grupo: 'ventas', ve: veClientes },
@@ -57,19 +58,19 @@ export const SECCIONES: Seccion[] = [
 
   { a: '/llaves', nombre: 'Llaves y lugares', corto: 'Llaves', icono: KeyRound, grupo: 'patio', ve: opera },
   { a: '/solicitudes', nombre: 'Pedidos entre agencias', corto: 'Pedidos', icono: ArrowRightLeft, grupo: 'autos', ve: tiene('carros.mover', 'carros.vender', 'reportes.resolver') },
-  { a: '/danos', nombre: 'Golpes y daños', icono: ShieldAlert, grupo: 'patio', ve: opera },
+  { a: '/danos', nombre: 'Golpes y daños', icono: ShieldAlert, grupo: 'patio', ve: (yo) => opera(yo) || esMesa('preparacion')(yo) },
   { a: '/caseta', nombre: 'Caseta', icono: DoorOpen, grupo: 'patio', ve: (yo) => opera(yo) && yo.permissions.includes('caseta.revisar') },
-  { a: '/preparacion', nombre: 'Preparación', icono: SprayCan, grupo: 'patio', ve: opera },
-  { a: '/taller', nombre: 'Taller', icono: Wrench, grupo: 'patio', ve: opera },
+  { a: '/preparacion', nombre: 'Preparación', icono: SprayCan, grupo: 'patio', ve: (yo) => opera(yo) || esMesa('preparacion')(yo) },
+  { a: '/taller', nombre: 'Taller', icono: Wrench, grupo: 'patio', ve: (yo) => opera(yo) || esMesa('taller')(yo) },
   { a: '/papeles', nombre: 'Papeles', icono: FileText, grupo: 'patio', ve: tiene('carros.editar') },
   { a: '/conteo/mia', nombre: 'Conteo de patio', icono: ListChecks, grupo: 'patio', activoEn: '/conteo', ve: tiene('carros.mover') },
 
-  { a: '/guardias', nombre: 'Guardias', icono: MoonStar, grupo: 'equipo' },
+  { a: '/guardias', nombre: 'Guardias', icono: MoonStar, grupo: 'equipo', ve: (yo) => !esMesa('taller')(yo) },
   { a: '/personal', nombre: 'Personal', icono: Users, grupo: 'equipo', ve: tiene('usuarios.gestionar', 'usuarios.agencia') },
   { a: '/permisos', nombre: '¿Quién puede hacer qué?', icono: ShieldCheck, grupo: 'equipo', ve: administraPersonal },
 
   { a: '/ventas', nombre: 'Reporte de ventas', corto: 'Ventas', icono: BadgeDollarSign, grupo: 'control', ve: tiene('ventas.reporte') },
-  { a: '/rotacion', nombre: 'Rotación y costo', icono: CircleDollarSign, grupo: 'control', ve: tiene('costos.ver') },
+  { a: '/rotacion', nombre: 'Autos parados', icono: CircleDollarSign, grupo: 'control', ve: tiene('costos.ver') },
   { a: '/resultados', nombre: 'Resultados', icono: TrendingUp, grupo: 'control', ve: administraPersonal },
   { a: '/resumen', nombre: 'Resumen general', icono: LayoutDashboard, grupo: 'control', ve: alcanceTotal },
   { a: '/panel', nombre: 'Administración', icono: ShieldCheck, grupo: 'control', ve: tiene('usuarios.gestionar', 'usuarios.agencia', 'agencias.gestionar') },
@@ -90,42 +91,56 @@ export const seccionesDe = (yo: Yo | null) =>
   yo ? SECCIONES.filter((s) => (!s.ve || s.ve(yo)) && !yo.apagados.includes(MODULO_DE_RUTA[s.a.split(/[/?]/)[1]] ?? '')) : [];
 
 /** El menú de cada puesto: primero lo de todos los días. Lo demás queda en «Más herramientas». */
-const MENU: Record<TipoMesa, string[]> = {
-  ventas: ['/prospectos', '/citas', '/buscar', '/cotizaciones', '/avaluos', '/buscar?estado=por_entregar', '/solicitudes', '/guardias'],
-  avaluos: ['/avaluos', '/preparacion', '/taller', '/papeles', '/buscar', '/llaves', '/guardias'],
+type Puesto = TipoMesa | 'direccion';
+/** Dirección y gerencia general ven el resumen de cada agencia; lo demás les queda guardado. */
+const puestoDe = (yo: Yo): Puesto => (tipoMesa(yo) === 'gerencia' && alcanceTotal(yo) ? 'direccion' : tipoMesa(yo));
+const MENU: Record<Puesto, string[]> = {
+  ventas: ['/prospectos', '/citas', '/buscar', '/cotizaciones', '/avaluos', '/buscar?estado=por_entregar', '/solicitudes', '/preparacion', '/etiquetas', '/guardias'],
+  avaluos: ['/avaluos', '/preparacion', '/taller', '/papeles', '/buscar', '/llaves', '/etiquetas', '/guardias'],
   patio: ['/movimientos', '/llaves', '/conteo/mia', '/preparacion', '/buscar', '/danos', '/caseta', '/guardias'],
   vigilancia: ['/buscar', '/guardias', '/avisos', '/ayuda'],
-  gerencia: ['/prospectos', '/citas', '/buscar', '/ventas', '/rotacion', '/preparacion', '/solicitudes', '/personal'],
+  preparacion: ['/preparacion', '/buscar', '/danos', '/guardias', '/avisos', '/ayuda'],
+  taller: ['/taller', '/buscar', '/avisos', '/ayuda'],
+  gerencia: ['/ventas', '/personal', '/buscar', '/rotacion', '/preparacion', '/taller', '/solicitudes', '/guardias'],
+  direccion: ['/ventas', '/buscar', '/personal', '/ubicaciones'],
 };
 /** Las pestañas de en medio en el celular: revisiones rápidas. */
-const PESTANAS: Record<TipoMesa, string[]> = {
+const PESTANAS: Record<Puesto, string[]> = {
   ventas: ['/prospectos', '/buscar', '/citas'],
   avaluos: ['/avaluos', '/preparacion', '/buscar'],
   patio: ['/escanear', '/movimientos', '/llaves'],
   vigilancia: ['/buscar', '/guardias'],
-  gerencia: ['/prospectos', '/buscar', '/ventas'],
+  preparacion: ['/preparacion', '/escanear', '/buscar'],
+  taller: ['/taller', '/escanear', '/avisos'],
+  gerencia: ['/ventas', '/personal', '/buscar'],
+  direccion: ['/ventas', '/personal', '/buscar'],
 };
 const elegir = (yo: Yo, rutas: string[]) => {
   const todas = seccionesDe(yo);
   return rutas.map((r) => todas.find((s) => s.a === r)).filter((s): s is Seccion => !!s);
 };
-export const menuDe = (yo: Yo | null) => (yo ? elegir(yo, MENU[tipoMesa(yo)]) : []);
-export const pestanasDe = (yo: Yo | null) => (yo ? elegir(yo, PESTANAS[tipoMesa(yo)]) : []);
+export const menuDe = (yo: Yo | null) => (yo ? elegir(yo, MENU[puestoDe(yo)]) : []);
+export const pestanasDe = (yo: Yo | null) => (yo ? elegir(yo, PESTANAS[puestoDe(yo)]) : []);
 
 /** Lo que cada puesto abre a diario: los iconos grandes del inicio. */
-const ACCESOS: Record<TipoMesa, string[]> = {
+const ACCESOS: Record<Puesto, string[]> = {
   ventas: ['/buscar', '/prospectos', '/citas', '/cotizaciones', '/avaluos', '/buscar?estado=por_entregar', '/solicitudes', '/guardias'],
   avaluos: ['/avaluos', '/carros/nuevo', '/buscar', '/preparacion', '/taller', '/papeles', '/llaves', '/guardias'],
   patio: ['/movimientos', '/llaves', '/conteo/mia', '/buscar', '/preparacion', '/danos', '/etiquetas', '/guardias'],
   vigilancia: ['/buscar', '/guardias', '/avisos', '/ayuda'],
-  gerencia: ['/buscar', '/prospectos', '/citas', '/ventas', '/rotacion', '/preparacion', '/personal', '/guardias'],
+  preparacion: ['/escanear', '/buscar', '/danos', '/guardias'],
+  taller: ['/taller', '/escanear', '/buscar', '/avisos'],
+  gerencia: ['/ventas', '/personal', '/buscar', '/rotacion', '/preparacion', '/taller', '/solicitudes', '/guardias'],
+  direccion: ['/ventas', '/personal', '/buscar', '/ubicaciones'],
 };
-export const accesosDe = (yo: Yo | null) => (yo ? elegir(yo, ACCESOS[tipoMesa(yo)]) : []);
+export const accesosDe = (yo: Yo | null) => (yo ? elegir(yo, ACCESOS[puestoDe(yo)]) : []);
 
 const COLOR: Record<string, string> = {
   '/solicitudes': 'bg-violet-700 text-white',
   '/etiquetas': 'bg-slate-200 text-slate-800',
   '/buscar': 'bg-marca-700 text-white',
+  '/escanear': 'bg-oro-400 text-marca-950',
+  '/ubicaciones': 'bg-marca-900 text-oro-300',
   '/movimientos': 'bg-violet-100 text-violet-800',
   '/carros/nuevo': 'bg-exito-500 text-white',
   '/prospectos': 'bg-exito-600 text-white',

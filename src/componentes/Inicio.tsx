@@ -87,13 +87,12 @@ export function Bienvenida({ frase, lugar, meta, children }: { frase: ReactNode;
                 <Search className="size-4 text-oro-300" /> Por placas
               </Link>
             )}
-            <Link to={yo.agency_id ? '/agencia/mia' : '/ubicaciones'} className={`${chip} min-w-0 max-w-full ${agrega ? 'max-md:hidden' : ''}`}>
+            <Link to={puesto === 'taller' ? '/taller' : yo.agency_id ? '/agencia/mia' : '/ubicaciones'} className={`${chip} min-w-0 max-w-full ${agrega ? 'max-md:hidden' : ''}`}>
               <House className="size-4 shrink-0 text-oro-300" /> <span className="truncate">{lugar}</span>
             </Link>
-            {/* En la computadora esto está en el botón «Nuevo» de arriba */}
             {agrega && accionesNuevas(yo).slice(0, 1).map((x) => (
-              <Link key={x.a} to={x.a} className={`${chip} md:hidden`}>
-                <span className="text-oro-300">{x.icono}</span> {x.nombre} nuevo
+              <Link key={x.a} to={x.a} className={chip}>
+                <span className="text-oro-300">{x.icono}</span> {x.nombre === 'Cliente' ? 'Agregar cliente' : `${x.nombre} nuevo`}
               </Link>
             ))}
           </div>
@@ -143,8 +142,7 @@ export function ElGrupo({ mias }: { mias?: AgenciaMesa[] }) {
   const { yo } = useSesion();
   const agencias = useAgencias();
   const [todas, setTodas] = useState(false);
-  const { datos } = useDatos(() => (mias ? Promise.resolve([]) : api<Carro[]>('/carros?estado=activos&limite=1000')), [!mias], 60_000);
-  if (!yo || !datos) return null;
+  if (!yo) return null;
   const propia = (id: string) => esMia(yo, id, agencias.length);
   const lugares = mias
     ? mias.map((a) => ({ ...a, kind: 'agencia', brand: agencias.find((x) => x.id === a.id)?.brand ?? null, cifras: [['Autos', a.inventario], ...(a.ventas !== null ? [['Vendidos este mes', a.ventas]] : [])] as [string, number][] }))
@@ -152,8 +150,7 @@ export function ElGrupo({ mias }: { mias?: AgenciaMesa[] }) {
         .filter((a) => a.kind === 'agencia')
         .sort((a, b) => Number(propia(b.id)) - Number(propia(a.id)))
         .map((a) => {
-          const aqui = datos.filter((c) => !c.transito && c.agency_id === a.id);
-          return { ...a, cifras: [['Nuevos', aqui.filter((c) => c.condition === 'nuevo').length], ['Seminuevos', aqui.filter((c) => c.condition === 'seminuevo').length]] as [string, number][] };
+          return { ...a, cifras: [['Nuevos', a.nuevos ?? 0], ['Seminuevos', a.seminuevos ?? 0]] as [string, number][] };
         });
   if (!lugares.length) return null;
   const conVentas = !!mias && mias.some((a) => a.ventas !== null);

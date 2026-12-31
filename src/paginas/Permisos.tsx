@@ -19,6 +19,8 @@ const ADMINISTRA: Record<Rol, string> = {
   valuador: '—',
   vendedor: '—',
   patio: '—',
+  preparador: '—',
+  taller: '—',
   caseta: '—',
 };
 
@@ -32,6 +34,8 @@ const CARROS: Record<Rol, string> = {
   valuador: 'Los de su línea, si tiene una',
   vendedor: 'Aparta y vende de las dos líneas; agrega autos solo en su agencia',
   patio: 'Mueve cualquiera',
+  preparador: 'Marca lo que ya quedó en los de su agencia',
+  taller: 'Solo los que mandan a su taller',
   caseta: 'Solo revisa salidas',
 };
 
@@ -39,7 +43,7 @@ const REGLAS: { icono: ReactNode; titulo: string; texto: string }[] = [
   {
     icono: <Users className="size-5" />,
     titulo: 'Cada quien administra a puestos más bajos',
-    texto: 'Dirección › Gerente general › Gerente de agencia › Gerentes de nuevos y de seminuevos › Valuador, Asesor, Patio y Caseta. Nadie se cambia su propio puesto y siempre debe quedar alguien de Dirección.',
+    texto: 'Dirección › Gerente general › Gerente de agencia › Gerentes de nuevos y de seminuevos › Valuador, Asesor, Patio, Lavado, Taller y Caseta. Nadie se cambia su propio puesto y siempre debe quedar alguien de Dirección.',
   },
   {
     icono: <Layers className="size-5" />,

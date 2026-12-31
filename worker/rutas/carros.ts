@@ -459,11 +459,17 @@ carros.get('/', async (c) => {
   where.push(entregados.sql);
   params.push(...entregados.params);
 
+  // Placas, VIN o número de inventario: primero el que coincide exacto, luego el que empieza (o el VIN que termina) así
+  const junto = tokens.join('').toUpperCase();
+  const codigo = /^[A-Z0-9]{3,17}$/.test(junto) && /\d|^[A-Z]{3}$/.test(junto) ? junto : '';
+  const SOLO = (col: string) => `UPPER(REPLACE(REPLACE(COALESCE(${col}, ''), '-', ''), ' ', ''))`;
+
   const { results } = await c.env.DB.prepare(
     `${SELECT_CARRO} WHERE ${where.join(' AND ')}
-      ORDER BY (c.delivered_at IS NOT NULL), (c.transit_id IS NOT NULL) DESC, c.updated_at DESC LIMIT ?`,
+      ORDER BY (c.delivered_at IS NOT NULL),${codigo ? ` CASE WHEN ? IN (${SOLO('c.plates')}, ${SOLO('c.vin')}, ${SOLO('c.stock_number')}) THEN 0 WHEN ${SOLO('c.plates')} LIKE ? OR ${SOLO('c.vin')} LIKE ? THEN 1 ELSE 2 END,` : ''}
+               (c.transit_id IS NOT NULL) DESC, c.updated_at DESC LIMIT ?`,
   )
-    .bind(...params, Math.min(Math.max(Number(c.req.query('limite')) || 300, 1), 1000))
+    .bind(...params, ...(codigo ? [codigo, `${codigo}%`, `%${codigo}`] : []), Math.min(Math.max(Number(c.req.query('limite')) || 300, 1), 1000))
     .all<FilaCarro>();
   return c.json(results.map((f) => sinVenta(c.var.user, aCarro(f))));
 });

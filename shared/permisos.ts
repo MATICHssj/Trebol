@@ -10,6 +10,8 @@ export const PERMISOS = [
   },
   { clave: 'carros.mover', nombre: 'Mover carros', detalle: 'Registrar salidas y confirmar llegadas a su propia agencia' },
   { clave: 'caseta.revisar', nombre: 'Revisar salidas en caseta', detalle: 'Escanear cada auto que sale y dejar anotado si tenía registro o se detuvo' },
+  { clave: 'autos.preparar', nombre: 'Lavar y preparar autos', detalle: 'Marcar cuándo queda cada etapa de los autos de su agencia: mecánica, pintura, lavado y fotos' },
+  { clave: 'taller.trabajar', nombre: 'Trabajar en el taller', detalle: 'Ver las órdenes de su taller, marcar lo que ya se hizo, cambiar la fecha prometida y avisar que el auto quedó. No ve precios, ventas ni clientes' },
   {
     clave: 'carros.confirmar_todas',
     nombre: 'Confirmar llegadas en cualquier agencia',

@@ -7,6 +7,7 @@ import {
 import { PRIVACIDAD_INICIAL } from '../../shared/clientes';
 import { administraPersonal, alcanceTotal, esLinea } from '../../shared/roles';
 import { guardarAjuste, leerAjuste, modulosApagados } from '../ajustes';
+import { preparaAutos, tipoMesa } from '../../shared/mesa';
 import { misAgencias } from '../alcance';
 import { exigir, requiereSesion } from '../auth';
 import { avisar, personalDe } from '../avisos';
@@ -160,13 +161,13 @@ const leerPreparacion = async (db: D1Database): Promise<AjustesPreparacion> => {
   const a = await leerAjuste<AjustesPreparacion>(db, 'preparacion', PREPARACION_INICIAL);
   return { dias: { ...PREPARACION_INICIAL.dias, ...a.dias } };
 };
-const puedePreparar = (u: UsuarioSesion) => u.permissions.includes('carros.mover') || u.permissions.includes('carros.editar');
 
 preparacion.get('/', async (c) => {
   const db = c.env.DB;
   const agencia = c.req.query('agencia') || null;
-  const filtro = agencia ? 'AND c.home_agency_id = ?' : '';
-  const p = agencia ? [agencia] : [];
+  const lugares = tipoMesa(c.var.user) === 'preparacion' ? c.var.user.agencias : agencia ? [agencia] : null;
+  const filtro = lugares ? 'AND c.home_agency_id IN (SELECT value FROM json_each(?))' : '';
+  const p = lugares ? [JSON.stringify(lugares)] : [];
   const [autos, pasos, listos] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
@@ -195,7 +196,7 @@ preparacion.get('/', async (c) => {
   const l = listos.results as { ready_at: string; dias: number }[];
   return c.json({
     ajustes: await leerPreparacion(db),
-    puede: puedePreparar(c.var.user),
+    puede: preparaAutos(c.var.user),
     puede_ajustar: alcanceTotal(c.var.user),
     autos: autos.results,
     promedios: pasos.results,
@@ -209,9 +210,10 @@ preparacion.get('/', async (c) => {
 preparacion.post('/:id', async (c) => {
   const db = c.env.DB;
   const u = c.var.user;
-  if (!puedePreparar(u)) error(403, 'La preparación la registra quien mueve o edita autos.');
+  if (!preparaAutos(u)) error(403, 'La preparación la registra quien mueve o edita autos.');
   const id = c.req.param('id');
   const f = await buscarCarro(db, id);
+  if (tipoMesa(u) === 'preparacion' && ![f.agency_id, f.home_agency_id].some((x) => x && u.agencias.includes(x))) error(403, 'Ese auto es de otra agencia.');
   if (f.delivered_at) error(409, 'Este carro ya se entregó a su dueño.');
   const b = await c.req.json<Record<string, unknown>>();
   const a = b.stage;

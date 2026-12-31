@@ -153,6 +153,8 @@ registro.get('/registro', async (c) => {
     const p: unknown[] = [];
     if (q.agencia) (w.push('le.agency_id = ?'), p.push(q.agencia));
     if (lugares) (w.push(`le.agency_id ${EN}`), p.push(lugares));
+    // Cuánto se paga de comisión solo lo ven los gerentes
+    if (!verPersonal) w.push("le.message NOT LIKE 'Comisión de %'");
     if (q.persona) (w.push('le.actor_id = ?'), p.push(q.persona));
     if (busca) (w.push('(LOWER(le.message) LIKE ? OR LOWER(le.agency_name) LIKE ?)'), p.push(`%${busca}%`, `%${busca}%`));
     if (desde) (w.push('le.created_at >= ?'), p.push(desde));

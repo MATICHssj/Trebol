@@ -56,9 +56,9 @@ function porClave<T extends { clave: string }>(lista: readonly T[]): Record<stri
 // Permisos por puesto (iguales a shared/roles.ts)
 const TODOS = [
   'carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.vender', 'carros.mover', 'carros.confirmar_todas',
-  'reportes.resolver', 'catalogo.gestionar', 'exportar', 'agencias.gestionar', 'usuarios.agencia', 'usuarios.gestionar', 'costos.ver', 'ventas.reporte', 'caseta.revisar',
+  'reportes.resolver', 'catalogo.gestionar', 'exportar', 'agencias.gestionar', 'usuarios.agencia', 'usuarios.gestionar', 'costos.ver', 'ventas.reporte', 'caseta.revisar', 'autos.preparar', 'taller.trabajar',
 ];
-const GERENTE = ['carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.vender', 'carros.mover', 'reportes.resolver', 'catalogo.gestionar', 'exportar', 'usuarios.agencia', 'costos.ver', 'ventas.reporte', 'caseta.revisar'];
+const GERENTE = ['carros.agregar', 'carros.editar', 'carros.eliminar', 'carros.vender', 'carros.mover', 'reportes.resolver', 'catalogo.gestionar', 'exportar', 'usuarios.agencia', 'costos.ver', 'ventas.reporte', 'caseta.revisar', 'autos.preparar', 'taller.trabajar'];
 const VALUADOR = ['carros.agregar', 'carros.editar', 'carros.mover'];
 const MOVER = ['carros.mover', 'caseta.revisar'];
 const CASETA = ['caseta.revisar'];
@@ -84,6 +84,8 @@ const PERSONAS = [
   { clave: 'sofia', id: 'ussofia0', name: 'Sofía Méndez', email: 'sofia@demo.mx', role: 'vendedor', puesto: 'Asesora, {semi1}', perms: VENDEDOR, ag: 'semi1', mas: [], area: 'seminuevo', status: 'activo' },
   { clave: 'hugo', id: 'ushugo00', name: 'Hugo Salcedo', email: 'hugo@demo.mx', role: 'patio', puesto: 'Patio y traslados, {kia}', perms: MOVER, ag: 'kia', mas: [], area: null, status: 'activo' },
   { clave: 'tomas', id: 'ustomas0', name: 'Tomás Rangel', email: 'tomas@demo.mx', role: 'caseta', puesto: 'Caseta, {toyota1}', perms: CASETA, ag: 'toyota1', mas: [], area: null, status: 'activo' },
+  { clave: 'beto', id: 'usbeto00', name: 'Roberto Salas', email: 'roberto@demo.mx', role: 'preparador', puesto: 'Lavado y preparación, {semi1}, {semi2} y patio', perms: ['autos.preparar'], ag: 'semi1', mas: ['semi2', 'patio'], area: null, status: 'activo' },
+  { clave: 'ramon', id: 'usramon0', name: 'Ramón Cota', email: 'ramon@demo.mx', role: 'taller', puesto: 'Encargado de {hojalateria} y {suspension}', perms: ['taller.trabajar'], ag: 'hojalateria', mas: ['suspension'], area: null, status: 'activo' },
   { clave: 'brenda', id: 'usbrenda', name: 'Brenda Castillo', email: 'brenda@demo.mx', role: 'vendedor', puesto: 'Se registró y espera aprobación', perms: [], ag: 'kia', mas: [], area: null, status: 'pendiente' },
 ] as const;
 
@@ -92,7 +94,7 @@ const SIN_LISTA: ClaveUsuario[] = ['daniel', 'paola', 'sofia', 'hugo'];
 const US = /* @__PURE__ */ porClave(PERSONAS) as Record<ClaveUsuario, (typeof PERSONAS)[number]>;
 
 /** Una persona por cada tipo de panel, para enseñarlos en orden */
-const PANELES: Partial<Record<ClaveUsuario, string>> = { luis: 'Vendedor', ivan: 'Valuador', tomas: 'Policía de la entrada', juan: 'Patio y traslados', hector: 'Gerente de nuevos', ale: 'Gerente de seminuevos', fer: 'Gerencia general' };
+const PANELES: Partial<Record<ClaveUsuario, string>> = { luis: 'Vendedor', ivan: 'Valuador', tomas: 'Policía de la entrada', juan: 'Patio y traslados', beto: 'Lavado y preparación', ramon: 'Taller', hector: 'Gerente de nuevos', ale: 'Gerente de seminuevos', fer: 'Gerencia general', admin: 'Administración' };
 
 /** Personas de la demo, con el nombre de sus agencias en el puesto. */
 export function personasDemo(cliente: DatosDemo = {}) {
@@ -180,7 +182,7 @@ export async function sentenciasDemo({ ahora, password, hash, cliente = {} }: Op
 
   const sql: string[] = [];
   for (const t of [
-    'login_tries', 'plate_photos', 'car_requests', 'damage_photos', 'damages', 'lead_notes', 'leads', 'searches', 'gate_checks', 'prep_steps', 'settings', 'push_subs', 'notices', 'guards', 'appraisal_photos', 'appraisals', 'quotes', 'appointments', 'deliveries', 'expenses', 'work_orders', 'car_papers',
+    'login_tries', 'commissions', 'plate_photos', 'car_requests', 'damage_photos', 'damages', 'lead_notes', 'leads', 'searches', 'gate_checks', 'prep_steps', 'settings', 'push_subs', 'notices', 'guards', 'appraisal_photos', 'appraisals', 'quotes', 'appointments', 'deliveries', 'expenses', 'work_orders', 'car_papers',
     'count_items', 'counts', 'photos', 'reports', 'car_events', 'movements', 'promos', 'cars', 'sessions', 'user_events', 'user_agencies', 'agency_events', 'users', 'agencies',
   ]) sql.push(`DELETE FROM ${t};`);
 
@@ -197,7 +199,7 @@ export async function sentenciasDemo({ ahora, password, hash, cliente = {} }: Op
   }));
   const NOMBRE_ROL: Record<string, string> = {
     director: 'Dirección', gerente_general: 'Gerente general', gerente: 'Gerente de agencia', gerente_nuevos: 'Gerente de nuevos',
-    gerente_seminuevos: 'Gerente de seminuevos', valuador: 'Valuador', vendedor: 'Asesor de ventas', patio: 'Patio y traslados', caseta: 'Caseta y vigilancia',
+    gerente_seminuevos: 'Gerente de seminuevos', valuador: 'Valuador', vendedor: 'Asesor de ventas', patio: 'Patio y traslados', preparador: 'Lavado y preparación', taller: 'Taller', caseta: 'Caseta y vigilancia',
   };
   for (const u of [...PERSONAS, ...extras]) {
     const aprobado = u.status === 'activo' && u.clave !== 'admin';

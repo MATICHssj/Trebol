@@ -159,7 +159,7 @@ export function Marco() {
       {x.nombre}
     </EnlaceLateral>
   );
-  const ancho = pathname === '/' || pathname === '/prospectos' ? 'max-w-[1400px]' : 'max-w-5xl';
+  const ancho = ['/', '/prospectos', '/ventas'].includes(pathname) ? 'max-w-[1400px]' : 'max-w-5xl';
 
   return (
     <div className="min-h-dvh md:flex">

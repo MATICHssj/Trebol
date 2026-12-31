@@ -7,6 +7,7 @@ import { diasEntre, DIAS_AVISO_PAPEL, ENTREGA, ESTADOS_PAPEL, GASTOS, MINUTOS_PR
 import { nombreEtapa } from '../../shared/control';
 import { administraPersonal } from '../../shared/roles';
 import type { CarroDetalle, Expediente, OrdenTaller, Papel } from '../../shared/tipos';
+import { preparaAutos } from '../../shared/mesa';
 import { api } from '../api';
 import { Contacto, diaCercano, diaCorto, diaMx, horaMx, Opciones, PieFormulario, useEnviar } from '../apoyo';
 import { ModalCerrarOrden, ModalOrden } from '../componentes/ModalesTaller';
@@ -240,7 +241,7 @@ export function PreparacionAuto({ carro: c, exp, alCambiar }: PropsSeccion) {
   const { yo } = useSesion();
   const [abierto, setAbierto] = useState(false);
   if (!yo || !exp || c.delivered_at || (!exp.etapa && (c.condition !== 'seminuevo' || c.status === 'vendido'))) return null;
-  const puede = yo.permissions.includes('carros.mover') || yo.permissions.includes('carros.editar');
+  const puede = preparaAutos(yo);
   if (!exp.etapa && !puede) return null;
   return (
     <section className="tarjeta flex items-center gap-3 p-3">

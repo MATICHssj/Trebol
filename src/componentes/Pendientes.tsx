@@ -44,6 +44,7 @@ export function Pendientes({ menos = [], titulo = 'Lo que te toca hoy' }: { meno
   const { datos: recibidos } = useDatos(() => api<Pendiente[]>('/pendientes'), [], 30_000);
   const datos = recibidos?.filter((p) => !menos.some((m) => p.clave.startsWith(m)));
   if (!datos) return null;
+  if (!datos.length && titulo !== 'Lo que te toca hoy') return null;
   if (!datos.length) {
     return (
       <p className="flex items-center gap-2 rounded-2xl bg-exito-50 px-4 py-3 text-sm font-medium text-exito-800 ring-1 ring-exito-200">

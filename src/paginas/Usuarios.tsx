@@ -54,6 +54,8 @@ const COLOR_ROL: Record<Rol, string> = {
   valuador: 'bg-exito-500 text-white',
   vendedor: 'bg-sky-100 text-sky-800',
   patio: 'bg-slate-200 text-slate-700',
+  preparador: 'bg-violet-100 text-violet-800',
+  taller: 'bg-amber-100 text-amber-900',
   caseta: 'bg-orange-100 text-orange-800',
 };
 
@@ -287,8 +289,10 @@ function Lista({ titulo, personas, abrir, yoId, nombreAg }: { titulo: string; pe
 
 function ModalPersona({ persona: u, aprobando, cerrar, hecho }: { persona: Persona; aprobando: boolean; cerrar: () => void; hecho: () => void }) {
   const { yo } = useSesion();
-  const todas = useAgencias().filter((a) => a.kind === 'agencia' || a.kind === 'bodega');
+  const lugares = useAgencias();
   const [role, setRole] = useState<Rol>(u.role);
+  // Los talleres solo para quien trabaja en uno (o ya tenía uno puesto)
+  const todas = lugares.filter((a) => (a.kind === 'taller' ? role === 'taller' || u.agencias.includes(a.id) : a.kind !== 'otro'));
   // Al aprobar, un gerente de nuevos (o de seminuevos) propone su propia línea
   const [area, setArea] = useState<Linea | null>(lineaFinal(u.role, aprobando && yo?.area ? (yo.area as Linea) : u.area));
   const [permisos, setPermisos] = useState<Permiso[]>(aprobando ? datosRol(u.role).permisos : u.permissions);
@@ -383,7 +387,7 @@ function ModalPersona({ persona: u, aprobando, cerrar, hecho }: { persona: Perso
         </Campo>
 
         <div>
-          <span className="etiqueta">Agencias donde trabaja</span>
+          <span className="etiqueta">{role === 'taller' ? 'Taller donde trabaja' : 'Agencias donde trabaja'}</span>
           <div className="flex flex-wrap gap-2">
             {todas.map((a) => {
               const activa = agencias.includes(a.id);

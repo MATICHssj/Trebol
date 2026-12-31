@@ -24,6 +24,8 @@ export interface DatosTraslado {
 /** null = puede confirmar la llegada; texto = por qué no. */
 export function motivoNoConfirmar(u: Quien, t: DatosTraslado): string | null {
   const p = u.permissions;
+  // Quien trabaja en el taller recibe lo que llega ahí
+  if (p.includes('taller.trabajar') && t.to_agency_kind === 'taller' && u.agencias?.includes(t.to_agency_id)) return null;
   if (!p.includes('carros.mover')) return 'No tienes permiso para mover carros.';
   const externo = t.to_agency_kind === 'taller' || t.to_agency_kind === 'otro';
   if (externo) {

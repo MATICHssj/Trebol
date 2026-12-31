@@ -17,6 +17,8 @@ agencias.get('/', async (c) => {
             (SELECT COUNT(*) FROM cars x WHERE x.agency_id = a.id AND x.deleted_at IS NULL AND x.transit_id IS NULL AND x.status != 'vendido') AS carros,
             (SELECT COUNT(*) FROM cars x WHERE x.agency_id = a.id AND x.deleted_at IS NULL AND x.transit_id IS NULL AND x.status = 'disponible') AS disponibles,
             (SELECT COUNT(*) FROM cars x WHERE x.agency_id = a.id AND x.deleted_at IS NULL AND x.transit_id IS NULL AND x.status = 'taller') AS en_taller,
+            (SELECT COUNT(*) FROM cars x WHERE x.agency_id = a.id AND x.deleted_at IS NULL AND x.transit_id IS NULL AND x.status != 'vendido' AND x.condition = 'nuevo') AS nuevos,
+            (SELECT COUNT(*) FROM cars x WHERE x.agency_id = a.id AND x.deleted_at IS NULL AND x.transit_id IS NULL AND x.status != 'vendido' AND x.condition = 'seminuevo') AS seminuevos,
             (SELECT COUNT(*) FROM movements m JOIN cars x ON x.id = m.car_id
               WHERE m.to_agency_id = a.id AND m.status = 'transito' AND x.deleted_at IS NULL) AS llegando
        FROM agencies a

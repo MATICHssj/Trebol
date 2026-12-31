@@ -1,6 +1,7 @@
 import { ArrowRight, CheckCheck, Settings2, Sparkles, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { tipoMesa } from '../../shared/mesa';
 import { ETAPAS, metaPreparacion, nombreEtapa, type AjustesPreparacion } from '../../shared/control';
 import { api } from '../api';
 import { diaCorto, Opciones, PieFormulario, useEnviar } from '../apoyo';
@@ -41,7 +42,7 @@ export const enDias = (n: number) => (n < 1 ? `${Math.max(1, Math.round(n * 24))
 export function Preparacion() {
   const { yo } = useSesion();
   const agencias = useAgencias().filter((a) => a.kind === 'agencia' || a.kind === 'bodega');
-  const [agencia, setAgencia] = useState('');
+  const [agencia, setAgencia] = useState(yo && tipoMesa(yo) === 'ventas' ? (yo.agency_id ?? '') : '');
   const [mover, setMover] = useState<AutoPreparacion | null>(null);
   const { datos: d, error, cargando, recargar } = useDatos(() => api<Datos>(`/preparacion${agencia ? `?agencia=${agencia}` : ''}`), [agencia], 30_000);
   const promedio = (k: string) => d?.promedios.find((x) => x.stage === k)?.dias ?? null;

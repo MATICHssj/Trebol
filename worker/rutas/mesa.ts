@@ -2,12 +2,12 @@
 // que mover; y cada gerente, a su equipo y las ventas de su línea y sus agencias.
 import { Hono } from 'hono';
 import type { Prospecto } from '../../shared/clientes';
-import type { AutoMesa, MesaAvaluos, MesaGerencia, MesaPatio, MesaVentas, MesVenta, PasoMesa, PersonaMesa } from '../../shared/mesa';
+import type { AutoMesa, AutoVendido, MesaAvaluos, MesaGerencia, MesaPatio, MesaPreparacion, MesaTaller, MesaVentas, MesVenta, PasoMesa, PersonaMesa } from '../../shared/mesa';
 import { tipoMesa } from '../../shared/mesa';
 import { ENTREGA } from '../../shared/operacion';
 import { administraPersonal, alcanceTotal, esLinea, esRol, motivoNoAdministrar, nombreLinea, nombreRol } from '../../shared/roles';
 import type { Cita } from '../../shared/tipos';
-import { diasDesdeAlta, PREPARACION_INICIAL, type AjustesPreparacion } from '../../shared/control';
+import { PREPARACION_INICIAL, type AjustesPreparacion } from '../../shared/control';
 import { leerAjuste, modulosApagados } from '../ajustes';
 import { aCargo, inicioDia, misAgencias } from '../alcance';
 import { requiereSesion } from '../auth';
@@ -16,6 +16,7 @@ import { ahora, entero, error, hoyMexico, nuevoId } from '../util';
 import { aAvaluo, SELECT as SELECT_AVALUO, type FilaAvaluo } from './avaluos';
 import { SELECT_CITA } from './citas';
 import { DE_LINEA, SELECT as SELECT_CLIENTE } from './prospectos';
+import { aOrden, SELECT_ORDEN } from './taller';
 
 export const mesa = new Hono<App>();
 mesa.use('*', requiereSesion);
@@ -38,16 +39,16 @@ const completar = (meses: string[], filas: Record<string, unknown>[]): MesVenta[
   });
 
 /** Autos en preparación de unas agencias, con los que ya se pasaron de tiempo. */
-async function enPreparacion(db: D1Database, mias: string, linea: string | null): Promise<PasoMesa[]> {
+async function enPreparacion(db: D1Database, mias: string, linea: string | null, limite = 30): Promise<(PasoMesa & { spot: string | null })[]> {
   const dias = { ...PREPARACION_INICIAL.dias, ...(await leerAjuste<AjustesPreparacion>(db, 'preparacion', PREPARACION_INICIAL)).dias };
   const { results } = await db
     .prepare(
-      `SELECT ${AUTO}, a.name AS agency_name, s.notes AS nota, s.entered_at AS cuando, s.stage FROM prep_steps s
+      `SELECT ${AUTO}, a.name AS agency_name, s.notes AS nota, s.entered_at AS cuando, s.stage, c.spot FROM prep_steps s
          JOIN cars c ON c.id = s.car_id AND c.deleted_at IS NULL AND c.delivered_at IS NULL LEFT JOIN agencies a ON a.id = c.agency_id
-        WHERE s.left_at IS NULL AND c.home_agency_id ${EN} ${linea ? 'AND c.condition = ?' : ''} ORDER BY s.entered_at LIMIT 30`,
+        WHERE s.left_at IS NULL AND c.home_agency_id ${EN} ${linea ? 'AND c.condition = ?' : ''} ORDER BY s.entered_at LIMIT ${limite}`,
     )
     .bind(mias, ...(linea ? [linea] : []))
-    .all<AutoMesa & { stage: string }>();
+    .all<AutoMesa & { stage: string; spot: string | null }>();
   return results.map((p) => {
     const d = (Date.now() - Date.parse(p.cuando!)) / 86_400_000;
     return { ...p, dias: Math.floor(d), tarde: d > (dias[p.stage] ?? 99) };
@@ -183,6 +184,34 @@ async function dePatio(db: D1Database, u: UsuarioSesion, usa: (m: string) => boo
   };
 }
 
+/** Lavado y preparación: lo de su agencia, por etapa. */
+async function dePreparacion(db: D1Database, u: UsuarioSesion): Promise<MesaPreparacion> {
+  const mias = JSON.stringify(u.agencias);
+  const linea = esLinea(u.area) ? u.area : null;
+  const listos = await db
+    .prepare(`SELECT COUNT(*) AS n FROM cars c WHERE c.ready_at >= ? AND c.deleted_at IS NULL AND c.home_agency_id ${EN}`)
+    .bind(new Date(Date.now() - 7 * 86_400_000).toISOString(), mias)
+    .first<{ n: number }>();
+  return { tipo: 'preparacion', autos: await enPreparacion(db, mias, linea, 200), listos_7: listos?.n ?? 0 };
+}
+
+/** Taller: sus órdenes abiertas y lo que le va llegando. */
+async function deTaller(db: D1Database, u: UsuarioSesion): Promise<MesaTaller> {
+  const mias = JSON.stringify(u.agencias);
+  const [ordenes, llegan, hechas] = await db.batch<Record<string, unknown>>([
+    db.prepare(`${SELECT_ORDEN} WHERE o.status = 'abierta' AND o.agency_id ${EN} ORDER BY (o.promised_on IS NULL), o.promised_on, o.created_at LIMIT 200`).bind(mias),
+    db
+      .prepare(
+        `SELECT ${AUTO}, fa.name AS agency_name, COALESCE(d.name, m.driver_name) AS nota, m.started_at AS cuando FROM movements m JOIN cars c ON c.id = m.car_id AND c.deleted_at IS NULL
+           LEFT JOIN agencies fa ON fa.id = m.from_agency_id LEFT JOIN users d ON d.id = m.driver_id
+          WHERE m.status = 'transito' AND m.to_agency_id ${EN} AND NOT EXISTS (SELECT 1 FROM work_orders o WHERE o.car_id = c.id AND o.status = 'abierta' AND o.agency_id = m.to_agency_id) ORDER BY m.started_at LIMIT 50`,
+      )
+      .bind(mias),
+    db.prepare(`SELECT COUNT(*) AS n FROM work_orders o WHERE o.status = 'terminada' AND o.closed_at >= ? AND o.agency_id ${EN}`).bind(new Date(Date.now() - 30 * 86_400_000).toISOString(), mias),
+  ]);
+  return { tipo: 'taller', ordenes: ordenes.results.map((o) => aOrden(o, u)), llegan: llegan.results as unknown as AutoMesa[], terminadas_30: Number(hechas.results[0]?.n ?? 0) };
+}
+
 async function deGerencia(db: D1Database, u: UsuarioSesion, usa: (m: string) => boolean): Promise<MesaGerencia> {
   const hoy = hoyMexico();
   const meses = ultimosMeses(hoy);
@@ -198,12 +227,24 @@ async function deGerencia(db: D1Database, u: UsuarioSesion, usa: (m: string) => 
   const nada = db.prepare('SELECT 1 WHERE 0');
   const LEADS = 'leads l LEFT JOIN cars k ON k.id = l.car_id';
   const VENDIDO = `c.status = 'vendido' AND c.deleted_at IS NULL AND c.home_agency_id ${EN}${fl}`;
+  const VENTA = `c.id, c.brand || ' ' || c.model || COALESCE(' ' || c.year, '') AS label, c.condition, ha.name AS agency_name, vu.id AS seller_id, vu.name AS seller_name, vu.area AS seller_area, c.sold_at`;
+  const DE_VENTA = 'cars c JOIN users vu ON vu.id = c.sold_by LEFT JOIN agencies ha ON ha.id = c.home_agency_id';
   const hace30 = new Date(Date.now() - 30 * 86_400_000).toISOString();
 
-  const [lugares, porMes, porPersona, gente, clientes, embudo, citas, citasPersona, cifras, lentos, hechos, porAgencia, clientesAgencia, inventario] = await db.batch<Record<string, unknown>>([
+  const [lugares, porMes, vendidosMes, cruzadas, gente, clientes, apartadosPersona, cifras, hechos, porAgencia, inventario, prepa, enTaller, sinRegistro] = await db.batch<Record<string, unknown>>([
     db.prepare(`SELECT id, name FROM agencies WHERE active = 1 AND id ${EN} ORDER BY (kind = 'bodega'), name`).bind(mias),
     ve ? db.prepare(`SELECT ${MES} AS mes, COUNT(*) AS n, SUM(c.sold_price) AS monto FROM cars c WHERE ${VENDIDO} AND c.sold_at >= ? GROUP BY 1`).bind(mias, ...pl, inicioDia(`${meses[0]}-01`)) : nada,
-    ve ? db.prepare(`SELECT c.sold_by AS id, COUNT(*) AS n FROM cars c WHERE ${VENDIDO} AND c.sold_at >= ? GROUP BY 1`).bind(mias, ...pl, mes) : nada,
+    ve ? db.prepare(`SELECT ${VENTA} FROM ${DE_VENTA} WHERE ${VENDIDO} AND c.sold_at >= ? ORDER BY c.sold_at DESC LIMIT 2000`).bind(mias, ...pl, mes) : nada,
+    // Ventas fuera de línea: de sus autos, por gente de la otra; y las de su gente, de autos de la otra
+    ve
+      ? db
+          .prepare(
+            `SELECT ${VENTA} FROM ${DE_VENTA} WHERE c.status = 'vendido' AND c.deleted_at IS NULL AND c.sold_at >= ? AND vu.area IS NOT NULL AND vu.area != c.condition
+                AND ((c.home_agency_id ${EN}${fl}) OR (vu.id IN (SELECT x.user_id FROM user_agencies x WHERE x.agency_id ${EN})${linea ? ' AND vu.area = ?' : ''}))
+              ORDER BY c.sold_at DESC LIMIT 200`,
+          )
+          .bind(mes, mias, ...pl, mias, ...pl)
+      : nada,
     // Un gerente de línea supervisa a los de su línea y a quien trabaja en las dos
     db
       .prepare(
@@ -215,17 +256,7 @@ async function deGerencia(db: D1Database, u: UsuarioSesion, usa: (m: string) => 
       )
       .bind(u.id, ...(todas ? [] : [mias]), ...pl),
     usa('prospectos') ? db.prepare(`SELECT l.seller_id AS id, COUNT(*) AS n, SUM(l.next_on < ?) AS tarde FROM ${LEADS} WHERE l.closed_at IS NULL AND l.agency_id ${EN}${flCliente} GROUP BY 1`).bind(hoy, mias, ...plCliente) : nada,
-    usa('prospectos') ? db.prepare(`SELECT l.stage AS etapa, COUNT(*) AS n FROM ${LEADS} WHERE l.closed_at IS NULL AND l.agency_id ${EN}${flCliente} GROUP BY 1`).bind(mias, ...plCliente) : nada,
-    usa('citas')
-      ? db
-          .prepare(`${SELECT_CITA} WHERE p.agency_id ${EN}${linea ? ' AND (c.condition IS NULL OR c.condition = ?)' : ''} AND (p.status = 'en_prueba' OR (p.status = 'agendada' AND p.starts_at >= ? AND p.starts_at < ?)) ORDER BY (p.status = 'en_prueba') DESC, p.starts_at LIMIT 12`)
-          .bind(mias, ...pl, inicioDia(hoy), inicioDia(hoy, 2))
-      : nada,
-    usa('citas')
-      ? db
-          .prepare(`SELECT p.seller_id AS id, COUNT(*) AS n FROM appointments p LEFT JOIN cars c ON c.id = p.car_id WHERE p.agency_id ${EN}${linea ? ' AND (c.condition IS NULL OR c.condition = ?)' : ''} AND (p.status = 'en_prueba' OR (p.status IN ('agendada', 'hecha') AND p.starts_at >= ? AND p.starts_at < ?)) GROUP BY 1`)
-          .bind(mias, ...pl, inicioDia(hoy), inicioDia(hoy, 1))
-      : nada,
+    db.prepare(`SELECT c.reserved_by AS id, COUNT(*) AS n FROM cars c WHERE c.status = 'apartado' AND c.deleted_at IS NULL AND c.home_agency_id ${EN}${fl} GROUP BY 1`).bind(mias, ...pl),
     db
       .prepare(
         `SELECT SUM(c.status != 'vendido') AS inventario, SUM(c.status = 'apartado') AS apartados, SUM(c.status = 'vendido' AND c.delivered_at IS NULL) AS por_entregar,
@@ -240,12 +271,6 @@ async function deGerencia(db: D1Database, u: UsuarioSesion, usa: (m: string) => 
         ...(usa('caseta') ? [new Date(Date.now() - 7 * 86_400_000).toISOString(), mias, ...pl] : []),
         mias, ...pl,
       ),
-    db
-      .prepare(
-        `SELECT ${AUTO}, a.name AS agency_name, c.version AS nota, c.created_at AS cuando FROM cars c LEFT JOIN agencies a ON a.id = c.agency_id
-          WHERE c.deleted_at IS NULL AND c.status != 'vendido' AND c.home_agency_id ${EN}${fl} ORDER BY c.created_at LIMIT 5`,
-      )
-      .bind(mias, ...pl),
     // Lo que hizo cada quien en 30 días, para los puestos que no venden
     db
       .prepare(
@@ -257,24 +282,37 @@ async function deGerencia(db: D1Database, u: UsuarioSesion, usa: (m: string) => 
            FROM users us WHERE us.status = 'activo'`,
       )
       .bind(hace30),
-    ve ? db.prepare(`SELECT c.home_agency_id AS id, COUNT(*) AS n FROM cars c WHERE ${VENDIDO} AND c.sold_at >= ? GROUP BY 1`).bind(mias, ...pl, mes) : nada,
-    usa('prospectos') ? db.prepare(`SELECT l.agency_id AS id, COUNT(*) AS n FROM ${LEADS} WHERE l.closed_at IS NULL AND l.next_on < ? AND l.agency_id ${EN}${flCliente} GROUP BY 1`).bind(hoy, mias, ...plCliente) : nada,
-    db.prepare(`SELECT c.home_agency_id AS id, COUNT(*) AS n FROM cars c WHERE c.deleted_at IS NULL AND c.status != 'vendido' AND c.home_agency_id ${EN}${fl} GROUP BY 1`).bind(mias, ...pl),
+    ve ? db.prepare(`SELECT c.home_agency_id AS id, COUNT(*) AS n, SUM(c.condition = 'nuevo') AS nuevos, SUM(c.sold_price) AS monto FROM cars c WHERE ${VENDIDO} AND c.sold_at >= ? GROUP BY 1`).bind(mias, ...pl, mes) : nada,
+    db
+      .prepare(`SELECT c.home_agency_id AS id, COUNT(*) AS n, SUM(c.status = 'apartado') AS apartados, SUM(c.created_at <= ?) AS lentos FROM cars c WHERE c.deleted_at IS NULL AND c.status != 'vendido' AND c.home_agency_id ${EN}${fl} GROUP BY 1`)
+      .bind(new Date(Date.now() - DIAS_LENTO * 86_400_000).toISOString(), mias, ...pl),
+    usa('preparacion') ? db.prepare(`SELECT c.home_agency_id AS id, COUNT(*) AS n FROM prep_steps s JOIN cars c ON c.id = s.car_id AND c.deleted_at IS NULL AND c.delivered_at IS NULL WHERE s.left_at IS NULL AND c.home_agency_id ${EN}${fl} GROUP BY 1`).bind(mias, ...pl) : nada,
+    usa('taller') ? db.prepare(`SELECT c.home_agency_id AS id, COUNT(DISTINCT c.id) AS n FROM work_orders o JOIN cars c ON c.id = o.car_id AND c.deleted_at IS NULL WHERE o.status = 'abierta' AND c.home_agency_id ${EN}${fl} GROUP BY 1`).bind(mias, ...pl) : nada,
+    usa('caseta')
+      ? db.prepare(`SELECT g.agency_id AS id, COUNT(*) AS n FROM gate_checks g JOIN cars c ON c.id = g.car_id WHERE g.outcome = 'salio' AND NOT g.authorized AND g.created_at >= ? AND g.agency_id ${EN}${fl} GROUP BY 1`).bind(new Date(Date.now() - 7 * 86_400_000).toISOString(), mias, ...pl)
+      : nada,
   ]);
 
   const mapa = (r: { results: Record<string, unknown>[] }) => new Map(r.results.map((f) => [f.id as string, f]));
-  const [vende, llama, tiene, hizo, vAgencia, tAgencia, iAgencia] = [porPersona, clientes, citasPersona, hechos, porAgencia, clientesAgencia, inventario].map(mapa);
+  const [llama, aparta, hizo, vAgencia, iAgencia, pAgencia, tAgencia, sAgencia] = [clientes, apartadosPersona, hechos, porAgencia, inventario, prepa, enTaller, sinRegistro].map(mapa);
+  const suyos = new Map<string, AutoVendido[]>();
+  for (const v of vendidosMes.results as unknown as AutoVendido[]) {
+    const l = suyos.get(v.seller_id);
+    if (l) l.push(v);
+    else suyos.set(v.seller_id, [v]);
+  }
   const n = (m: Map<string, Record<string, unknown>>, id: string, k = 'n') => Number(m.get(id)?.[k] ?? 0);
-  const equipo = (gente.results as { id: string; name: string; role: string; area: string | null; status: string; sales_goal: number | null; agency_name: string | null; agency_id: string | null; agencias: string | null }[])
-    .map((g): PersonaMesa => {
+  const asesores = gente.results as { id: string; name: string; role: string; area: string | null; status: string; sales_goal: number | null; agency_name: string | null; agency_id: string | null; agencias: string | null }[];
+  const equipo = asesores.map((g): PersonaMesa => {
       const role = esRol(g.role) ? g.role : 'vendedor';
       const agencias = [...new Set([...(g.agencias ?? '').split(','), g.agency_id ?? ''])].filter(Boolean);
       return {
         id: g.id, name: g.name, role, puesto: nombreRol(role), area: g.area, agency_name: g.agency_name,
-        ventas: ve ? n(vende, g.id) : null,
+        ventas: ve ? (suyos.get(g.id)?.length ?? 0) : null,
+        vendidos: suyos.get(g.id) ?? [],
         meta: ve ? g.sales_goal : null,
         puede_meta: ve && role === 'vendedor' && !motivoNoAdministrar(u, { id: g.id, role, status: g.status, agencias, area: g.area }),
-        clientes: n(llama, g.id), atrasados: n(llama, g.id, 'tarde'), citas_hoy: n(tiene, g.id),
+        clientes: n(llama, g.id), atrasados: n(llama, g.id, 'tarde'), apartados: n(aparta, g.id),
         avaluos: n(hizo, g.id, 'avaluos'), traslados: n(hizo, g.id, 'traslados'), salidas: n(hizo, g.id, 'salidas'),
         ultima: (hizo.get(g.id)?.ultima as string | undefined) ?? null,
       };
@@ -297,13 +335,19 @@ async function deGerencia(db: D1Database, u: UsuarioSesion, usa: (m: string) => 
       : null,
     cifras: {
       inventario: c.inventario ?? 0, apartados: c.apartados ?? 0, por_entregar: c.por_entregar ?? 0, lentos: c.lentos ?? 0, por_valuar: c.por_valuar ?? 0, sin_registro: c.sin_registro ?? 0,
-      clientes: clientes.results.reduce((s, f) => s + Number(f.n), 0), atrasados: clientes.results.reduce((s, f) => s + Number(f.tarde ?? 0), 0),
     },
-    embudo: usa('prospectos') ? (embudo.results as unknown as NonNullable<MesaGerencia['embudo']>) : null,
     equipo,
-    lentos: (lentos.results as unknown as AutoMesa[]).map((x) => ({ ...x, dias: diasDesdeAlta(x.cuando!, Date.now()) })),
-    citas: usa('citas') ? (citas.results as unknown as Cita[]) : null,
-    agencias: agencias.length > 1 ? agencias.map((a) => ({ ...a, ventas: ve ? n(vAgencia, a.id) : null, inventario: n(iAgencia, a.id), atrasados: n(tAgencia, a.id) })) : [],
+    cruzadas: cruzadas.results as unknown as AutoVendido[],
+    agencias:
+      agencias.length > 1
+        ? agencias.map((a) => ({
+            ...a,
+            ventas: ve ? n(vAgencia, a.id) : null, nuevos: n(vAgencia, a.id, 'nuevos'), seminuevos: n(vAgencia, a.id) - n(vAgencia, a.id, 'nuevos'), monto: n(vAgencia, a.id, 'monto'),
+            meta: ve ? asesores.filter((g) => g.agency_id === a.id).reduce((t, g) => t + (g.sales_goal ?? 0), 0) : 0,
+            inventario: n(iAgencia, a.id), apartados: n(iAgencia, a.id, 'apartados'), lentos: n(iAgencia, a.id, 'lentos'),
+            preparacion: n(pAgencia, a.id), taller: n(tAgencia, a.id), sin_registro: n(sAgencia, a.id),
+          }))
+        : [],
   };
 }
 
@@ -321,6 +365,10 @@ mesa.get('/', async (c) => {
       return c.json(await deAvaluos(db, u, usa));
     case 'patio':
       return c.json(await dePatio(db, u, usa));
+    case 'preparacion':
+      return c.json(await dePreparacion(db, u));
+    case 'taller':
+      return c.json(await deTaller(db, u));
     default:
       return c.json({ tipo: 'vigilancia' });
   }

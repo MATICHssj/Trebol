@@ -113,7 +113,7 @@ datos.post('/clientes/borrar', async (c) => {
 const TABLAS: Record<string, string> = {
   agencies: '*', cars: '*', movements: '*', car_events: '*', reports: '*', user_agencies: '*', user_events: '*', counts: '*', count_items: '*', agency_events: '*',
   car_papers: '*', work_orders: '*', expenses: '*', deliveries: '*', appointments: '*', quotes: '*', appraisals: '*', guards: '*', settings: '*', prep_steps: '*',
-  gate_checks: '*', searches: '*', leads: '*', lead_notes: '*', damages: '*', car_requests: '*',
+  gate_checks: '*', searches: '*', leads: '*', lead_notes: '*', damages: '*', car_requests: '*', commissions: '*',
   users: 'id, name, email, phone, status, permissions, agency_id, role, area, created_at, approved_by, approved_at, last_login_at, sales_goal',
   photos: 'id, car_id, mime, size, created_by, created_at',
   plate_photos: 'id, car_id, mime, size, created_by, created_at',

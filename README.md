@@ -27,7 +27,9 @@ Para cambiar la marca de una copia ya entregada, se edita su archivo y se vuelve
   - **Valuador**: autos por valuar, ofertas sin respuesta, preparación y taller.
   - **Patio**: autos que lleva, los que vienen, los que hay que mandar, llaves fuera y último conteo.
   - **Vigilancia**: escanea, ve si el auto puede salir y firma. La firma y quién se lo llevó quedan guardados.
-  - **Gerentes y Dirección**: ventas, meta y atrasos de cada asesor, ventas por mes, salidas sin registro y lo de cada agencia.
+  - **Lavado y preparación**: los autos de su agencia por etapa. **Taller**: sus órdenes, con la lista de cosas por hacer.
+  - **Gerentes**: su equipo (meta, qué vendió cada quien y lo que lleva) y quién vendió fuera de su línea. No atienden clientes: el seguimiento les queda en «Más herramientas».
+  - **Dirección y gerencia general**: una tabla con un renglón por agencia; lo demás, en «Más herramientas».
 - **Quién ve las ventas**: un asesor, solo las suyas; un gerente de nuevos o de seminuevos, las de su línea y sus agencias; Dirección y gerencia general, todas. Lo aplica el servidor, también en el inventario, la ficha, el registro de actividad y las personas.
 - **Menú por puesto**: ocho opciones o menos; lo demás está en «Más herramientas». En la computadora hay un buscador de autos y clientes y un botón «Nuevo» en todas las pantallas.
 - **Inventario sencillo**: lista agrupada por modelo con buscador, pestañas Todos/Nuevos/Seminuevos con conteos, agencia y, solo si se necesitan, más filtros.
@@ -51,7 +53,7 @@ Para cambiar la marca de una copia ya entregada, se edita su archivo y se vuelve
 - **Precio**: lo ponen asesores (autos de su agencia), valuadores y gerentes; cada cambio queda en el historial y se avisa al gerente.
 - **Códigos QR**: cada carro tiene una etiqueta imprimible. Al escanearla (desde la app o con la cámara del celular) se abre su ficha.
 - **Historial por carro**: alta, salidas, llegadas, cambios de estado, precio y datos, con quién y cuándo.
-- **Puestos y personal por agencia**, de mayor a menor: Dirección › Gerente general (todas las agencias) › Gerente de agencia › Gerente de nuevos / Gerente de seminuevos › Valuador, Asesor de ventas, Patio y traslados, Caseta. Cada puesto trae permisos base ajustables. Cada quien administra solo a quien tiene un puesto **más bajo** que el suyo: el gerente general, a todo el grupo salvo Dirección; el gerente de agencia, a su personal y a sus gerentes de nuevos y seminuevos; estos, al personal de su línea. Dirección administra a todos. Los gerentes ven a todo el personal, aprueban solicitudes de sus agencias y agregan o quitan gente de ellas. Cada cambio queda en el historial de la persona.
+- **Puestos y personal por agencia**, de mayor a menor: Dirección › Gerente general (todas las agencias) › Gerente de agencia › Gerente de nuevos / Gerente de seminuevos › Valuador, Asesor de ventas, Patio y traslados, Lavado y preparación, Taller, Caseta. Cada puesto trae permisos base ajustables. Cada quien administra solo a quien tiene un puesto **más bajo** que el suyo: el gerente general, a todo el grupo salvo Dirección; el gerente de agencia, a su personal y a sus gerentes de nuevos y seminuevos; estos, al personal de su línea. Dirección administra a todos. Los gerentes ven a todo el personal, aprueban solicitudes de sus agencias y agregan o quitan gente de ellas. Cada cambio queda en el historial de la persona.
 - **Línea (nuevos / seminuevos)**: cada persona puede ser de nuevos, de seminuevos o de las dos. Quien es de una sola línea (como el gerente de nuevos o una valuadora de seminuevos) solo da de alta, edita, quita y publica carros de esa línea; todos pueden buscar y mover cualquier carro.
 - **Cada agencia abre su inventario**: en Mi panel › Por agencia, tocar una agencia abre su panel con todos sus carros (nuevos, seminuevos, llegando, fuera); tocar «Nuevos» o «Seminuevos» abre solo esa parte. Lo mismo desde el mapa y el resumen general.
 - **Lo que te toca hoy**: al entrar, cada persona ve sus pendientes según su puesto: llegadas por confirmar, el carro que lleva, traslados demorados, avisos de ubicación, cuentas por aprobar, carros sin foto o sin precio, carros de lento movimiento y agencias donde toca pasar lista. Cada uno lleva directo a donde se resuelve.
@@ -91,6 +93,9 @@ Para cambiar la marca de una copia ya entregada, se edita su archivo y se vuelve
 
 ### Patio y taller
 
+- **Lavado y preparación** (puesto): ve los autos de su agencia por etapa y toca «Ya quedó». No ve ventas ni clientes.
+- **Taller** (puesto): se le asigna uno o varios talleres en Personal. Ve lo que tiene, lo que viene, la lista de cosas por hacer de cada auto, la fecha y a dónde regresa. Confirma las llegadas a su taller.
+- **Comisiones** (en `/ventas`): las pone cada gerente para sus agencias y su línea: % del precio, % de la ganancia o fijo por auto, con bono por autos al mes y excepciones por persona. Las reglas no guardan historial: al cambiarlas se recalculan también los meses pasados. «Personalizar» quita partes y columnas del reporte y del Excel de cada quien.
 - **Órdenes de taller** (`/taller`): qué se le va a hacer, dónde, cuánto cuesta y para cuándo. Avisa si se atrasa; al terminar, el costo se suma a los gastos del auto.
 - **Avalúos** (`/avaluos`): el asesor lo pide, el valuador revisa ocho puntos, toma fotos y pone la oferta; si el cliente acepta, pasa al inventario.
 - **Golpes y daños** (`/danos` y en cada ficha): qué tiene, dónde, con hasta cuatro fotos, y quién llevó el auto la última vez. Avisa al gerente y queda hasta que se marca como reparado. Al salir y al llegar se pueden anotar kilometraje y gasolina.
@@ -101,9 +106,9 @@ Para cambiar la marca de una copia ya entregada, se edita su archivo y se vuelve
 
 ### Equipo y Dirección
 
-- **Rotación y costo** (`/rotacion`): cuánto cuesta cada día tener parado cada auto, cuánto se ganaría hoy y qué hacer según los días que lleva. **La tasa (14 %) y el gasto fijo ($50 al día) son de ejemplo**: hay que poner los del cliente. Requiere el permiso «Costos y ganancia».
+- **Autos parados** (`/rotacion`): cuánto cuesta cada día tener parado cada auto, cuánto se ganaría hoy y qué hacer según los días que lleva. **La tasa (14 %) y el gasto fijo ($50 al día) son de ejemplo**: hay que poner los del cliente. Requiere el permiso «Costos y ganancia».
 - **Resultados** (`/resultados`): para saber si el piloto funcionó. Personal que la usa, salidas con registro, conteos que cuadran y tiempo para encontrar un auto, contra una meta. Un cronómetro mide las búsquedas sin la app y con ella, y de ahí sale el ahorro.
-- **Configuración** (`/configuracion`, Dirección y gerencia general): prender y apagar partes de la app, días de cada etapa y números de Rotación. «Solo lo básico» deja lo necesario para un piloto. Lo apagado no se borra.
+- **Configuración** (`/configuracion`, Dirección y gerencia general): prender y apagar partes de la app, días de cada etapa y números de Autos parados. «Solo lo básico» deja lo necesario para un piloto. Lo apagado no se borra.
 
 - **Respaldo y privacidad** (`/datos`): Dirección baja todo lo escrito en un archivo (sin fotos ni contraseñas). Dirección y gerencia general buscan los datos de un cliente y los borran si lo pide; los de una venta o una compra se conservan. El aviso de privacidad (`/privacidad`) se arma en Configuración y **debe revisarlo un abogado** antes de usarse.
 - **Contraseñas**: quien administra a una persona le puede dar una temporal, que sirve 24 horas y solo para poner una nueva. Tras varios intentos fallidos hay que esperar 15 minutos.
