@@ -132,7 +132,7 @@ const PASOS: Paso[] = [
     ruta: '/escanear',
     texto:
       'Iván escanea el número de serie que viene en la puerta del auto. Si ya está en el inventario, se abre su ficha con todo. Si no, la app dice qué auto es. Cuando nadie conoce ese número, él elige el modelo una vez y los siguientes iguales salen solos. Un seminuevo no se guarda sin sus placas, escritas o en foto, y la app no deja dar de alta dos veces el mismo.',
-    haz: 'Toca «Serie de uno que va llegando» y luego «Agregar este auto». Después escribe unas placas, como «JTK», y dale salida desde ahí.',
+    haz: 'Toca «Serie de uno que va llegando» y luego «Agregar este auto». Después escribe unas placas, como «JKT», y dale salida desde ahí.',
   },
   {
     titulo: 'Seminuevos listos más rápido',
