@@ -24,18 +24,33 @@ export function Mesa() {
   const { datos: d, error, cargando, recargar } = useDatos(() => api<DatosMesa>('/mesa'), [], 30_000);
   if (cargando && !d) return <Cargando />;
   if (!d) return <MensajeError texto={error ?? 'No se pudo abrir tu panel.'} reintentar={() => recargar()} />;
-  const lugar = d.tipo === 'gerencia' ? (d.alcance.todas ? 'Todas las agencias' : d.alcance.agencias.map((a) => a.name).join(', ')) : (yo?.agency_name ?? 'Sin agencia asignada');
   return (
     <div className="space-y-6">
-      <Bienvenida frase={frase(d)} lugar={d.tipo === 'gerencia' && d.alcance.linea ? `${d.alcance.linea} · ${lugar}` : lugar} />
       {error && <MensajeError texto={error} reintentar={() => recargar()} />}
-      {d.tipo === 'vigilancia' && <Caseta enInicio />}
+      {d.tipo === 'vigilancia' && (
+        <>
+          <Cara d={d} />
+          <Caseta enInicio />
+        </>
+      )}
       {d.tipo === 'ventas' && <DeVentas d={d} recargar={() => recargar(true)} />}
       {d.tipo === 'avaluos' && <DeAvaluos d={d} />}
       {d.tipo === 'patio' && <DePatio d={d} />}
       {d.tipo === 'gerencia' && <DeGerencia d={d} recargar={() => recargar(true)} />}
       {d.tipo !== 'vigilancia' && <ElGrupo mias={d.tipo === 'gerencia' ? d.agencias : undefined} />}
     </div>
+  );
+}
+
+/** La portada azul con los números del puesto adentro. Con meta del mes, se ve en un anillo. */
+function Cara({ d, children }: { d: DatosMesa; children?: ReactNode }) {
+  const { yo } = useSesion();
+  const lugar = d.tipo === 'gerencia' ? (d.alcance.todas ? 'Todas las agencias' : [d.alcance.linea, d.alcance.agencias.map((a) => a.name).join(', ')].filter(Boolean).join(' · ')) : (yo?.agency_name ?? 'Sin agencia asignada');
+  const v = d.tipo === 'ventas' || d.tipo === 'gerencia' ? d.ventas : null;
+  return (
+    <Bienvenida frase={frase(d)} lugar={lugar} meta={v?.meta ? { n: v.mes, de: v.meta } : undefined}>
+      {children}
+    </Bienvenida>
   );
 }
 
@@ -67,34 +82,30 @@ function frase(d: DatosMesa): string {
 // ---------------------------------------------------------------------------
 // Piezas
 
-function Cifra({ nombre, valor, detalle, a, alerta, icono: I, tono = 'bg-marca-700 text-white' }: { nombre: string; valor: ReactNode; detalle?: ReactNode; a?: string; alerta?: boolean; icono?: LucideIcon; tono?: string }) {
+/** Un número sobre la portada azul; si lleva a algún lado, se toca. */
+function Cifra({ nombre, valor, detalle, a, alerta, icono: I }: { nombre: string; valor: ReactNode; detalle?: ReactNode; a?: string; alerta?: boolean; icono: LucideIcon }) {
   const dentro = (
     <>
-      <span className="flex items-start justify-between gap-2 text-sm font-medium text-slate-600">
-        {nombre}
-        {I && (
-          <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${tono}`}>
-            <I className="size-[18px]" />
-          </span>
-        )}
+      <span className="flex items-center gap-2 text-[13px] font-medium text-white/85 md:text-sm">
+        <I className="size-4 shrink-0 text-oro-300" /> <span className="truncate">{nombre}</span>
       </span>
-      <span className="mt-0.5 block text-2xl font-extrabold text-slate-900 tabular-nums md:text-3xl">{valor}</span>
+      <span className="mt-1 block text-2xl font-extrabold text-white tabular-nums md:text-3xl">{valor}</span>
       {detalle && (
-        <span className={`mt-0.5 flex items-center gap-1 text-[13px] ${alerta ? 'font-semibold text-red-700' : 'text-slate-500'}`}>
+        <span className={`mt-0.5 flex items-center gap-1 text-[13px] ${alerta ? 'font-semibold text-oro-300' : 'text-white/75'}`}>
           {alerta && <AlertTriangle className="size-3.5 shrink-0" />} {detalle}
         </span>
       )}
     </>
   );
+  const clase = 'block min-w-0 rounded-2xl bg-marca-950/45 p-3 ring-1 ring-white/15 md:p-4';
   return a ? (
-    <Link to={a} className="tarjeta block p-3.5 transition hover:border-marca-300 md:p-4">
+    <Link to={a} className={`${clase} transition hover:bg-marca-950/65`}>
       {dentro}
     </Link>
   ) : (
-    <div className="tarjeta p-3.5 md:p-4">{dentro}</div>
+    <div className={clase}>{dentro}</div>
   );
 }
-const Cifras = ({ children }: { children: ReactNode }) => <div className="grid grid-cols-2 gap-2.5 md:gap-3 lg:grid-cols-4">{children}</div>;
 
 function Bloque({ titulo, n, a, ver = 'Ver todo', children }: { titulo: string; n?: number; a?: string; ver?: string; children: ReactNode }) {
   return (
@@ -269,23 +280,12 @@ function DeVentas({ d, recargar }: { d: MesaVentas; recargar: () => void }) {
   const citasHoy = (d.citas ?? []).filter((c) => diaMx(c.starts_at) === hoy).length;
   return (
     <>
-      <Cifras>
-        <div className="tarjeta p-3.5 md:p-4">
-          <span className="flex items-start justify-between gap-2 text-sm font-medium text-slate-600">
-            Vendiste este mes
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-exito-100 text-exito-800">
-              <Trophy className="size-[18px]" />
-            </span>
-          </span>
-          <span className="mt-0.5 block text-2xl font-extrabold text-slate-900 tabular-nums md:text-3xl">
-            {mes} {meta && <span className="text-base font-semibold text-slate-500">de {meta}</span>}
-          </span>
-          {meta ? <span className="mt-2 block"><Avance n={mes} meta={meta} /></span> : <span className="mt-0.5 block text-[13px] text-slate-500">Todavía no tienes meta</span>}
-        </div>
+      <Cara d={d}>
+        {!meta && <Cifra icono={Trophy} nombre="Vendiste este mes" valor={mes} detalle="Todavía no tienes meta" />}
         {d.clientes && <Cifra icono={Phone} nombre="Por llamar hoy" valor={llamar.length} detalle={tarde ? `${tarde} ${tarde === 1 ? 'atrasado' : 'atrasados'}` : 'Al corriente'} alerta={tarde > 0} a="/prospectos" />}
-        {d.citas && <Cifra icono={CalendarDays} tono="bg-sky-100 text-sky-800" nombre="Citas de hoy" valor={citasHoy} detalle={`${d.citas.length} por atender`} a="/citas" />}
-        <Cifra icono={Handshake} tono="bg-oro-100 text-slate-900" nombre="Apartados tuyos" valor={d.apartados.length} detalle={d.entregas.length ? `${d.entregas.length} por entregar` : 'Nada por entregar'} />
-      </Cifras>
+        {d.citas && <Cifra icono={CalendarDays} nombre="Citas de hoy" valor={citasHoy} detalle={`${d.citas.length} por atender`} a="/citas" />}
+        <Cifra icono={Handshake} nombre="Apartados tuyos" valor={d.apartados.length} detalle={d.entregas.length ? `${d.entregas.length} por entregar` : 'Nada por entregar'} />
+      </Cara>
       <Columnas
         hoyArriba
         trabajo={
@@ -340,12 +340,12 @@ function DeAvaluos({ d }: { d: MesaAvaluos }) {
   const hoy = diaMx();
   return (
     <>
-      <Cifras>
+      <Cara d={d}>
         {d.cola && <Cifra icono={ClipboardCheck} nombre="Por valuar" valor={falta.length} detalle={falta.length ? `El más viejo, ${hace(falta[0].created_at)}` : 'Al corriente'} a="/avaluos" />}
-        {d.cola && <Cifra icono={Hourglass} tono="bg-sky-100 text-sky-800" nombre="Esperan respuesta" valor={espera.length} detalle="Ya tienen oferta" a="/avaluos" />}
-        <Cifra icono={ThumbsUp} tono="bg-exito-100 text-exito-800" nombre="Aceptados este mes" valor={d.mes.aceptados} detalle={`Ofreciste por ${d.mes.ofrecidos}`} />
-        {d.preparacion && <Cifra icono={SprayCan} tono="bg-violet-100 text-violet-800" nombre="En preparación" valor={d.preparacion.length} detalle={atorados ? `${atorados} ${atorados === 1 ? 'atrasado' : 'atrasados'}` : 'A tiempo'} alerta={atorados > 0} a="/preparacion" />}
-      </Cifras>
+        {d.cola && <Cifra icono={Hourglass} nombre="Esperan respuesta" valor={espera.length} detalle="Ya tienen oferta" a="/avaluos" />}
+        <Cifra icono={ThumbsUp} nombre="Aceptados este mes" valor={d.mes.aceptados} detalle={`Ofreciste por ${d.mes.ofrecidos}`} />
+        {d.preparacion && <Cifra icono={SprayCan} nombre="En preparación" valor={d.preparacion.length} detalle={atorados ? `${atorados} ${atorados === 1 ? 'atrasado' : 'atrasados'}` : 'A tiempo'} alerta={atorados > 0} a="/preparacion" />}
+      </Cara>
       <Columnas
         trabajo={
           <>
@@ -398,12 +398,12 @@ function DePatio({ d }: { d: MesaPatio }) {
     );
   return (
     <>
-      <Cifras>
+      <Cara d={d}>
         <Cifra icono={Truck} nombre="Los llevas tú" valor={d.llevo.length} detalle="Confirma al llegar" />
-        <Cifra icono={PackageCheck} tono="bg-violet-100 text-violet-800" nombre="Vienen para acá" valor={d.llegan.length} detalle="Por recibir" a="/movimientos" />
-        <Cifra icono={KeyRound} tono="bg-oro-100 text-slate-900" nombre="Llaves fuera" valor={d.llaves.length} detalle="Con alguien del equipo" a="/llaves" />
-        <Cifra icono={ListChecks} tono="bg-sky-100 text-sky-800" nombre="Último conteo" valor={d.conteo ? <span className="block first-letter:uppercase">{hace(d.conteo.cuando)}</span> : 'Ninguno'} detalle={d.conteo ? (d.conteo.faltaron ? `Faltaron ${d.conteo.faltaron}` : 'Cuadró completo') : 'Hazlo cada semana'} alerta={!!d.conteo?.faltaron} a="/conteo/mia" />
-      </Cifras>
+        <Cifra icono={PackageCheck} nombre="Vienen para acá" valor={d.llegan.length} detalle="Por recibir" a="/movimientos" />
+        <Cifra icono={KeyRound} nombre="Llaves fuera" valor={d.llaves.length} detalle="Con alguien del equipo" a="/llaves" />
+        <Cifra icono={ListChecks} nombre="Último conteo" valor={d.conteo ? <span className="block first-letter:uppercase">{hace(d.conteo.cuando)}</span> : 'Ninguno'} detalle={d.conteo ? (d.conteo.faltaron ? `Faltaron ${d.conteo.faltaron}` : 'Cuadró completo') : 'Hazlo cada semana'} alerta={!!d.conteo?.faltaron} a="/conteo/mia" />
+      </Cara>
       <Columnas
         trabajo={
           <>
@@ -568,28 +568,27 @@ function DeGerencia({ d, recargar }: { d: MesaGerencia; recargar: () => void }) 
   const c = d.cifras;
   return (
     <>
-      <Cifras>
+      <Cara d={d}>
         {d.ventas && (
           <Cifra
             icono={BadgeDollarSign}
-            nombre={d.alcance.linea ? `${d.alcance.linea} vendidos este mes` : 'Vendidos este mes'}
-            valor={<>{d.ventas.mes} {d.ventas.meta > 0 && <span className="text-base font-semibold text-slate-500">de {d.ventas.meta}</span>}</>}
-            detalle={precio(d.ventas.monto)}
+            nombre="Vendido este mes"
+            valor={precio(d.ventas.monto)}
+            detalle={`${d.ventas.mes} ${d.ventas.mes === 1 ? 'auto' : 'autos'}${d.alcance.linea ? `, solo ${d.alcance.linea.toLowerCase()}` : ''}`}
             a="/ventas"
           />
         )}
-        {d.embudo && <Cifra icono={Contact} tono="bg-sky-100 text-sky-800" nombre="Clientes en proceso" valor={c.clientes} detalle={c.atrasados ? `${c.atrasados} sin llamar a tiempo` : 'Todos al corriente'} alerta={c.atrasados > 0} a="/prospectos" />}
-        <Cifra icono={CarFront} tono="bg-oro-100 text-slate-900" nombre="En inventario" valor={c.inventario} detalle={`${c.apartados} ${c.apartados === 1 ? 'apartado' : 'apartados'}, ${c.por_entregar} por entregar`} a="/buscar" />
+        {d.embudo && <Cifra icono={Contact} nombre="Clientes en proceso" valor={c.clientes} detalle={c.atrasados ? `${c.atrasados} sin llamar a tiempo` : 'Todos al corriente'} alerta={c.atrasados > 0} a="/prospectos" />}
+        <Cifra icono={CarFront} nombre="En inventario" valor={c.inventario} detalle={`${c.apartados} ${c.apartados === 1 ? 'apartado' : 'apartados'}, ${c.por_entregar} por entregar`} a="/buscar" />
         <Cifra
           icono={DoorOpen}
-          tono="bg-red-100 text-red-700"
           nombre="Salidas sin registro"
           valor={c.sin_registro}
           detalle={c.sin_registro ? 'Esta semana, por la caseta' : 'Ninguna esta semana'}
           alerta={c.sin_registro > 0}
           a={yo?.permissions.includes('caseta.revisar') ? '/caseta' : undefined}
         />
-      </Cifras>
+      </Cara>
       {d.alcance.todas && <PrimerosPasos corto />}
       <Columnas
         trabajo={

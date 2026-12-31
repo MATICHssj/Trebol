@@ -16,12 +16,32 @@ import { Emblema, FachadaFondo } from './Marca';
 
 type AgenciaMesa = MesaGerencia['agencias'][number];
 
+const FECHA = new Intl.DateTimeFormat('es-MX', { timeZone: 'America/Mexico_City', weekday: 'long', day: 'numeric', month: 'long' });
+
 function saludo() {
   const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Mexico_City', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
   return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
 }
 
-export function Bienvenida({ frase, lugar }: { frase: ReactNode; lugar: string }) {
+/** Lo vendido contra la meta del mes: se llena solo y se pone verde al cumplirla. */
+function Anillo({ n, de }: { n: number; de: number }) {
+  const lleno = Math.min(1, n / de);
+  const vuelta = 2 * Math.PI * 44;
+  return (
+    <div className="relative size-24 shrink-0 md:size-36" role="img" aria-label={`${n} de ${de} autos de la meta del mes`}>
+      <svg viewBox="0 0 100 100" className="size-full -rotate-90" aria-hidden>
+        <circle cx="50" cy="50" r="44" fill="var(--color-marca-950)" fillOpacity=".6" stroke="#fff" strokeOpacity=".18" strokeWidth="9" />
+        <circle cx="50" cy="50" r="44" fill="none" stroke={lleno === 1 ? 'var(--color-exito-500)' : 'var(--color-oro-400)'} strokeWidth="9" strokeLinecap="round" strokeDasharray={`${lleno * vuelta} ${vuelta}`} />
+      </svg>
+      <span className="absolute inset-0 flex flex-col items-center justify-center leading-none">
+        <b className="text-3xl font-extrabold tabular-nums md:text-5xl">{n}</b>
+        <span className="mt-0.5 text-xs font-semibold text-white/85 md:mt-1 md:text-sm">de {de}</span>
+      </span>
+    </div>
+  );
+}
+
+export function Bienvenida({ frase, lugar, meta, children }: { frase: ReactNode; lugar: string; meta?: { n: number; de: number }; /** Los números del puesto */ children?: ReactNode }) {
   const { yo } = useSesion();
   const navegar = useNavigate();
   const [texto, setTexto] = useState('');
@@ -34,11 +54,16 @@ export function Bienvenida({ frase, lugar }: { frase: ReactNode; lugar: string }
   }
   return (
     <div className="-mx-4 -mt-4 md:mx-0 md:mt-0">
-      <header className="relative overflow-hidden bg-gradient-to-br from-marca-950 via-marca-900 to-marca-700 px-4 pt-6 pb-16 text-white md:min-h-72 md:rounded-3xl md:px-8 md:pt-9 md:pb-20">
+      <header className="relative overflow-hidden bg-gradient-to-br from-marca-950 via-marca-900 to-marca-700 px-4 pt-6 pb-16 text-white md:rounded-3xl md:px-8 md:pt-9 md:pb-20">
         <FachadaFondo className="pointer-events-none absolute inset-x-0 bottom-0 h-[82%] w-full" />
         <div className="relative">
-          <h1 className="text-3xl leading-[1.05] font-extrabold tracking-tight [text-wrap:balance] md:text-5xl">
-            {saludo()}, {yo.name.split(' ')[0]}
+          <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+          <p className="text-sm font-semibold text-oro-300">
+            {saludo()} · {FECHA.format(new Date())}
+          </p>
+          <h1 className="mt-1 text-4xl leading-[1.05] font-extrabold tracking-tight md:text-6xl">
+            Hola, {yo.name.split(' ')[0]}
           </h1>
           <p className="mt-2 max-w-lg text-white/90 md:text-lg">{frase}</p>
           <div className="mt-4 flex flex-wrap gap-2">
@@ -58,6 +83,10 @@ export function Bienvenida({ frase, lugar }: { frase: ReactNode; lugar: string }
               </Link>
             ))}
           </div>
+          </div>
+          {meta && <Anillo {...meta} />}
+          </div>
+          {children && <div className="mt-6 grid grid-cols-2 gap-2.5 max-md:[&>:last-child:nth-child(odd)]:col-span-2 md:auto-cols-fr md:grid-flow-col md:grid-cols-none md:gap-3">{children}</div>}
         </div>
       </header>
       <div className="relative -mt-10 px-4 md:-mt-12 md:px-8">
@@ -110,6 +139,9 @@ export function ElGrupo({ mias }: { mias?: AgenciaMesa[] }) {
           return { ...a, cifras: [['Nuevos', aqui.filter((c) => c.condition === 'nuevo').length], ['Seminuevos', aqui.filter((c) => c.condition === 'seminuevo').length]] as [string, number][] };
         });
   if (!lugares.length) return null;
+  const conVentas = !!mias && mias.some((a) => a.ventas !== null);
+  const peso = (c: [string, number][]) => (conVentas ? (c[1]?.[1] ?? 0) : c.reduce((s, [, k]) => s + k, 0));
+  const mayor = Math.max(1, ...lugares.map((a) => peso(a.cifras)));
   const vista = todas ? lugares : lugares.slice(0, 4);
   return (
     <section>
@@ -129,7 +161,7 @@ export function ElGrupo({ mias }: { mias?: AgenciaMesa[] }) {
             </svg>
             <span className="text-xs font-semibold text-oro-300">{!mias && propia(a.id) ? 'Tu agencia' : (a.brand ?? 'Agencia')}</span>
             <b className="mt-0.5 mb-3 block text-lg leading-tight font-extrabold md:text-xl">{a.name}</b>
-            <span className="mt-auto flex flex-wrap gap-x-4 gap-y-1">
+            <span className="relative mt-auto flex flex-wrap gap-x-4 gap-y-1">
               {a.cifras.map(([n, k]) => (
                 <span key={n}>
                   <span className="block text-2xl font-extrabold tabular-nums">{k}</span>
@@ -137,9 +169,14 @@ export function ElGrupo({ mias }: { mias?: AgenciaMesa[] }) {
                 </span>
               ))}
             </span>
+            {/* La barra compara: lo vendido con la que más vendió, o cuántos autos tiene con la que más tiene */}
+            <span className="relative mt-3 block h-1.5 overflow-hidden rounded-full bg-white/20" aria-hidden>
+              <span className="block h-full rounded-full bg-oro-400" style={{ width: `${(peso(a.cifras) / mayor) * 100}%` }} />
+            </span>
           </Link>
         ))}
       </div>
+      <p className="mt-2 text-[13px] text-slate-600">{conVentas ? 'La barra compara lo vendido con la agencia que más vendió.' : 'La barra compara sus autos con la agencia que más tiene.'}</p>
     </section>
   );
 }

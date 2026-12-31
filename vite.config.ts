@@ -222,6 +222,8 @@ const web: UserConfig = {
         globPatterns: ['**/*.{js,css,html,png,woff2,wasm}'],
         // El servidor de la demo (con su base de datos) pesa ~1.5 MB: se guarda para usarla sin internet.
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        // La demo se actualiza sola al abrirla: quien recibió el link siempre ve la última
+        skipWaiting: true,
         // Limpiaría también lo guardado por las demos de clientes, que viven dentro de esta misma dirección
         cleanupOutdatedCaches: false,
       },
