@@ -25,6 +25,7 @@ import { danos, solicitudes } from './rutas/cuidado';
 import { datos } from './rutas/datos';
 import { mesa } from './rutas/mesa';
 import { modulosApagados } from './ajustes';
+import { mantenimiento } from './borrado';
 import { MODULO_DE_RUTA, MODULOS } from '../shared/control';
 import type { App, Env } from './tipos';
 
@@ -35,6 +36,7 @@ montarImportar(carros);
 app.use('*', async (c, next) => {
   await next();
   if (!c.res.headers.has('Cache-Control')) c.res.headers.set('Cache-Control', 'no-store');
+  c.res.headers.set('X-Content-Type-Options', 'nosniff');
 });
 
 // Un módulo apagado no responde aunque alguien conozca su dirección. Una prueba de manejo en curso siempre se puede cerrar.
@@ -93,6 +95,6 @@ export default {
   fetch: app.fetch,
   /** Recordatorios que nadie dispara con un botón (cada 15 minutos; ver «triggers» en wrangler.jsonc) */
   async scheduled(_: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(recordatorios(env));
+    ctx.waitUntil(Promise.allSettled([recordatorios(env), mantenimiento(env)]));
   },
 };

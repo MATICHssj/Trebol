@@ -21,7 +21,7 @@ declare interface D1Database {
 declare interface R2Bucket {
   put(key: string, value: ArrayBuffer, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
   get(key: string): Promise<{ body: ReadableStream } | null>;
-  delete(key: string): Promise<void>;
+  delete(keys: string | string[]): Promise<void>;
 }
 declare interface ExecutionContext {
   waitUntil(p: Promise<unknown>): void;

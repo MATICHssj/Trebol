@@ -8,7 +8,7 @@ import { Buscar } from './paginas/Buscar';
 import { CarroDetalle } from './paginas/CarroDetalle';
 import { CarroFormulario } from './paginas/CarroFormulario';
 import { Cuenta } from './paginas/Cuenta';
-import { Entrar, PonerContrasena, Registro } from './paginas/Acceso';
+import { Entrar, PonerContrasena, PonerDosPasos, Registro } from './paginas/Acceso';
 import { Instalar, PantallaInstalar } from './paginas/Instalar';
 import { Mas } from './paginas/Mas';
 import { Inicio } from './paginas/Inicio';
@@ -136,6 +136,7 @@ function Aplicacion() {
     );
   }
   if (yo.temp_until) return <PonerContrasena />;
+  if (yo.falta_dos_pasos) return <PonerDosPasos />;
 
   return (
     <ProveedorApartado>

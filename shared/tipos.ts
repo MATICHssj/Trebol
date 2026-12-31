@@ -173,6 +173,8 @@ export interface CarroDetalle extends Carro {
   reportes: Reporte[];
   created_by_name: string | null;
   created_by_id: string | null;
+  /** Sus fotos no se borran aunque cumplan el plazo */
+  no_borrar: boolean;
 }
 
 export type EstadoTraslado = 'transito' | 'entregado' | 'cancelado';

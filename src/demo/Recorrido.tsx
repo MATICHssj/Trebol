@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api, simularSinSenal } from '../api';
 import { vaciarPendientes } from '../pendientes';
-import { PASSWORD_DEMO, servidorDemo } from '../modo';
+import { servidorDemo } from '../modo';
 import { useSesion } from '../sesion';
 import { conNombres, UNA_MARCA } from './datos';
 
@@ -282,8 +282,8 @@ const PASOS: Paso[] = [
     persona: 'admin@demo.mx',
     ruta: '/datos',
     texto:
-      'Dirección baja un respaldo de todo cuando quiera. Y si un cliente pide que borren sus datos, se buscan por nombre o teléfono y se borran desde aquí; lo de una venta se conserva. Las contraseñas olvidadas también se resuelven adentro, con una temporal que da el gerente.',
-    haz: 'Busca «Gabriela» para ver qué datos hay de ella.',
+      'El día 1 de cada mes la app hace sola un Excel con ventas, comisiones, inventario y taller de cada agencia. Las fotos de autos ya entregados se borran al cumplir su plazo, con aviso antes, para que no se llene. Dirección ve quién entró y desde qué equipo, y entra con un código de su celular además de su contraseña.',
+    haz: 'Baja el Excel del último mes y luego toca «Fotos» y «Accesos».',
   },
   {
     titulo: 'Subir todo el inventario de una vez',
@@ -348,7 +348,7 @@ function guardarPaso(i: number | null) {
 }
 
 export function Recorrido() {
-  const { yo, entrar } = useSesion();
+  const { yo, entrarDemo } = useSesion();
   const navegar = useNavigate();
   const [paso, setPaso] = useState<number | null>(leerPaso);
   const [chico, setChico] = useState(false);
@@ -375,7 +375,7 @@ export function Recorrido() {
         }
         // La persona del paso (o, si el paso no dice, la del paso anterior más cercano)
         const persona = p.persona ?? PASOS.slice(0, i).reverse().find((x) => x.persona)?.persona;
-        if (persona && (reiniciar || yo?.email !== persona)) await entrar(persona, PASSWORD_DEMO);
+        if (persona && (reiniciar || yo?.email !== persona)) await entrarDemo(persona);
         if (p.carro) {
           const lista = await api<{ id: string; delivered_at: string | null }[]>(`/carros?estado=todos&q=${encodeURIComponent(conNombres(p.carro))}`);
           // Primero los que siguen en la agencia (hay vendidos del mismo modelo)
@@ -391,7 +391,7 @@ export function Recorrido() {
         setPreparando(false);
       }
     },
-    [entrar, navegar, yo?.email],
+    [entrarDemo, navegar, yo?.email],
   );
 
   useEffect(() => {

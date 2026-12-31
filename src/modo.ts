@@ -18,6 +18,8 @@ export const comoApp = () =>
 export interface ServidorDemo {
   fetch(req: Request): Promise<Response>;
   urlFoto(id: string): string;
+  /** El código de dos pasos que esa persona vería en su celular, o null si no lo tiene encendido */
+  codigo(email?: string): Promise<string | null>;
   reiniciar(): Promise<void>;
 }
 

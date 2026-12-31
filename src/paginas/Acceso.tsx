@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { api } from '../api';
 import { IlustracionAgencia, Logo } from '../componentes/Marca';
+import { CampoCodigo, CodigoDeEjemplo, EncenderDosPasos } from '../componentes/DosPasos';
 import { Campo, MensajeError } from '../componentes/ui';
 import { USUARIOS_DEMO } from '../demo/datos';
 import { comoApp, DEMO, PASSWORD_DEMO, WEB } from '../modo';
@@ -86,6 +87,21 @@ export function PonerContrasena() {
   );
 }
 
+/** Su grupo le pide la verificación en dos pasos: la enciende antes de usar la app. */
+export function PonerDosPasos() {
+  const { salir, recargar } = useSesion();
+  return (
+    <Pantalla>
+      <h1 className="mb-1 text-xl font-bold text-slate-900">Protege tu cuenta</h1>
+      <p className="mb-4 text-sm text-slate-500">Tu grupo pide la verificación en dos pasos a tu puesto. Se enciende una sola vez.</p>
+      <EncenderDosPasos listo={recargar} />
+      <button className="mt-4 w-full text-sm font-semibold text-slate-600" onClick={salir}>
+        Salir
+      </button>
+    </Pantalla>
+  );
+}
+
 const PRINCIPALES = USUARIOS_DEMO.filter((u) => u.panel).sort((a, b) => a.orden - b.orden);
 
 export function Entrar() {
@@ -95,13 +111,37 @@ export function Entrar() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  // La contraseña está bien y falta el código del celular
+  const [falta, setFalta] = useState<{ email: string; password: string } | null>(null);
+  const [codigo, setCodigo] = useState('');
+
+  async function pedir(correo: string, clave: string) {
+    if ((await entrar(correo, clave)) === 'codigo') {
+      setCodigo('');
+      setFalta({ email: correo, password: clave });
+      window.scrollTo({ top: 0 });
+    }
+  }
+  async function enviarCodigo(e: FormEvent) {
+    e.preventDefault();
+    setEnviando(true);
+    setError(null);
+    try {
+      await entrar(falta!.email, falta!.password, codigo);
+    } catch (err) {
+      setError((err as Error).message);
+      setCodigo('');
+    } finally {
+      setEnviando(false);
+    }
+  }
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
     setEnviando(true);
     setError(null);
     try {
-      await entrar(email.trim(), password);
+      await pedir(email.trim(), password);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -116,12 +156,38 @@ export function Entrar() {
     setEnviando(true);
     setError(null);
     try {
-      await entrar(correo, PASSWORD_DEMO);
+      await pedir(correo, PASSWORD_DEMO);
     } catch (err) {
       setError((err as Error).message);
     } finally {
       setEnviando(false);
     }
+  }
+
+  if (falta) {
+    return (
+      <Pantalla>
+        <h1 className="text-xl font-bold text-slate-900">Escribe tu código</h1>
+        <p className="mt-1 mb-5 text-sm text-slate-500">Tu contraseña está bien. Falta el código de 6 números que sale en tu app de códigos.</p>
+        <form onSubmit={enviarCodigo} className="space-y-4">
+          <CodigoDeEjemplo email={falta.email} usar={setCodigo} />
+          <CampoCodigo valor={codigo} cambiar={setCodigo} ayuda="Si perdiste tu celular, escribe uno de tus códigos de respaldo" />
+          {error && <MensajeError texto={error} />}
+          <button className="btn-primario w-full py-3" disabled={enviando}>
+            {enviando && <LoaderCircle className="size-4 animate-spin" />} Entrar
+          </button>
+        </form>
+        <button
+          className="mt-4 w-full text-sm font-semibold text-slate-600"
+          onClick={() => {
+            setFalta(null);
+            setError(null);
+          }}
+        >
+          Regresar
+        </button>
+      </Pantalla>
+    );
   }
 
   return (

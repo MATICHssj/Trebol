@@ -14,7 +14,7 @@ export async function leerAjuste<T extends object>(db: D1Database, clave: string
   }
 }
 
-export const guardarAjuste = (db: D1Database, clave: string, valor: object, quien: string) =>
+export const guardarAjuste = (db: D1Database, clave: string, valor: object, quien: string | null) =>
   db.prepare('INSERT OR REPLACE INTO settings (key, value, updated_by, updated_at) VALUES (?, ?, ?, ?)').bind(clave, JSON.stringify(valor), quien, ahora());
 
 /** Módulos apagados: los que eligió Dirección o, mientras no elija, los de clientes/<id>.json. */

@@ -42,7 +42,7 @@ const TEMAS: Tema[] = [
   { p: 'Olvidé mi contraseña', r: 'Pídele a tu gerente una contraseña temporal. Con ella entras y pones una nueva. Para cambiar la que ya tienes, ve a «Mi cuenta».', ir: ['/cuenta', 'Mi cuenta'] },
   { p: 'Alguien ya no trabaja aquí', r: 'En «Personal», abre a la persona y cambia su cuenta a «Desactivada». Se cierra su sesión al momento y su historial se conserva.', ve: ['usuarios.agencia', 'usuarios.gestionar'] },
   { p: '¿Cómo recibo avisos en el celular?', r: 'Instala la app y luego prende los avisos en la pantalla de «Avisos». En iPhone hay que instalarla primero.', ir: ['/avisos', 'Ir a Avisos'] },
-  { p: 'Un cliente pide que borre sus datos', r: 'En «Respaldo y privacidad» búscalo por teléfono, marca lo que es suyo y bórralo. Los datos de una venta se conservan.', ir: ['/datos', 'Ir a Respaldo y privacidad'], ve: ['usuarios.gestionar'] },
+  { p: 'Un cliente pide que borre sus datos', r: 'En «Datos y seguridad», «Clientes», búscalo por teléfono, marca lo que es suyo y bórralo. Los datos de una venta se conservan.', ir: ['/datos?ver=clientes', 'Ir a Datos y seguridad'], ve: ['usuarios.gestionar'] },
 ];
 
 export function Ayuda() {

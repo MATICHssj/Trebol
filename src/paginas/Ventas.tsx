@@ -6,6 +6,7 @@ import { alcanceTotal } from '../../shared/roles';
 import type { Venta } from '../../shared/tipos';
 import { api } from '../api';
 import { diaCorto, diaMx, Opciones, PieFormulario, useEnviar } from '../apoyo';
+import { HojasMes } from '../componentes/HojasMes';
 import { Campo, Cargando, Encabezado, InsigniaCondicion, MensajeError, Modal, Vacio } from '../componentes/ui';
 import { useAgencias, useDirectorio } from '../datos';
 import { useSesion } from '../sesion';
@@ -167,6 +168,11 @@ export function Ventas() {
           {ve('autos') && <Tabla ventas={ventas} costos={costos} ve={ve} reglas={reglas} />}
         </>
       )}
+      <section className="tarjeta p-4">
+        <h2 className="font-semibold text-slate-900">Hojas de cada mes</h2>
+        <p className="mt-1 mb-1 text-sm text-slate-600">Se hacen solas el día 1 y ya no cambian, aunque después corrijas una comisión.</p>
+        <HojasMes limite={3} />
+      </section>
       {modal === 'vista' && datos && <ModalVista ocultos={datos.ocultos} costos={costos} cerrar={() => setModal(null)} hecho={() => (setModal(null), recargar(true))} />}
       {modal === 'comisiones' && (
         <ModalComisiones reglas={reglas} agencias={yo && alcanceTotal(yo) ? agencias : mias} linea={yo?.area ?? null} costos={costos} cerrar={() => setModal(null)} hecho={() => recargar(true)} />

@@ -20,7 +20,10 @@ if (existsSync(ARCHIVO)) {
 
 const hash = (p: string) => {
   const salt = randomBytes(16);
-  return `pbkdf2$100000$${salt.toString('base64')}$${pbkdf2Sync(p, salt, 100_000, 32, 'sha256').toString('base64')}`;
+  // Igual que worker/auth.ts: 6 vueltas de 100,000
+  let x: Buffer = Buffer.from(p);
+  for (let i = 0; i < 6; i++) x = pbkdf2Sync(x, salt, 100_000, 32, 'sha256');
+  return `pbkdf2$100000x6$${salt.toString('base64')}$${x.toString('base64')}`;
 };
 
 const sql = await sentenciasDemo({ ahora: Date.now(), password, hash, cliente });

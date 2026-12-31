@@ -100,6 +100,8 @@ function cliente(o: { base: string; iconos: boolean; publicada?: boolean; avisos
         this.emitFile({ type: 'asset', fileName, source: await sharp(Buffer.from(icono(ajustes))).png().toBuffer() });
       }
       if (o.avisos) this.emitFile({ type: 'asset', fileName: 'avisos-sw.js', source: fs.readFileSync('src/avisos-sw.js', 'utf8') });
+      // Cloudflare: nadie mete la app dentro de otra página, y siempre por conexión segura
+      this.emitFile({ type: 'asset', fileName: '_headers', source: '/*\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  Referrer-Policy: strict-origin-when-cross-origin\n  Strict-Transport-Security: max-age=31536000\n' });
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: 'User-agent: *\nDisallow: /\n' });
     },
   };

@@ -110,7 +110,12 @@ Para cambiar la marca de una copia ya entregada, se edita su archivo y se vuelve
 - **Resultados** (`/resultados`): para saber si el piloto funcionó. Personal que la usa, salidas con registro, conteos que cuadran y tiempo para encontrar un auto, contra una meta. Un cronómetro mide las búsquedas sin la app y con ella, y de ahí sale el ahorro.
 - **Configuración** (`/configuracion`, Dirección y gerencia general): prender y apagar partes de la app, días de cada etapa y números de Autos parados. «Solo lo básico» deja lo necesario para un piloto. Lo apagado no se borra.
 
-- **Respaldo y privacidad** (`/datos`): Dirección baja todo lo escrito en un archivo (sin fotos ni contraseñas). Dirección y gerencia general buscan los datos de un cliente y los borran si lo pide; los de una venta o una compra se conservan. El aviso de privacidad (`/privacidad`) se arma en Configuración y **debe revisarlo un abogado** antes de usarse.
+- **Datos y seguridad** (`/datos`), para Dirección y gerencia general:
+  - **Cada mes:** el día 1 la app cierra el mes anterior en un Excel (resumen por agencia, ventas, comisiones, inventario y taller). No lleva datos de clientes y ya no cambia. Cada gerente baja la de sus agencias en el reporte de ventas. Dirección también baja un respaldo de todo lo escrito (sin fotos ni contraseñas).
+  - **Fotos:** cuánto ocupan, cuánto se guarda cada tipo y qué ya cumplió su plazo. Dirección lo borra a mano o enciende el borrado automático (viene apagado; avisa 7 días antes). De un auto entregado queda la portada en chico; con «No borrar» en su ficha no se toca nada. Las ventas y los movimientos no se borran.
+  - **Accesos:** quién entró, desde qué equipo, las sesiones abiertas (se cierran a distancia) y a quién se le pide la verificación en dos pasos. Una sesión se cierra sola tras 7 días sin uso.
+  - **Clientes:** se buscan y se borran los datos de quien lo pida; los de una venta o una compra se conservan. El aviso de privacidad (`/privacidad`) se arma en Configuración y **debe revisarlo un abogado** antes de usarse.
+- **Fotos protegidas:** las de placas, golpes y avalúos solo se abren con la sesión iniciada. Las del auto son públicas porque salen en la página del cliente. Si se activa R2 después, las que estaban en la base se pasan solas, poco a poco.
 - **Contraseñas**: quien administra a una persona le puede dar una temporal, que sirve 24 horas y solo para poner una nueva. Tras varios intentos fallidos hay que esperar 15 minutos.
 - **Ayuda** (`/ayuda`): cómo se hace lo de todos los días, según el puesto, y los primeros pasos para estrenar la app.
 

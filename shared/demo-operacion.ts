@@ -1,6 +1,7 @@
 // Datos de ejemplo de la operación diaria (papeles, costos, taller, citas, cotizaciones, avalúos, llaves, guardias, avisos y un año de
 // ventas). Los agrega shared/demo.ts al inventario de ejemplo. Personas, clientes, teléfonos y precios son inventados.
 import { FIRMA_EJEMPLO } from './demo-firma.ts';
+import { FOTO_EJEMPLO } from './demo-foto.ts';
 import { calcularCredito, CREDITO_INICIAL, GUARDIAS, papelesDe } from './operacion.ts';
 
 export interface CarroDemo {
@@ -470,5 +471,25 @@ export function sentenciasOperacion({ ahora, carros, lugar, persona, chofer, id,
   }
 
   aviso('ale', 'aviso', `Ubicación en duda: ${nombre(rio)}`, `${persona.juan.name} avisó que lo vio en ${lugar.toyota1.name}.`, `/carros/${rio.id}`, 3);
+  // Fotos de autos entregados hace meses: ya cumplieron su plazo. La imagen es la misma y muy chica; el tamaño anotado es el de una foto real
+  sql.push(
+    `INSERT INTO photos (id, car_id, mime, data, size, created_at, mini, mini_size)
+     SELECT 'f' || c.id || n.column1, c.id, 'image/jpeg', X'${FOTO_EJEMPLO}', 214000 + (c.rowid * 7919 + n.column1 * 9173) % 80000, c.created_at, X'${FOTO_EJEMPLO}', 31000 + (c.rowid * 131 + n.column1 * 977) % 9000
+       FROM cars c, (VALUES (1), (2), (3), (4), (5), (6), (7), (8)) n WHERE c.delivered_at < '${hace(24 * 91)}' AND c.delivered_at > '${hace(24 * 190)}';`,
+    "UPDATE cars SET cover_photo_id = 'f' || id || '1' WHERE id IN (SELECT car_id FROM photos);",
+  );
+
+  // Quién entró y desde dónde. Solo de personas que no salen en la lista para entrar
+  const equipos: [string, string, number, number][] = [
+    ['ricardo', 'Chrome en Windows', 3, 150], ['monica', 'Safari en iPhone', 1, 90], ['karla', 'Chrome en Android', 5, 210], ['daniel', 'Chrome en Android', 2, 60],
+    ['paola', 'Safari en iPhone', 9, 130], ['sofia', 'Chrome en Windows', 26, 320], ['hugo', 'Samsung Internet en Android', 49, 400],
+  ];
+  equipos.forEach(([quien, device, visto, desde], i) => {
+    poner('sessions', { token_hash: `ejemplo-${i}`, user_id: u(quien), created_at: hace(desde), expires_at: hace(-24 * 20), id: id('s'), device, last_seen_at: hace(visto) });
+    poner('access_log', { id: id('x'), user_id: u(quien), kind: 'entro', detail: 'Entró a la app.', device, created_at: hace(desde) });
+  });
+  poner('access_log', { id: id('x'), user_id: u('hugo'), kind: 'fallo', detail: 'Contraseña equivocada.', device: 'Chrome en Windows', created_at: hace(30) });
+  poner('access_log', { id: id('x'), user_id: u('monica'), kind: 'equipo', detail: 'Entró desde un equipo nuevo.', device: 'Safari en iPhone', created_at: hace(20) });
+
   return sql;
 }

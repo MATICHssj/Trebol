@@ -29,6 +29,7 @@ interface Persona {
   name: string;
   email: string;
   phone: string | null;
+  dos_pasos: number;
   status: EstadoUsuario;
   role: Rol;
   /** Línea: nuevos, seminuevos o null (las dos) */
@@ -316,6 +317,16 @@ function ModalPersona({ persona: u, aprobando, cerrar, hecho }: { persona: Perso
       setError((e as Error).message);
     }
   }
+  async function quitarDosPasos() {
+    if (!(await preguntar('Apagar la verificación en dos pasos', `${u.name} podrá entrar solo con su contraseña. Confirma antes que de verdad es quien te lo pide.`, 'Apagar'))) return;
+    setError(null);
+    try {
+      await api(`/usuarios/${u.id}/quitar-dos-pasos`, { method: 'POST' });
+      hecho();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
   const puedeDar = (p: Permiso) => !!yo && puedeDarPermiso(yo, p);
   const todasLasAgencias = !!yo && alcanceTotal(yo);
   const puedeTocarAgencia = (id: string) => todasLasAgencias || !!yo?.agencias.includes(id);
@@ -471,9 +482,16 @@ function ModalPersona({ persona: u, aprobando, cerrar, hecho }: { persona: Perso
         editable &&
         u.status === 'activo' &&
         u.id !== yo?.id && (
-          <button type="button" className="btn-secundario mt-4 w-full" onClick={darTemporal}>
-            <KeyRound className="size-4" /> Dar contraseña temporal
-          </button>
+          <div className="mt-4 space-y-2">
+            <button type="button" className="btn-secundario w-full" onClick={darTemporal}>
+              <KeyRound className="size-4" /> Dar contraseña temporal
+            </button>
+            {!!u.dos_pasos && (
+              <button type="button" className="btn-secundario w-full" onClick={quitarDosPasos}>
+                Perdió su celular: apagar dos pasos
+              </button>
+            )}
+          </div>
         )
       )}
 

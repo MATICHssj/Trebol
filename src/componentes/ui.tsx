@@ -126,7 +126,7 @@ export function Ubicacion({ carro }: { carro: Carro }) {
 /** Foto del carro o una silueta del color del carro. */
 export function FotoCarro({ fotoId, color, className = '' }: { fotoId: string | null; color: string | null; className?: string }) {
   if (fotoId) {
-    return <img src={urlFoto(fotoId)} alt="" loading="lazy" className={`object-cover ${className}`} />;
+    return <img src={urlFoto(fotoId, true)} alt="" loading="lazy" className={`object-cover ${className}`} />;
   }
   const c = colorHex(color);
   return (

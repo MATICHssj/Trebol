@@ -41,6 +41,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { administraPersonal } from '../../shared/roles';
 import { HORAS_DEMORA, motivoNoCancelar, motivoNoConfirmar, motivoNoEstado, motivoNoFotos, motivoNoMarca, motivoNoPrecio, type DatosTraslado } from '../../shared/reglas';
 import { ESTADOS_CARRO, type CarroDetalle as TCarro, type EstadoCarro, type Reporte } from '../../shared/tipos';
 import type { Expediente } from '../../shared/tipos';
@@ -117,7 +118,7 @@ function datosTraslado(c: TCarro): DatosTraslado | null {
 export function CarroDetalle() {
   const { id } = useParams();
   const navegar = useNavigate();
-  const { puede, puedeCarro, usa } = useSesion();
+  const { yo, puede, puedeCarro, usa } = useSesion();
   const { datos: c, error, cargando, recargar } = useDatos(() => api<TCarro>(`/carros/${id}`), [id], 20_000);
   const { datos: exp, recargar: recargarExp } = useDatos(() => api<Expediente>(`/carros/${id}/expediente`), [id], 20_000);
   // «?hacer=salida» abre el auto con eso listo: así llega quien lo buscó por sus placas
@@ -265,6 +266,20 @@ export function CarroDetalle() {
           {usa('taller') && <OrdenesAuto {...seccion} />}
           <CostosAuto {...seccion} />
           <AlEscanear carro={c} alCambiar={refrescar} />
+          {(c.delivered_at || c.status === 'vendido') && c.fotos.length > 0 && !!yo && administraPersonal(yo) && (
+            <label className="tarjeta flex items-start gap-3 p-4 text-sm">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-5 shrink-0 accent-marca-700"
+                checked={c.no_borrar}
+                onChange={(e) => api(`/carros/${c.id}/no-borrar`, { method: 'PUT', body: { si: e.target.checked } }).finally(refrescar)}
+              />
+              <span>
+                <b className="block text-slate-900">No borrar sus fotos</b>
+                <span className="text-slate-600">Márcalo si hay una queja o un seguro. Si no, se borran al cumplir su plazo y queda la portada.</span>
+              </span>
+            </label>
+          )}
         </div>
 
         <div className="space-y-4">
@@ -690,7 +705,11 @@ function Galeria({ carro: c, alCambiar, abrir }: { carro: TCarro; alCambiar: () 
     try {
       for (const a of Array.from(archivos)) {
         const blob = await reducirImagen(a);
-        await api(`/carros/${c.id}/fotos`, { method: 'POST', raw: blob, tipo: 'image/jpeg' });
+        const { id } = await api<{ id: string }>(`/carros/${c.id}/fotos`, { method: 'POST', raw: blob, tipo: 'image/jpeg' });
+        // En chico, para las listas. Si falla, la lista usa la grande
+        await reducirImagen(blob, 480)
+          .then((chica) => api(`/carros/${c.id}/fotos/${id}/chica`, { method: 'POST', raw: chica, tipo: 'image/jpeg' }))
+          .catch(() => {});
         setSubiendo((n) => n - 1);
       }
     } catch (e) {

@@ -2,10 +2,11 @@
 import { Hono } from 'hono';
 import { PARTES_REPORTE, TIPOS_COMISION, type ReglaComision } from '../../shared/comisiones';
 import { administraPersonal, esLinea } from '../../shared/roles';
+import type { CierreMes } from '../../shared/datos';
 import type { Venta } from '../../shared/tipos';
 import { guardarAjuste, leerAjuste } from '../ajustes';
 import { aCargo, inicioDia } from '../alcance';
-import { exigir, requiereSesion } from '../auth';
+import { anotarAcceso, equipo, exigir, requiereSesion } from '../auth';
 import type { App } from '../tipos';
 import { ahora, entero, error, fechaOpcional, hoyMexico, nuevoId, texto } from '../util';
 import { etiqueta } from './carros';
@@ -57,6 +58,35 @@ ventas.get('/', async (c) => {
       gastos: costos ? (v.gastos ?? 0) : null,
     })),
   });
+});
+
+/** Los meses ya cerrados, y la hoja de uno: cada gerente recibe solo lo de sus agencias y su línea. */
+ventas.get('/cierres', async (c) => {
+  exigir(c, 'ventas.reporte');
+  const { results } = await c.env.DB.prepare('SELECT month AS mes, created_at AS hecho_at FROM month_closes ORDER BY month DESC LIMIT 24').all();
+  return c.json(results);
+});
+
+ventas.get('/cierres/:mes', async (c) => {
+  exigir(c, 'ventas.reporte');
+  const u = c.var.user;
+  const f = await c.env.DB.prepare('SELECT data FROM month_closes WHERE month = ?').bind(c.req.param('mes')).first<{ data: string }>();
+  if (!f) error(404, 'Ese mes todavía no se cierra');
+  const todo = JSON.parse(f.data) as CierreMes;
+  const mias = new Set(await aCargo(c.env.DB, u));
+  const costos = u.permissions.includes('costos.ver');
+  const linea = esLinea(u.area) ? u.area : null;
+  const toca = (x: { agency_id: string | null; condition: string }) => mias.has(x.agency_id ?? '') && (!linea || x.condition === linea);
+  await anotarAcceso(c.env.DB, u.id, 'bajo', `Bajó la hoja de ${todo.mes}.`, equipo(c)).run();
+  return c.json({
+    ...todo,
+    agencias: todo.agencias.filter((a) => mias.has(a.id)),
+    ventas: todo.ventas.filter(toca).map((v) => (costos ? v : { ...v, cost: null, gastos: null })),
+    reglas: todo.reglas.filter(toca),
+    inventario: todo.inventario?.filter(toca) ?? null,
+    taller: todo.taller.filter(toca).map((t) => (costos ? t : { ...t, costo: null })),
+    ve_costos: costos,
+  } satisfies CierreMes);
 });
 
 /** Qué partes y columnas quiere ver esta persona en su reporte. */

@@ -79,7 +79,7 @@ export const SECCIONES: Seccion[] = [
 
   { a: '/configuracion', nombre: 'Configuración', icono: Settings2, grupo: 'control', ve: alcanceTotal },
 
-  { a: '/datos', nombre: 'Respaldo y privacidad', icono: Database, grupo: 'control', ve: alcanceTotal },
+  { a: '/datos', nombre: 'Datos y seguridad', corto: 'Datos', icono: Database, grupo: 'control', ve: alcanceTotal },
 
   { a: '/ayuda', nombre: 'Ayuda', icono: LifeBuoy, grupo: 'cuenta' },
   { a: '/avisos', nombre: 'Avisos', icono: Bell, grupo: 'cuenta' },
@@ -102,7 +102,7 @@ const MENU: Record<Puesto, string[]> = {
   preparacion: ['/preparacion', '/buscar', '/danos', '/guardias', '/avisos', '/ayuda'],
   taller: ['/taller', '/buscar', '/avisos', '/ayuda'],
   gerencia: ['/ventas', '/personal', '/buscar', '/rotacion', '/preparacion', '/taller', '/solicitudes', '/guardias'],
-  direccion: ['/ventas', '/buscar', '/personal', '/ubicaciones'],
+  direccion: ['/ventas', '/buscar', '/personal', '/ubicaciones', '/datos'],
 };
 /** Las pestañas de en medio en el celular: revisiones rápidas. */
 const PESTANAS: Record<Puesto, string[]> = {

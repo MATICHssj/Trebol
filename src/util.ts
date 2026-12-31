@@ -80,7 +80,7 @@ export function colorHex(nombre: string | null): string {
 
 /** Reduce una foto del celular a JPEG de tamaño razonable antes de subirla. */
 // 1280 px y ~300 KB por foto bastan para verla bien en el celular y caben unas 1,700 en la base gratis (500 MB)
-export async function reducirImagen(archivo: File, maximo = 1280): Promise<Blob> {
+export async function reducirImagen(archivo: Blob, maximo = 1280): Promise<Blob> {
   let fuente: ImageBitmap | HTMLImageElement;
   try {
     fuente = await createImageBitmap(archivo, { imageOrientation: 'from-image' });
@@ -99,6 +99,10 @@ export async function reducirImagen(archivo: File, maximo = 1280): Promise<Blob>
   lienzo.width = w;
   lienzo.height = h;
   lienzo.getContext('2d')!.drawImage(fuente, 0, 0, w, h);
+  if (maximo <= 600) {
+    const blob = await new Promise<Blob | null>((ok) => lienzo.toBlob(ok, 'image/jpeg', 0.7));
+    if (blob) return blob;
+  }
   let mejor: Blob | null = null;
   for (const calidad of [0.8, 0.7, 0.6, 0.45]) {
     const blob = await new Promise<Blob | null>((ok) => lienzo.toBlob(ok, 'image/jpeg', calidad));

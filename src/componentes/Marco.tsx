@@ -4,7 +4,7 @@ import { nombreRol } from '../../shared/roles';
 import { USUARIOS_DEMO } from '../demo/datos';
 import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { DEMO, PASSWORD_DEMO, servidorDemo } from '../modo';
+import { DEMO, servidorDemo } from '../modo';
 import { BannerInstalar } from '../paginas/Instalar';
 import { useSesion } from '../sesion';
 import { useAvisos, useConsultaAvisos } from '../avisos';
@@ -71,7 +71,7 @@ function Pestana({ a, icono, children, punto }: { a: string; icono: ReactNode; c
 
 /** Barra de la demostración: quién eres, cambiar de persona y reiniciar los datos. */
 function BarraDemo() {
-  const { yo, salir, entrar } = useSesion();
+  const { yo, salir, entrarDemo } = useSesion();
   const navegar = useNavigate();
   const { preguntar, dialogo } = useConfirmar();
   const [ocupado, setOcupado] = useState(false);
@@ -90,7 +90,7 @@ function BarraDemo() {
   async function verComo(email: string) {
     setOcupado(true);
     try {
-      await entrar(email, PASSWORD_DEMO);
+      await entrarDemo(email);
       navegar('/');
     } finally {
       setOcupado(false);

@@ -8,8 +8,9 @@ import { normalizar } from '../../shared/texto';
 import { CONDICIONES, ESTADOS_CARRO, type Carro, type Condicion, type EstadoCarro } from '../../shared/tipos';
 import { modulosApagados } from '../ajustes';
 import { eventoSinVenta, filtroEntregados, sinVenta, veVenta } from '../alcance';
-import { exigir, requiereSesion } from '../auth';
+import { exigir, requiereSesion, sesionDeFotos } from '../auth';
 import { avisar, personalDe } from '../avisos';
+import { borrarArchivos, claveMini, claveR2 } from '../fotos';
 import type { App, Env, UsuarioSesion } from '../tipos';
 import { datosDeVin } from '../vin';
 import { ahora, hoyMexico, entero, error, fechaOpcional, fmtNumero, fmtPrecio, haceTexto, momentoRegistrado, notaSinSenal, nuevoId, texto } from '../util';
@@ -21,7 +22,7 @@ export const movimientos = new Hono<App>();
 export const altasBajas = new Hono<App>();
 
 export const MAX_FOTO = 1_800_000; // bytes; D1 permite valores de hasta ~2 MB
-export const claveR2 = (id: string) => `fotos/${id}`;
+export { claveR2 };
 const MAX_FOTOS_POR_CARRO = 12;
 export const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -344,18 +345,26 @@ const ETIQUETAS: Record<string, string> = {
 
 fotosPublicas.get('/:id', async (c) => {
   const id = c.req.param('id');
-  const f = await c.env.DB.prepare('SELECT mime, data, r2 FROM photos WHERE id = ?1 UNION ALL SELECT mime, data, r2 FROM appraisal_photos WHERE id = ?1 UNION ALL SELECT mime, data, r2 FROM damage_photos WHERE id = ?1 UNION ALL SELECT mime, data, r2 FROM plate_photos WHERE id = ?1')
+  // ?chica=1: la versión de las listas, si la hay
+  const chica = c.req.query('chica') === '1';
+  const f = await c.env.DB.prepare(
+    `SELECT mime, data, r2, 0 AS privada, mini, mini_size, only_mini FROM photos WHERE id = ?1
+     UNION ALL SELECT mime, data, r2, 1, NULL, 0, 0 FROM appraisal_photos WHERE id = ?1
+     UNION ALL SELECT mime, data, r2, 1, NULL, 0, 0 FROM damage_photos WHERE id = ?1
+     UNION ALL SELECT mime, data, r2, 1, NULL, 0, 0 FROM plate_photos WHERE id = ?1`,
+  )
     .bind(id)
-    .first<{ mime: string; data: ArrayBuffer | number[]; r2: number }>();
-  if (!f) return c.text('No encontrada', 404);
-  const cabeceras = { 'Content-Type': f.mime, 'Cache-Control': 'public, max-age=31536000, immutable' };
+    .first<{ mime: string; data: ArrayBuffer | number[]; r2: number; privada: number; mini: ArrayBuffer | number[] | null; mini_size: number; only_mini: number }>();
+  // Placas, golpes y avalúos: solo el personal con su sesión abierta. Se contesta igual que si no existiera.
+  if (!f || (f.privada && !(await sesionDeFotos(c)))) return c.text('No encontrada', 404);
+  const cabeceras = { 'Content-Type': f.mime, 'Cache-Control': f.privada ? 'private, max-age=3600' : f.mini_size || f.only_mini ? 'public, max-age=31536000, immutable' : 'public, max-age=86400' };
+  const conMini = f.only_mini || (chica && f.mini_size > 0);
   if (f.r2) {
-    const archivo = await c.env.FOTOS?.get(claveR2(id));
+    const archivo = await c.env.FOTOS?.get(conMini ? claveMini(id) : claveR2(id));
     if (!archivo) return c.text('No encontrada', 404);
     return new Response(archivo.body, { headers: cabeceras });
   }
-  const bytes = f.data instanceof ArrayBuffer ? new Uint8Array(f.data) : new Uint8Array(f.data);
-  return new Response(bytes, { headers: cabeceras });
+  return new Response(new Uint8Array(conMini && f.mini ? f.mini : f.data), { headers: cabeceras });
 });
 
 // ---------------------------------------------------------------------------
@@ -501,6 +510,7 @@ carros.get('/:id', async (c) => {
       ? c.env.DB.prepare('SELECT name FROM users WHERE id = ?').bind(f.created_by).first<{ name: string }>()
       : null,
   ]);
+  const guarda = await c.env.DB.prepare('SELECT keep_files FROM cars WHERE id = ?').bind(id).first<{ keep_files: number }>();
   const ve = veVenta(c.var.user, f);
   return c.json({
     ...sinVenta(c.var.user, aCarro(f)),
@@ -509,6 +519,7 @@ carros.get('/:id', async (c) => {
     reportes: avisos.results,
     created_by_name: creador?.name ?? null,
     created_by_id: f.created_by,
+    no_borrar: !!guarda?.keep_files,
   });
 });
 
@@ -1465,6 +1476,32 @@ carros.post('/:id/fotos', async (c) => {
   return c.json({ id: fotoId }, 201);
 });
 
+/** La misma foto en chico, para las listas. La hace el celular al subirla. */
+carros.post('/:id/fotos/:foto/chica', async (c) => {
+  const id = c.req.param('id');
+  exigirFotos(c.var.user, await buscarCarro(c.env.DB, id));
+  if ((c.req.header('Content-Type') ?? '').split(';')[0].trim() !== 'image/jpeg') error(415, 'Formato de imagen no soportado');
+  const datos = await c.req.arrayBuffer();
+  if (!datos.byteLength || datos.byteLength > 90_000) error(413, 'La foto chica pesa demasiado');
+  const foto = c.req.param('foto');
+  const f = await c.env.DB.prepare('SELECT r2 FROM photos WHERE id = ? AND car_id = ? AND only_mini = 0').bind(foto, id).first<{ r2: number }>();
+  if (!f) error(404, 'Foto no encontrada');
+  if (f.r2) await c.env.FOTOS?.put(claveMini(foto), datos, { httpMetadata: { contentType: 'image/jpeg' } });
+  await c.env.DB.prepare('UPDATE photos SET mini = ?, mini_size = ? WHERE id = ?').bind(f.r2 ? null : datos, datos.byteLength, foto).run();
+  return c.json({ ok: true }, 201);
+});
+
+/** «No borrar»: sus fotos se quedan aunque cumplan el plazo. */
+carros.put('/:id/no-borrar', async (c) => {
+  const id = c.req.param('id');
+  if (!administraPersonal(c.var.user)) error(403, 'Esto lo marca un gerente.');
+  await buscarCarro(c.env.DB, id);
+  const si = !!(await c.req.json<{ si?: unknown }>()).si;
+  const r = await c.env.DB.prepare('UPDATE cars SET keep_files = ? WHERE id = ? AND keep_files != ?').bind(si ? 1 : 0, id, si ? 1 : 0).run();
+  if (r.meta.changes) await evento(c.env.DB, id, c.var.user.id, 'editado', si ? 'Marcó «No borrar» sus fotos.' : 'Sus fotos ya se pueden borrar cuando cumplan el plazo.').run();
+  return c.json({ ok: true });
+});
+
 carros.put('/:id/portada', async (c) => {
   exigir(c, 'carros.editar');
   const id = c.req.param('id');
@@ -1492,6 +1529,6 @@ carros.delete('/:id/fotos/:foto', async (c) => {
         WHERE id = ? AND cover_photo_id = ?`,
     ).bind(id, ahora(), id, foto),
   ]);
-  if (fila?.r2) await c.env.FOTOS?.delete(claveR2(foto)).catch(() => {});
+  if (fila?.r2) await borrarArchivos(c.env, [foto]).catch(() => {});
   return c.json({ ok: true });
 });
