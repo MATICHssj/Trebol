@@ -1,0 +1,1 @@
+import{M as e}from"./app-_5mNgMVf.js";export default e();
