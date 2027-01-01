@@ -1,1 +1,0 @@
-import{E as e,O as t,b as n,i as r,n as i}from"./index-BfR9SW5b.js";import{t as a}from"./FichaQR-BRPKR0Fb.js";var o=t(e(),1),s=i();function c(e,t){let i=r(window.location.hash,t);i&&n(i.marca),e.render((0,s.jsx)(o.StrictMode,{children:(0,s.jsx)(a,{id:t,carro:i?.carro})}))}export{c as montarFicha};
