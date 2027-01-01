@@ -1,0 +1,1 @@
+import{M as e}from"./app-1kqKH6L1.js";export default e();
